@@ -1,0 +1,1776 @@
+# nuf's run script: what a job's machine runs, shared by every executor driver (design sections 3.5, 3.6, 4.3 and 4.5; the
+# run-script cards; the stage 1 ruling, shared rules 7 and 8, sections 2.8 and 2.9). POSIX shell: it needs only a shell with its
+# standard tools, git 2.32 or later and the machine's sha256 tool, so nothing is installed on the machine. It names no interpreter: a
+# launcher runs it as `sh run <call> ...`.
+#
+#   run fetch <root> <plan-lines>   make the fixed layout under <root>, fetch every pinned repository by its pin and check its tree
+#   run steps <root> <plan-lines>   run the plan's steps on the fetch's layout, each in its own process group within its limit and
+#                                   L, under `env -i` with the plan's names, the layout's paths and the steps' tag only; end every
+#                                   process carrying the tag; keep their exits and times in record/steps. A line form that says
+#                                   `privilege_drop true` runs the work steps as the steps' user (the drop stage, below), and every
+#                                   process of that user is ended too
+#   run result <root> <plan-lines>  end every process carrying the steps' tag again (and, with the drop, of the steps' user), hold
+#                                   record/steps to the plan, list the returned files and write result/result.json last
+#   run check <plan-lines>         read the line form only: exit 0 when every line fits, 1 when one does not
+#
+# <plan-lines> is the plan's line form (src/core/plan-lines.ts): one field per line, `name value`, in a fixed order. It is read
+# whole, every value held to its field's shape, before anything is made or fetched; an argument and an environment value are taken
+# whole and never unquoted or evaluated.
+#
+# The fetch call's credential: NUF_RELAY_ADDRESS (the relay's address, as the line form writes it) and NUF_RELAY_AUTH (the value of
+# the `Authorization` header the launcher builds from the run's own read token). Both are taken out of the environment before any
+# program starts, and given to git for that one address only, for the one fetch from it, as `http.<address>.extraheader` set by
+# GIT_CONFIG_COUNT for that git process. They are never written to a file, a git configuration, a log or the envelope. Any other
+# call refuses to start with either set: no credential reaches a step (shared rule 8). A repository's own public address needs none.
+#
+# Exit codes: 0 done; 1 the call ended the job with a `none` envelope at result/result.json; 2 the job ended and no envelope could
+# be written (the line form's job, attempt or digest does not read); 64 usage (arguments, a <root> that is not empty, a credential
+# not of its shape or given to a call other than fetch); 70 a fault of this script. The steps call exits 0 once record/steps is
+# written, whatever the steps did, and 1, running nothing, when the fetch's envelope is already there. The result call exits 0 with a
+# check-result envelope (passed or failed), 1 with a none envelope or when the fetch's is already there, 2 when the steps left no
+# record, and 70, writing no envelope, when the record does not fit the plan.
+
+set -u
+LC_ALL=C
+export LC_ALL
+umask 022
+
+# the credential first, before any program starts: kept in variables that are not exported, and out of the environment
+nuf_relay_address=${NUF_RELAY_ADDRESS-}
+nuf_relay_auth=${NUF_RELAY_AUTH-}
+unset NUF_RELAY_ADDRESS NUF_RELAY_AUTH
+# the steps' tag is the script's to give: a caller's would mark the script and its own tools for the sweep
+unset NUF_STEPS_TAG
+
+# git reads nothing of the caller's: no repository, work tree, index or object folder of another, no trace that could print a
+# header, no command run for a transport, no settings passed on the command line of a parent git
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE \
+  GIT_CEILING_DIRECTORIES GIT_DISCOVERY_ACROSS_FILESYSTEM GIT_TRACE GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF GIT_TRACE_CURL \
+  GIT_TRACE_CURL_NO_DATA GIT_TRACE_PACKET GIT_TRACE_PACKFILE GIT_TRACE_PERFORMANCE GIT_TRACE_SETUP GIT_TRACE_SHALLOW \
+  GIT_CURL_VERBOSE GIT_REDACT_COOKIES GIT_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT GIT_PROXY_COMMAND GIT_ASKPASS SSH_ASKPASS \
+  GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_ALLOW_PROTOCOL GIT_PROTOCOL_FROM_USER GIT_TEMPLATE_DIR GIT_REPLACE_REF_BASE \
+  GIT_NO_REPLACE_OBJECTS GIT_SHALLOW_FILE GIT_QUARANTINE_PATH 2>/dev/null || true
+
+# Generated from src/core/machine-layout.ts: the fixed layout's names, relative to the job's root. Do not edit.
+NUF_CODE='code'
+NUF_BRIEF='brief'
+NUF_OUT='out'
+NUF_RESULT='result'
+NUF_RESULT_FILE='result.json'
+NUF_LOG='log'
+NUF_RECORD='record'
+NUF_RECORD_STEPS='steps'
+NUF_SCRATCH='scratch'
+NUF_HOME='home'
+NUF_RETURNS='returns'
+NUF_TALK='bin/say'
+
+nuf_nl='
+'
+nuf_cr=$(printf '\r')
+
+nuf_say() { printf 'run: %s\n' "$*" >&2; }
+nuf_fault() { nuf_say "$*"; exit 70; }
+
+# ---------------------------------------------------------------------------------------------
+# the shapes, the same as src/core/plan-lines.ts's
+
+# is $1 made only of the characters of the bracket expression $2?
+nuf_only() {
+  case $1 in *[!$2]*) return 1 ;; esac
+  return 0
+}
+
+nuf_is_natural() {
+  case $1 in 0) return 0 ;; '' | 0* | *[!0-9]*) return 1 ;; esac
+  [ ${#1} -le 12 ]
+}
+nuf_is_positive() { [ "$1" != 0 ] && nuf_is_natural "$1"; }
+nuf_is_hex64() { [ ${#1} -eq 64 ] && nuf_only "$1" '0-9a-f'; }
+nuf_is_oid() { { [ ${#1} -eq 40 ] || [ ${#1} -eq 64 ]; } && nuf_only "$1" '0-9a-f'; }
+# an id: [A-Za-z0-9][A-Za-z0-9._-]*, at most 128 characters
+nuf_is_id() {
+  [ -n "$1" ] && [ ${#1} -le 128 ] && nuf_only "$1" 'A-Za-z0-9._-' || return 1
+  case $1 in [!A-Za-z0-9]*) return 1 ;; esac
+}
+# a host: labels of [a-z0-9-], never starting or ending with `-`, joined by single dots, at most 253 characters
+nuf_is_host() {
+  [ -n "$1" ] && [ ${#1} -le 253 ] && nuf_only "$1" 'a-z0-9.-' || return 1
+  case $1 in .* | *. | -* | *- | *..* | *.-* | *-.*) return 1 ;; esac
+}
+# an owner or a name of a key: [A-Za-z0-9._-], never starting with `.`, at most 255 characters
+nuf_is_part() {
+  [ -n "$1" ] && [ ${#1} -le 255 ] && nuf_only "$1" 'A-Za-z0-9._-' || return 1
+  case $1 in .*) return 1 ;; esac
+}
+# a repository key, host/owner/name: three folders under code/ (a name never ends in .git)
+nuf_is_key() {
+  case $1 in */*/*/* | */*/ | //*) return 1 ;; */*/*) ;; *) return 1 ;; esac
+  nuf_is_host "${1%%/*}" || return 1
+  nuf_k_rest=${1#*/}
+  nuf_is_part "${nuf_k_rest%%/*}" && nuf_is_part "${nuf_k_rest#*/}" || return 1
+  case $1 in *.git) return 1 ;; esac
+}
+# a path of plain segments, /seg/seg, none `.` or `..`
+nuf_is_plain_path() {
+  case $1 in /*) ;; *) return 1 ;; esac
+  case $1 in */ | *//*) return 1 ;; esac
+  nuf_only "$1" 'A-Za-z0-9._~+/-' || return 1
+  case $1/ in */./* | */../*) return 1 ;; esac
+}
+# an address: https://<host>[:<port>]/<path> or file:///<path>, at most 2048 characters
+nuf_is_address() {
+  [ ${#1} -le 2048 ] || return 1
+  case $1 in
+    file://*) nuf_is_plain_path "${1#file://}" ;;
+    https://*/*)
+      nuf_a_rest=${1#https://}
+      nuf_a_auth=${nuf_a_rest%%/*}
+      case $nuf_a_auth in
+        *:*:*) return 1 ;;
+        *:*)
+          nuf_a_port=${nuf_a_auth#*:}
+          [ -n "$nuf_a_port" ] && [ ${#nuf_a_port} -le 5 ] && nuf_only "$nuf_a_port" '0-9' || return 1
+          nuf_is_host "${nuf_a_auth%%:*}" || return 1
+          ;;
+        *) nuf_is_host "$nuf_a_auth" || return 1 ;;
+      esac
+      nuf_is_plain_path "/${nuf_a_rest#*/}"
+      ;;
+    *) return 1 ;;
+  esac
+}
+# a ref: a commit id, or refs/ and plain segments as git's rules for a ref's name take them (no segment starting with `.` or
+# ending with `.lock`, no `..`, not ending with `.`); at most 1024 characters
+nuf_is_ref() {
+  nuf_is_oid "$1" && return 0
+  [ ${#1} -le 1024 ] || return 1
+  case $1 in refs/*) ;; *) return 1 ;; esac
+  case $1 in */ | *//* | *..* | *.) return 1 ;; esac
+  nuf_only "$1" 'A-Za-z0-9._/-' || return 1
+  case $1/ in */.* | *.lock/*) return 1 ;; esac
+}
+# a returned file's path under out/: segments of [A-Za-z0-9._-], none `.` or `..` or over 255 characters, at most 512 in all
+nuf_is_out_path() {
+  [ -n "$1" ] && [ ${#1} -le 512 ] && nuf_only "$1" 'A-Za-z0-9._/-' || return 1
+  case $1 in /* | */ | *//*) return 1 ;; esac
+  case /$1/ in */./* | */../*) return 1 ;; esac
+  nuf_p_rest=$1
+  while :; do
+    [ ${#nuf_p_rest} -gt 0 ] || break
+    nuf_p_seg=${nuf_p_rest%%/*}
+    [ ${#nuf_p_seg} -le 255 ] || return 1
+    case $nuf_p_rest in */*) nuf_p_rest=${nuf_p_rest#*/} ;; *) break ;; esac
+  done
+}
+nuf_is_env_name() {
+  [ -n "$1" ] && nuf_only "$1" 'A-Za-z0-9_' || return 1
+  case $1 in [0-9]*) return 1 ;; esac
+}
+# exact semantic version X.Y.Z (digits only in each part, no pre-release or build metadata)
+nuf_is_semver() {
+  case $1 in *.*.*.*) return 1 ;; *.*.*) ;; *) return 1 ;; esac
+  nuf_sv_a=${1%%.*} nuf_sv_rest=${1#*.}
+  nuf_sv_b=${nuf_sv_rest%%.*} nuf_sv_c=${nuf_sv_rest#*.}
+  [ -n "$nuf_sv_a" ] && [ -n "$nuf_sv_b" ] && [ -n "$nuf_sv_c" ] &&
+    nuf_only "$nuf_sv_a" '0-9' && nuf_only "$nuf_sv_b" '0-9' && nuf_only "$nuf_sv_c" '0-9'
+}
+# package scope: @ followed by lowercase ASCII letters, digits or hyphens
+nuf_is_pkg_scope() {
+  case $1 in @?*) ;; *) return 1 ;; esac
+  nuf_only "${1#@}" 'a-z0-9-'
+}
+# is $1 one or more words of the list $3 (words split by spaces), in the list's order and each once, joined by the mark $2?
+nuf_in_order() {
+  nuf_io_rest=$1$2
+  for nuf_io_x in $3; do
+    case $nuf_io_rest in "$nuf_io_x$2"*) nuf_io_rest=${nuf_io_rest#"$nuf_io_x$2"} ;; esac
+  done
+  [ -n "$1" ] && [ -z "$nuf_io_rest" ]
+}
+# the browsers by name (src/core/packages.ts isBrowserList): never the headless shell alone, which has its own line
+nuf_is_browsers() { [ "$1" != chromium-headless-shell ] && nuf_in_order "$1" + 'chromium chromium-headless-shell firefox webkit'; }
+# what a step may hand back (src/core/returns.ts readReturnsLimits): the files, the bytes of one, the bytes in all, the kinds
+nuf_is_returns() {
+  case $1 in *' '*' '*' '*' '*) return 1 ;; *' '*' '*' '*) ;; *) return 1 ;; esac
+  nuf_ir_a=${1%% *} nuf_ir_r=${1#* }
+  nuf_ir_b=${nuf_ir_r%% *} nuf_ir_r=${nuf_ir_r#* }
+  nuf_ir_c=${nuf_ir_r%% *} nuf_ir_r=${nuf_ir_r#* }
+  nuf_is_positive "$nuf_ir_a" && nuf_is_positive "$nuf_ir_b" && nuf_is_positive "$nuf_ir_c" || return 1
+  [ "$nuf_ir_a" -le 64 ] && [ "$nuf_ir_b" -le 8388608 ] && [ "$nuf_ir_c" -le 33554432 ] && nuf_in_order "$nuf_ir_r" , 'jpg json log png txt webp'
+}
+# is $1 a line of the newline-led list $2?
+nuf_listed() {
+  case $2 in *"$nuf_nl$1$nuf_nl"*) return 0 ;; esac
+  return 1
+}
+# checks PlanCacheSpec invariants (same as src/core/cache-spec.ts isValidPlanCacheSpec)
+nuf_cache_valid() {
+  [ "$nuf_l_cache" = 0 ] && return 0
+  case $nuf_l_cache_mode in use | bypass) ;; *) return 1 ;; esac
+  case $nuf_l_cache_write in true | false) ;; *) return 1 ;; esac
+  case $nuf_l_cache_priv in true | false) ;; *) return 1 ;; esac
+  if [ "$nuf_l_cache_mode" = bypass ] && [ "$nuf_l_cache_write" != false ]; then return 1; fi
+  if [ "$nuf_l_cache_write" = true ]; then
+    [ -n "$nuf_l_cache_base_sha" ] && [ "$nuf_l_cache_pinned_sha" = "$nuf_l_cache_base_sha" ] || return 1
+  fi
+  if [ "$nuf_l_cache_priv" = true ]; then
+    [ "$nuf_l_drop" = 1 ] && [ -n "$nuf_l_cache_remote_hash" ] || return 1
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------------------------
+# the line form, read whole: sets nuf_l_* (the job, attempt and digest as soon as each reads, so a later misfit can still be told
+# in an envelope), nuf_l_code (one line per repository: key commit tree address ref), nuf_l_steps (one line per step: its number
+# from 1, name, key, limit and whether it proves), nuf_l_returns (one line per returned file: its path under out/ and its
+# max_bytes), nuf_l_argv (one line per argument: its step's number, a space, the argument as
+# written), nuf_l_env (one `NAME=value` line per variable, as written), nuf_l_roots (one line per root step, card settings-source:
+# its number), nuf_l_rets (one line per step that hands files back: its number, its name and its limits), nuf_l_stepenv (one line per root step's variable: its step's number, a space, `NAME=value` as written), and nuf_l_bad,
+# the first misfitting line's number (0: every line fits). An argument and a value are only ever copied, never unquoted or evaluated.
+
+nuf_lines_read() {
+  nuf_l_bad=0 nuf_l_job='' nuf_l_attempt='' nuf_l_plan='' nuf_l_time='' nuf_l_margin='' nuf_l_loglimit=''
+  nuf_l_code='' nuf_l_keys=$nuf_nl nuf_l_names=$nuf_nl nuf_l_envs=$nuf_nl nuf_l_paths=$nuf_nl nuf_l_proving=0
+  nuf_l_steps='' nuf_l_argv='' nuf_l_env='' nuf_l_nsteps=0 nuf_l_returns=''
+  nuf_l_roots=$nuf_nl nuf_l_nroots=0 nuf_l_stepenv='' nuf_l_senames=$nuf_nl nuf_l_selast=1 nuf_l_drop=0
+  nuf_l_rt_node='' nuf_l_rt_pnpm='' nuf_l_rt_pw=0 nuf_l_rt_browsers='' nuf_l_rets='' nuf_l_pkg_auth='' nuf_l_pkg_scopes=$nuf_nl nuf_l_pkg_locks=$nuf_nl
+  nuf_l_cache=0 nuf_l_cache_mode='' nuf_l_cache_write='' nuf_l_cache_priv=''
+  nuf_l_cache_base_sha='' nuf_l_cache_pinned_sha='' nuf_l_cache_remote_hash='' nuf_l_cache_pw_ver=''
+  nuf_l_lock_strips=$nuf_nl nuf_l_lock_strip_keys=$nuf_nl
+  nuf_e_pin='' nuf_e_pins_ok=1
+  nuf_s=version nuf_n=0 nuf_line=''
+  # a shell drops a NUL byte as it reads (`arg ec<NUL>ho` would read as `arg echo`): a text holding one is refused whole, before any
+  # line is read, so nothing of it reaches an envelope
+  if ! tr -d '\000' <"$1" | cmp -s - "$1"; then
+    nuf_l_bad=1
+    return 0
+  fi
+  while IFS= read -r nuf_line; do
+    nuf_n=$((nuf_n + 1))
+    nuf_ok=1
+    case $nuf_line in
+      *"$nuf_cr"*) nuf_ok=0 ;;
+      end) nuf_f=end nuf_v='' ;;
+      *' '*) nuf_f=${nuf_line%% *} nuf_v=${nuf_line#* } ;;
+      *) nuf_ok=0 ;;
+    esac
+    if [ $nuf_ok = 1 ]; then
+      case $nuf_s:$nuf_f in
+        version:nuf-lines) [ "$nuf_v" = 1 ] && nuf_s=plan-digest || nuf_ok=0 ;;
+        plan-digest:plan-digest) nuf_is_hex64 "$nuf_v" && nuf_l_plan=$nuf_v nuf_s=job || nuf_ok=0 ;;
+        job:job) nuf_is_id "$nuf_v" && nuf_l_job=$nuf_v nuf_s=attempt || nuf_ok=0 ;;
+        attempt:attempt) nuf_is_positive "$nuf_v" && nuf_l_attempt=$nuf_v nuf_s=time_s || nuf_ok=0 ;;
+        time_s:time_s) nuf_is_positive "$nuf_v" && nuf_l_time=$nuf_v nuf_s=margin_s || nuf_ok=0 ;;
+        margin_s:margin_s) nuf_is_natural "$nuf_v" && nuf_l_margin=$nuf_v nuf_s=log_limit_bytes || nuf_ok=0 ;;
+        log_limit_bytes:log_limit_bytes) nuf_is_positive "$nuf_v" && nuf_l_loglimit=$nuf_v nuf_s=drop-or-code || nuf_ok=0 ;;
+        # the drop (card settings-source rule 6): `true` only, or no line at all
+        drop-or-code:privilege_drop) [ "$nuf_v" = true ] && nuf_l_drop=1 nuf_s=code || nuf_ok=0 ;;
+        code:code | drop-or-code:code | code-or-step:code)
+          if nuf_is_key "$nuf_v" && ! nuf_listed "$nuf_v" "$nuf_l_keys"; then
+            nuf_c_key=$nuf_v nuf_l_keys=$nuf_l_keys$nuf_v$nuf_nl nuf_s=commit
+          else nuf_ok=0; fi
+          ;;
+        commit:commit) nuf_is_oid "$nuf_v" && nuf_c_commit=$nuf_v nuf_s=tree || nuf_ok=0 ;;
+        tree:tree) nuf_is_oid "$nuf_v" && nuf_c_tree=$nuf_v nuf_s=address || nuf_ok=0 ;;
+        address:address) nuf_is_address "$nuf_v" && nuf_c_address=$nuf_v nuf_s=ref || nuf_ok=0 ;;
+        ref:ref)
+          if nuf_is_ref "$nuf_v"; then
+            nuf_l_code=$nuf_l_code"$nuf_c_key $nuf_c_commit $nuf_c_tree $nuf_c_address $nuf_v$nuf_nl"
+            nuf_envelope_pin "$nuf_c_key" "$nuf_c_commit" || nuf_e_pins_ok=0
+            nuf_s=code-or-step
+          else nuf_ok=0; fi
+          ;;
+        code-or-step:runtime_node) nuf_is_semver "$nuf_v" && nuf_l_rt_node=$nuf_v nuf_s=rt-pnpm || nuf_ok=0 ;;
+        rt-pnpm:runtime_pnpm) nuf_is_semver "$nuf_v" && nuf_l_rt_pnpm=$nuf_v nuf_s=rt-opt || nuf_ok=0 ;;
+        rt-opt:runtime_playwright_shell) [ "$nuf_v" = true ] && nuf_l_rt_pw=1 nuf_s=pkg-or-step || nuf_ok=0 ;;
+        rt-opt:runtime_playwright_browsers) nuf_is_browsers "$nuf_v" && nuf_l_rt_browsers=$nuf_v nuf_s=pkg-or-step || nuf_ok=0 ;;
+        rt-opt:pkg_auth | pkg-or-step:pkg_auth) [ $nuf_l_drop = 1 ] && [ "$nuf_v" = gh-pkg ] && nuf_l_pkg_auth=$nuf_v nuf_s=pkg-scope || nuf_ok=0 ;;
+        pkg-scope:pkg_scope | pkg-scopes:pkg_scope)
+          if nuf_is_pkg_scope "$nuf_v" && ! nuf_listed "$nuf_v" "$nuf_l_pkg_scopes"; then
+            nuf_l_pkg_scopes=$nuf_l_pkg_scopes$nuf_v$nuf_nl nuf_s=pkg-scopes
+          else nuf_ok=0; fi
+          ;;
+        pkg-scopes:pkg_lock | pkg-locks:pkg_lock)
+          case $nuf_v in
+            *' '*)
+              nuf_x=${nuf_v%% *} nuf_y=${nuf_v#* }
+              if [ "$nuf_y" = pnpm-lock.yaml ] && nuf_listed "$nuf_x" "$nuf_l_keys" && ! nuf_listed "$nuf_x" "$nuf_l_pkg_locks"; then
+                nuf_l_pkg_locks=$nuf_l_pkg_locks$nuf_x$nuf_nl nuf_s=pkg-locks
+              else nuf_ok=0; fi
+              ;;
+            *) nuf_ok=0 ;;
+          esac
+          ;;
+        code-or-step:cache_mode | rt-opt:cache_mode | pkg-or-step:cache_mode | pkg-locks:cache_mode)
+          case $nuf_v in use | bypass) nuf_l_cache=1 nuf_l_cache_mode=$nuf_v nuf_s=cache-write ;; *) nuf_ok=0 ;; esac
+          ;;
+        cache-write:cache_write)
+          case $nuf_v in true | false) nuf_l_cache_write=$nuf_v nuf_s=cache-priv ;; *) nuf_ok=0 ;; esac
+          ;;
+        cache-priv:cache_private_store)
+          case $nuf_v in true | false) nuf_l_cache_priv=$nuf_v nuf_s=cache-opt-base ;; *) nuf_ok=0 ;; esac
+          ;;
+        cache-opt-base:cache_base_lock_sha)
+          nuf_is_hex64 "$nuf_v" && nuf_l_cache_base_sha=$nuf_v nuf_s=cache-opt-pinned || nuf_ok=0
+          ;;
+        cache-opt-base:cache_pinned_lock_sha | cache-opt-pinned:cache_pinned_lock_sha)
+          nuf_is_hex64 "$nuf_v" && nuf_l_cache_pinned_sha=$nuf_v nuf_s=cache-opt-remote || nuf_ok=0
+          ;;
+        cache-opt-base:cache_remote_hash | cache-opt-pinned:cache_remote_hash | cache-opt-remote:cache_remote_hash)
+          nuf_is_hex64 "$nuf_v" && nuf_l_cache_remote_hash=$nuf_v nuf_s=cache-opt-pw || nuf_ok=0
+          ;;
+        cache-opt-base:cache_playwright_version | cache-opt-pinned:cache_playwright_version | cache-opt-remote:cache_playwright_version | cache-opt-pw:cache_playwright_version)
+          nuf_is_semver "$nuf_v" && nuf_l_cache_pw_ver=$nuf_v nuf_s=cache-done || nuf_ok=0
+          ;;
+        code-or-step:lock_strip | rt-opt:lock_strip | pkg-or-step:lock_strip | pkg-locks:lock_strip | cache-opt-base:lock_strip | cache-opt-pinned:lock_strip | cache-opt-remote:lock_strip | cache-opt-pw:lock_strip | cache-done:lock_strip | lock-strips:lock_strip)
+          if nuf_cache_valid; then
+            nuf_ls_k=${nuf_v%% *} nuf_ls_r=${nuf_v#* }
+            if [ -n "$nuf_ls_k" ] && [ "$nuf_ls_r" != "$nuf_v" ]; then
+              nuf_ls_o=${nuf_ls_r%% *} nuf_ls_r2=${nuf_ls_r#* }
+              if [ "$nuf_ls_r2" != "$nuf_ls_r" ]; then
+                nuf_ls_b=${nuf_ls_r2%% *} nuf_ls_r3=${nuf_ls_r2#* }
+                if [ "$nuf_ls_r3" != "$nuf_ls_r2" ]; then
+                  nuf_ls_e=${nuf_ls_r3%% *} nuf_ls_r4=${nuf_ls_r3#* }
+                  if [ "$nuf_ls_r4" != "$nuf_ls_r3" ]; then
+                    nuf_ls_m=${nuf_ls_r4%% *} nuf_ls_s=${nuf_ls_r4#* }
+                    case $nuf_ls_s in
+                      *' '*) nuf_ls_m='' ;;
+                    esac
+                    if [ "$nuf_ls_s" != "$nuf_ls_r4" ] && nuf_listed "$nuf_ls_k" "$nuf_l_keys" && ! nuf_listed "$nuf_ls_k" "$nuf_l_lock_strip_keys" &&
+                      nuf_is_hex64 "$nuf_ls_o" && nuf_is_hex64 "$nuf_ls_s" && [ "$nuf_ls_s" != "$nuf_ls_o" ] &&
+                      nuf_is_natural "$nuf_ls_b" && nuf_is_positive "$nuf_ls_e" && [ "$nuf_ls_e" -gt "$nuf_ls_b" ] &&
+                      { [ "$nuf_ls_m" = empty ] || { [ "$nuf_ls_m" = empty-map ] && [ "$nuf_ls_b" -eq 0 ]; }; }; then
+                      nuf_l_lock_strip_keys=$nuf_l_lock_strip_keys$nuf_ls_k$nuf_nl nuf_l_lock_strips=$nuf_l_lock_strips$nuf_v$nuf_nl nuf_s=lock-strips
+                    else nuf_ok=0; fi
+                  else nuf_ok=0; fi
+                else nuf_ok=0; fi
+              else nuf_ok=0; fi
+            else nuf_ok=0; fi
+          else nuf_ok=0; fi
+          ;;
+        code-or-step:step | rt-opt:step | pkg-or-step:step | pkg-locks:step | cache-opt-base:step | cache-opt-pinned:step | cache-opt-remote:step | cache-opt-pw:step | cache-done:step | lock-strips:step | args:step)
+          if nuf_cache_valid && nuf_is_id "$nuf_v" && ! nuf_listed "$nuf_v" "$nuf_l_names"; then
+            nuf_l_names=$nuf_l_names$nuf_v$nuf_nl nuf_s=repo nuf_l_nsteps=$((nuf_l_nsteps + 1)) nuf_st_name=$nuf_v
+          else nuf_ok=0; fi
+          ;;
+        repo:repo) nuf_listed "$nuf_v" "$nuf_l_keys" && nuf_st_key=$nuf_v nuf_s=limit_s || nuf_ok=0 ;;
+        limit_s:limit_s) nuf_is_positive "$nuf_v" && [ "$nuf_v" -le "$nuf_l_time" ] && nuf_st_limit=$nuf_v nuf_s=proves || nuf_ok=0 ;;
+        proves:proves)
+          case $nuf_v in
+            true) nuf_l_proving=$((nuf_l_proving + 1)) nuf_s=arg ;;
+            false) nuf_s=arg ;;
+            *) nuf_ok=0 ;;
+          esac
+          nuf_st_proves=$nuf_v
+          [ $nuf_ok = 0 ] || nuf_l_steps=$nuf_l_steps"$nuf_l_nsteps $nuf_st_name $nuf_st_key $nuf_st_limit $nuf_v$nuf_nl"
+          ;;
+        # a root step (card settings-source): `true` only, never proving, and every step before it a root step too
+        arg:privileged)
+          if [ "$nuf_v" = true ] && [ "$nuf_st_proves" = false ] && [ $nuf_l_nroots -eq $((nuf_l_nsteps - 1)) ]; then
+            nuf_l_roots=$nuf_l_roots$nuf_l_nsteps$nuf_nl nuf_l_nroots=$((nuf_l_nroots + 1))
+          else nuf_ok=0; fi
+          ;;
+        # what a work step hands back: never a root step's, and only with a runtime, which packs the files
+        arg:returns)
+          if nuf_is_returns "$nuf_v" && [ -n "$nuf_l_rt_node" ] && ! nuf_listed "$nuf_l_nsteps" "$nuf_l_roots"; then
+            nuf_l_rets=$nuf_l_rets"$nuf_l_nsteps $nuf_st_name $nuf_v$nuf_nl" nuf_s=ret-arg
+          else nuf_ok=0; fi
+          ;;
+        arg:arg | ret-arg:arg | args:arg) [ -n "$nuf_v" ] && nuf_l_argv=$nuf_l_argv"$nuf_l_nsteps $nuf_v$nuf_nl" nuf_s=args || nuf_ok=0 ;;
+        args:env | env:env)
+          case $nuf_v in
+            *=*)
+              nuf_x=${nuf_v%%=*}
+              if nuf_is_env_name "$nuf_x" && ! nuf_listed "$nuf_x" "$nuf_l_envs"; then
+                nuf_l_envs=$nuf_l_envs$nuf_x$nuf_nl nuf_l_env=$nuf_l_env$nuf_v$nuf_nl nuf_s=env
+              else nuf_ok=0; fi
+              ;;
+            *) nuf_ok=0 ;;
+          esac
+          ;;
+        # a root step's own variable: `<n> NAME=value`, n a root step's number, never going back, each name once per step
+        args:stepenv | env:stepenv | stepenv:stepenv)
+          nuf_x=${nuf_v%% *} nuf_y=${nuf_v#* }
+          case $nuf_v in
+            *' '*=*)
+              nuf_z=${nuf_y%%=*}
+              if nuf_is_positive "$nuf_x" && nuf_listed "$nuf_x" "$nuf_l_roots" && [ "$nuf_x" -ge "$nuf_l_selast" ] &&
+                nuf_is_env_name "$nuf_z" && ! nuf_listed "$nuf_x $nuf_z" "$nuf_l_senames"; then
+                nuf_l_senames=$nuf_l_senames"$nuf_x $nuf_z$nuf_nl" nuf_l_stepenv=$nuf_l_stepenv"$nuf_x $nuf_y$nuf_nl" nuf_l_selast=$nuf_x nuf_s=stepenv
+              else nuf_ok=0; fi
+              ;;
+            *) nuf_ok=0 ;;
+          esac
+          ;;
+        args:return | env:return | stepenv:return | return:return)
+          if nuf_is_out_path "$nuf_v" && ! nuf_listed "$nuf_v" "$nuf_l_paths"; then
+            nuf_l_paths=$nuf_l_paths$nuf_v$nuf_nl nuf_r_path=$nuf_v nuf_s=max_bytes
+          else nuf_ok=0; fi
+          ;;
+        max_bytes:max_bytes)
+          if nuf_is_positive "$nuf_v"; then
+            nuf_l_returns=$nuf_l_returns"$nuf_r_path $nuf_v$nuf_nl" nuf_s=return
+          else nuf_ok=0; fi
+          ;;
+        args:end | env:end | stepenv:end | return:end) [ "$nuf_line" = end ] && [ $nuf_l_proving -gt 0 ] && nuf_s=done || nuf_ok=0 ;;
+        *) nuf_ok=0 ;;
+      esac
+    fi
+    if [ $nuf_ok = 0 ]; then
+      nuf_l_bad=$nuf_n
+      break
+    fi
+  done <"$1"
+  # a text that stops short: no `end`, or a last line with no line break after it
+  if [ $nuf_l_bad = 0 ] && { [ "$nuf_s" != done ] || [ -n "$nuf_line" ]; }; then nuf_l_bad=$((nuf_n + 1)); fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------------------------
+# the envelope writer, shared by the fetch call and the result call: each value is checked before it is added, and the JSON is a fixed template, so no
+# value can leave its field. Written whole, last, by a rename inside result/.
+
+nuf_e_pin='' nuf_e_trees='' nuf_e_checks='' nuf_e_files='' nuf_e_cache='' nuf_e_pins_ok=1
+
+nuf_json_join() { # the list so far, the new item
+  if [ -z "$1" ]; then printf '%s' "$2"; else printf '%s,%s' "$1" "$2"; fi
+}
+# a pinned repository: its key and commit
+nuf_envelope_pin() {
+  nuf_is_key "$1" && nuf_is_oid "$2" || return 1
+  nuf_e_pin=$(nuf_json_join "$nuf_e_pin" "\"$1\":\"$2\"")
+}
+# a repository that arrived: its key and the tree of what arrived
+nuf_envelope_tree() {
+  nuf_is_key "$1" && nuf_is_oid "$2" || return 1
+  nuf_e_trees=$(nuf_json_join "$nuf_e_trees" "\"$1\":\"$2\"")
+}
+# a step that started: its name, its exit (0 to 255, or null when it ended at its own limit) and its time in whole seconds
+nuf_envelope_check() {
+  nuf_is_id "$1" && nuf_is_natural "$3" || return 1
+  if [ "$2" != null ]; then nuf_is_natural "$2" && [ "$2" -le 255 ] || return 1; fi
+  nuf_e_checks=$(nuf_json_join "$nuf_e_checks" "{\"name\":\"$1\",\"exit\":$2,\"time_s\":$3}")
+}
+# a returned file: its path under out/, its size, and its sha256 (null when over its limit)
+nuf_envelope_file() {
+  nuf_is_out_path "$1" && nuf_is_natural "$2" || return 1
+  if [ "$3" = null ]; then nuf_e_sha=null; else nuf_is_hex64 "$3" || return 1; nuf_e_sha="\"$3\""; fi
+  nuf_e_files=$(nuf_json_join "$nuf_e_files" "{\"path\":\"$1\",\"bytes\":$2,\"sha256\":$nuf_e_sha}")
+}
+# writes result/result.json: the kind (check-result or none) and the cause (null, or for none: fetch, tree, step or job-limit)
+nuf_envelope_write() {
+  case $1:$2 in check-result:null) nuf_e_cause=null ;; none:fetch | none:tree | none:step | none:job-limit) nuf_e_cause="\"$2\"" ;; *) return 1 ;; esac
+  nuf_is_id "$nuf_l_job" && nuf_is_positive "$nuf_l_attempt" && nuf_is_hex64 "$nuf_l_plan" || return 1
+  mkdir -p "$NUF_RESULT" || return 1
+  if [ -n "$nuf_e_cache" ]; then
+    printf '{"nuf_result":1,"job":"%s","attempt":%s,"plan":"%s","pin":{%s},"trees":{%s},"kind":"%s","checks":[%s],"files":[%s],"commits":[],"cause":%s,"cache":{%s}}\n' \
+      "$nuf_l_job" "$nuf_l_attempt" "$nuf_l_plan" "$nuf_e_pin" "$nuf_e_trees" "$1" "$nuf_e_checks" "$nuf_e_files" "$nuf_e_cause" "$nuf_e_cache" \
+      >"$NUF_RESULT/.$NUF_RESULT_FILE.tmp" || return 1
+  else
+    printf '{"nuf_result":1,"job":"%s","attempt":%s,"plan":"%s","pin":{%s},"trees":{%s},"kind":"%s","checks":[%s],"files":[%s],"commits":[],"cause":%s}\n' \
+      "$nuf_l_job" "$nuf_l_attempt" "$nuf_l_plan" "$nuf_e_pin" "$nuf_e_trees" "$1" "$nuf_e_checks" "$nuf_e_files" "$nuf_e_cause" \
+      >"$NUF_RESULT/.$NUF_RESULT_FILE.tmp" || return 1
+  fi
+  mv -f "$NUF_RESULT/.$NUF_RESULT_FILE.tmp" "$NUF_RESULT/$NUF_RESULT_FILE"
+}
+
+# reads optional runner-owned immutable cache telemetry file (key=value lines written by launcher before steps)
+# and builds nuf_e_cache JSON fragment conforming to result-envelope.schema.json; fails closed on any malformed entry
+nuf_cache_status_read() {
+  nuf_e_cache=''
+  [ -n "${1-}" ] || return 0
+  case $1 in /*) ;; *) return 1 ;; esac
+  case $1 in *..* | *"$nuf_nl"* | *"$nuf_cr"*) return 1 ;; esac
+  nuf_plain_file "$1" self || return 1
+  nuf_is_natural "$nuf_st_size" && [ "$nuf_st_size" -le 1024 ] || return 1
+  tr -d '\000' <"$1" | cmp -s - "$1" || return 1
+  nuf_cs_rt='' nuf_cs_pw='' nuf_cs_pnpm='' nuf_cs_line=''
+  while IFS= read -r nuf_cs_line; do
+    case $nuf_cs_line in
+      *"$nuf_cr"* | '') return 1 ;;
+      runtime=hit | runtime=miss | runtime=bypass)
+        [ -z "$nuf_cs_rt" ] || return 1
+        nuf_cs_rt=${nuf_cs_line#runtime=}
+        ;;
+      browser=hit | browser=miss | browser=bypass)
+        [ -z "$nuf_cs_pw" ] || return 1
+        nuf_cs_pw=${nuf_cs_line#browser=}
+        ;;
+      pnpm_store=hit | pnpm_store=miss | pnpm_store=base-fallback | pnpm_store=bypass)
+        [ -z "$nuf_cs_pnpm" ] || return 1
+        nuf_cs_pnpm=${nuf_cs_line#pnpm_store=}
+        ;;
+      *) return 1 ;;
+    esac
+  done <"$1"
+  [ -z "$nuf_cs_line" ] || return 1
+  if [ -n "$nuf_cs_rt" ]; then nuf_e_cache=$(nuf_json_join "$nuf_e_cache" "\"runtime\":\"$nuf_cs_rt\""); fi
+  if [ -n "$nuf_cs_pw" ]; then nuf_e_cache=$(nuf_json_join "$nuf_e_cache" "\"browser\":\"$nuf_cs_pw\""); fi
+  if [ -n "$nuf_cs_pnpm" ]; then nuf_e_cache=$(nuf_json_join "$nuf_e_cache" "\"pnpm_store\":\"$nuf_cs_pnpm\""); fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------------------------
+# git, with nothing of the machine's settings: no system or global settings file, no prompt, only the https and file transports
+
+nuf_git() {
+  GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=3 \
+    GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never \
+    GIT_CONFIG_KEY_1=protocol.https.allow GIT_CONFIG_VALUE_1=always \
+    GIT_CONFIG_KEY_2=protocol.file.allow GIT_CONFIG_VALUE_2=always \
+    git "$@" </dev/null
+}
+# the same, with the relay's header for its address only, set for this one git process; no redirect is followed, so the header
+# never goes to another address
+nuf_git_relay() {
+  GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=5 \
+    GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never \
+    GIT_CONFIG_KEY_1=protocol.https.allow GIT_CONFIG_VALUE_1=always \
+    GIT_CONFIG_KEY_2=protocol.file.allow GIT_CONFIG_VALUE_2=always \
+    GIT_CONFIG_KEY_3=http.followRedirects GIT_CONFIG_VALUE_3=false \
+    GIT_CONFIG_KEY_4="http.$nuf_relay_address.extraheader" GIT_CONFIG_VALUE_4="Authorization: $nuf_relay_auth" \
+    git "$@" </dev/null
+}
+
+# the oldest git the script needs: 2.32, for GIT_CONFIG_GLOBAL (GIT_CONFIG_COUNT is 2.31, `--end-of-options` 2.24, `init
+# --object-format` 2.29, `init --initial-branch` 2.28)
+NUF_GIT_MAJOR=2
+NUF_GIT_MINOR=32
+nuf_git_new_enough() {
+  nuf_gv=$(git --version 2>/dev/null) || return 1
+  case $nuf_gv in 'git version '*) ;; *) return 1 ;; esac
+  nuf_gv=${nuf_gv#git version }
+  nuf_g_major=${nuf_gv%%.*}
+  nuf_g_rest=${nuf_gv#*.}
+  nuf_g_minor=${nuf_g_rest%%[!0-9]*}
+  nuf_is_natural "$nuf_g_major" && nuf_is_natural "$nuf_g_minor" || return 1
+  [ "$nuf_g_major" -gt $NUF_GIT_MAJOR ] || { [ "$nuf_g_major" -eq $NUF_GIT_MAJOR ] && [ "$nuf_g_minor" -ge $NUF_GIT_MINOR ]; }
+}
+
+# ---------------------------------------------------------------------------------------------
+# run fetch
+
+# is the folder empty (no entry, a dot file included)?
+nuf_empty_dir() {
+  for nuf_d in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    if [ -e "$nuf_d" ] || [ -L "$nuf_d" ]; then return 1; fi
+  done
+  return 0
+}
+
+# ends the fetch call with a none envelope of this cause; exit 2 when none can be written
+nuf_fetch_ends() {
+  if nuf_envelope_write none "$1"; then exit 1; fi
+  nuf_say "the job ended at the $1 and no envelope could be written"
+  exit 2
+}
+
+# one repository: its key, commit, tree, address and ref
+nuf_fetch_one() {
+  nuf_dir=$NUF_CODE/$1
+  nuf_format=sha1
+  [ ${#2} -eq 64 ] && nuf_format=sha256
+  mkdir -p "$nuf_dir" || nuf_fetch_ends fetch
+  printf 'fetch %s\n' "$1" >>"$nuf_log"
+  nuf_git init --quiet --template= --initial-branch=nuf --object-format="$nuf_format" "$nuf_dir" >>"$nuf_log" 2>&1 || nuf_fetch_ends fetch
+  if [ -n "$nuf_relay_auth" ] && [ "$4" = "$nuf_relay_address" ]; then
+    nuf_git_relay -C "$nuf_dir" fetch --quiet --no-tags --no-recurse-submodules --depth 1 --end-of-options "$4" "$5" >>"$nuf_log" 2>&1 || nuf_fetch_ends fetch
+  else
+    nuf_git -C "$nuf_dir" fetch --quiet --no-tags --no-recurse-submodules --depth 1 --end-of-options "$4" "$5" >>"$nuf_log" 2>&1 || nuf_fetch_ends fetch
+  fi
+  nuf_got=$(nuf_git -C "$nuf_dir" rev-parse --verify --quiet 'FETCH_HEAD^{commit}') || nuf_fetch_ends fetch
+  nuf_got_tree=$(nuf_git -C "$nuf_dir" rev-parse --verify --quiet 'FETCH_HEAD^{tree}') || nuf_fetch_ends fetch
+  nuf_is_oid "$nuf_got" && nuf_is_oid "$nuf_got_tree" || nuf_fetch_ends fetch
+  if [ "$nuf_got_tree" != "$3" ]; then
+    # another tree arrived, of the pinned commit or another: it is listed, and the cause is the tree
+    nuf_envelope_tree "$1" "$nuf_got_tree" || nuf_fault "a tree that is no object id"
+    printf 'the tree of %s is not the pinned one\n' "$1" >>"$nuf_log"
+    nuf_fetch_ends tree
+  fi
+  if [ "$nuf_got" != "$2" ]; then
+    # another commit with the pinned tree: the pinned commit did not arrive, so nothing is listed for it
+    printf 'the ref of %s gave another commit\n' "$1" >>"$nuf_log"
+    nuf_fetch_ends fetch
+  fi
+  # the work tree is the pinned tree byte for byte: no attribute of the repository's own (`ident`, `eol`, a filter, an encoding)
+  # changes a file on its way out; info/attributes outranks every .gitattributes in the tree
+  mkdir -p "$nuf_dir/.git/info" || nuf_fetch_ends fetch
+  printf '%s\n' '* -text -ident -filter -eol -working-tree-encoding' >"$nuf_dir/.git/info/attributes" || nuf_fetch_ends fetch
+  nuf_git -C "$nuf_dir" -c advice.detachedHead=false checkout --quiet --detach "$2" >>"$nuf_log" 2>&1 || nuf_fetch_ends fetch
+  nuf_head_tree=$(nuf_git -C "$nuf_dir" rev-parse --verify --quiet 'HEAD^{tree}') || nuf_fetch_ends fetch
+  if [ "$nuf_head_tree" != "$3" ]; then
+    nuf_envelope_tree "$1" "$nuf_head_tree" || nuf_fault "a tree that is no object id"
+    nuf_fetch_ends tree
+  fi
+  rm -f "$nuf_dir/.git/FETCH_HEAD"
+  nuf_envelope_tree "$1" "$3" || nuf_fault "a tree that is no object id"
+}
+
+nuf_fetch() {
+  [ $# -eq 2 ] || nuf_usage
+  nuf_root=$1 nuf_lines=$2
+  [ -f "$nuf_lines" ] && [ -r "$nuf_lines" ] || { nuf_say "the line form is not a readable file"; exit 64; }
+  if [ -n "$nuf_relay_auth" ] || [ -n "$nuf_relay_address" ]; then
+    case $nuf_relay_address in https://*) ;; *) nuf_say "NUF_RELAY_ADDRESS is not an https address"; exit 64 ;; esac
+    nuf_is_address "$nuf_relay_address" || { nuf_say "NUF_RELAY_ADDRESS is not an address"; exit 64; }
+    [ -n "$nuf_relay_auth" ] && [ ${#nuf_relay_auth} -le 8192 ] && nuf_only "$nuf_relay_auth" ' -~' \
+      || { nuf_say "NUF_RELAY_AUTH is not one line of plain characters"; exit 64; }
+  fi
+  if [ -e "$nuf_root" ] || [ -L "$nuf_root" ]; then
+    [ -d "$nuf_root" ] && [ ! -L "$nuf_root" ] && nuf_empty_dir "$nuf_root" || { nuf_say "the root is not an empty folder"; exit 64; }
+  fi
+  nuf_lines_read "$nuf_lines"
+  mkdir -p -- "$nuf_root" && cd -- "$nuf_root" || { nuf_say "the root cannot be made"; exit 64; }
+  mkdir "$NUF_CODE" "$NUF_BRIEF" "$NUF_OUT" "$NUF_LOG" || nuf_fault "the layout cannot be made"
+  nuf_log=$NUF_LOG/0-fetch
+  : >"$nuf_log" || nuf_fault "the fetch log cannot be made"
+  if [ "$nuf_l_bad" != 0 ]; then
+    printf 'line %s of the line form does not fit\n' "$nuf_l_bad" >>"$nuf_log"
+    nuf_say "line $nuf_l_bad of the line form does not fit"
+    # nothing was fetched: every pin read so far is listed, no tree, and the cause is the fetch
+    [ $nuf_e_pins_ok = 1 ] || nuf_e_pin=''
+    nuf_fetch_ends fetch
+  fi
+  if ! nuf_git_new_enough; then
+    printf 'git %s.%s or later is needed\n' $NUF_GIT_MAJOR $NUF_GIT_MINOR >>"$nuf_log"
+    nuf_say "git $NUF_GIT_MAJOR.$NUF_GIT_MINOR or later is needed, and this machine's git is older or cannot be read"
+    nuf_fetch_ends fetch
+  fi
+  while read -r nuf_k nuf_c nuf_t nuf_a nuf_r; do
+    [ -n "$nuf_k" ] || continue
+    nuf_fetch_one "$nuf_k" "$nuf_c" "$nuf_t" "$nuf_a" "$nuf_r"
+  done <<EOF
+$nuf_l_code
+EOF
+  exit 0
+}
+
+# ---------------------------------------------------------------------------------------------
+# run steps: each step of the plan, in order, as the leader of its own process group, under `env -i` with the plan's names and the
+# layout's paths only, from its repository's folder, its output to log/<n>-<name>. A step is ended at its own limit, and the work at
+# L, the plan's time_s, counted from this call's start (shared rule 2): TERM to the group, KILL after the grace. Each step's exit
+# and time go to record/steps, for the envelope writer.
+
+NUF_GRACE_S=10
+
+nuf_now() { date +%s; }
+
+# is a process of the group still there?
+nuf_group_alive() { kill -0 -"$1" 2>/dev/null; }
+
+# is the process still there? Once the drop has run, a step's leader is root's (sudo), which `kill -0` cannot tell from a process gone
+nuf_alive() { kill -0 "$1" 2>/dev/null || { [ $nuf_dropped = 1 ] && ps -p "$1" >/dev/null 2>&1; }; }
+
+# ends what is left of a group: TERM, then KILL once the grace is over; returns as soon as the group is gone
+nuf_group_end() {
+  nuf_group_alive "$1" || return 0
+  kill -TERM -"$1" 2>/dev/null
+  nuf_ge_i=0
+  while nuf_group_alive "$1"; do
+    if [ $nuf_ge_i -ge $nuf_ticks ]; then
+      kill -KILL -"$1" 2>/dev/null
+      break
+    fi
+    sleep $nuf_tick
+    nuf_ge_i=$((nuf_ge_i + 1))
+  done
+  return 0
+}
+
+# the watch on one step: its group's leader, the seconds it may run and the clock's second the step started at. It looks at the
+# leader every tick and exits 0 once the leader is gone: the step ended by itself (the script reaps it as it ends). Nothing signals
+# the watch to stop: a signal sent to a watch just started can be lost (dash drops one that comes before the new process has set its
+# own traps), and the watch then slept to the step's limit and read a step that had ended at once as ended at its limit. Past its
+# time it ends the group (TERM, and KILL after the grace, sooner when the group is gone) and exits 3. The clock alone decides that
+# its time is up, at the step's start second plus its seconds plus one, so never before the limit, whatever a tick takes (a sleep
+# that returns at once counts for nothing). The tick only paces the loop: the clock is read every tick once the ticks counted reach
+# the limit, and every second's worth of ticks (10, or 1 where sleep takes no fraction) before that. So the step is ended at most a
+# second past its limit plus the ticks between two reads of the clock: one tick once the count is reached, else up to ten, however
+# long each takes on a busy machine. Once the drop has run (rule 6), the leader is sudo, root's, which this script's user can neither
+# signal nor probe with `kill -0`: it is looked at with `ps`, and past its time the watch ends every process of the steps' user, the
+# step's whole tree whatever group it moved to (nuf_user_end), as root.
+nuf_watch() {
+  nuf_w_i=0 nuf_w_n=$(($2 * nuf_per_s)) nuf_w_by=$(($3 + $2 + 1))
+  while nuf_alive "$1"; do
+    if [ $nuf_w_i -ge $nuf_w_n ] || [ $((nuf_w_i % nuf_per_s)) = 0 ]; then
+      [ "$(nuf_now)" -lt $nuf_w_by ] || break
+    fi
+    sleep $nuf_tick
+    nuf_w_i=$((nuf_w_i + 1))
+  done
+  nuf_alive "$1" || exit 0
+  if [ $nuf_dropped = 1 ]; then
+    nuf_user_end
+    exit 3
+  fi
+  # past its time: the watch ends the group, and the grace is the watch's
+  kill -TERM -"$1" 2>/dev/null
+  nuf_w_i=0
+  while nuf_group_alive "$1"; do
+    if [ $nuf_w_i -ge $nuf_ticks ]; then
+      kill -KILL -"$1" 2>/dev/null
+      break
+    fi
+    sleep $nuf_tick
+    nuf_w_i=$((nuf_w_i + 1))
+  done
+  exit 3
+}
+
+# ---------------------------------------------------------------------------------------------
+# the steps' tag and the final sweep. Every step's environment carries NUF_STEPS_TAG=<job>.<attempt>.<inode of the root>, so two
+# jobs on one machine never share it, and a step's child keeps it (its own setsid included) unless it drops its environment. Before
+# the record is written, and again before it is read and the files are hashed, every process whose environment carries the tag is
+# ended: TERM, then KILL once the grace is over, then a look that none is left. Found by the environment only, never the arguments, as
+# src/adapters/tag-sweep.ts finds a job's processes: /proc/<pid>/environ where there is one, else `ps -E` read after the arguments.
+# The stated limit: a process that drops the tag (`env -i`), or a system program whose environment the platform hides from `ps -E`,
+# is not found; that is what the separation class `sequence` records.
+
+# the grace's tick: a tenth of a second where sleep takes one, else a second
+nuf_tick_set() {
+  if sleep 0.1 2>/dev/null; then nuf_tick=0.1 nuf_per_s=10; else nuf_tick=1 nuf_per_s=1; fi
+  nuf_ticks=$((NUF_GRACE_S * nuf_per_s))
+}
+
+# sets nuf_tag_line, from the line form's job and attempt and the root's inode (the call is in the root), and nuf_scan, the way the
+# environments are read; a machine with neither way is a fault before anything runs
+nuf_tag_set() {
+  nuf_ino=$(ls -di . 2>/dev/null | awk '{ print $1 }')
+  case $nuf_ino in '' | *[!0-9]*) nuf_fault "the root's inode cannot be read" ;; esac
+  [ ${#nuf_ino} -le 20 ] || nuf_fault "the root's inode cannot be read"
+  nuf_tag_line="NUF_STEPS_TAG=$nuf_l_job.$nuf_l_attempt.$nuf_ino"
+  nuf_scan=''
+  if [ -r "/proc/$$/environ" ]; then
+    nuf_scan=proc
+  elif ps -E -ww -o pid= -o command= -p $$ >/dev/null 2>&1; then
+    nuf_scan=ps
+  fi
+  [ -n "$nuf_scan" ] || nuf_fault "no way to read the environment of a process: neither /proc nor ps -E"
+}
+
+# the pids of the processes whose environment carries the tag, one a line; this script is never one (it never carries the tag)
+nuf_tagged() {
+  if [ $nuf_scan = proc ]; then
+    for nuf_f in $(grep -l -F -e "$nuf_tag_line" /proc/[0-9]*/environ 2>/dev/null); do
+      nuf_tp=${nuf_f#/proc/}
+      nuf_tp=${nuf_tp%/environ}
+      case $nuf_tp in '' | *[!0-9]*) continue ;; esac
+      [ "$nuf_tp" != $$ ] || continue
+      # the whole entry, not a part of a longer one
+      tr '\000' '\n' <"$nuf_f" 2>/dev/null | grep -q -x -F -e "$nuf_tag_line" && printf '%s\n' "$nuf_tp"
+    done
+    return 0
+  fi
+  nuf_ps_args=$(ps -A -ww -o pid= -o command=) || return 1
+  nuf_ps_env=$(ps -A -E -ww -o pid= -o command=) || return 1
+  # the environment is what follows the arguments on the -E line; a process whose arguments are not the start of it (it started or
+  # changed between the two looks) is left to the next look
+  printf '%s\n--nuf--\n%s\n' "$nuf_ps_args" "$nuf_ps_env" | awk -v tag="$nuf_tag_line" -v self=$$ '
+    $0 == "--nuf--" { part = 2; next }
+    {
+      line = $0; sub(/^ +/, "", line)
+      pid = line; sub(/ .*$/, "", pid)
+      if (pid !~ /^[0-9]+$/ || pid == self) next
+      rest = substr(line, length(pid) + 2)
+      if (part != 2) { args[pid] = rest; next }
+      if (!(pid in args)) next
+      a = args[pid]
+      if (substr(rest, 1, length(a)) != a) next
+      if (index(" " substr(rest, length(a) + 1) " ", " " tag " ") > 0) print pid
+    }'
+}
+
+# ends every process carrying the tag: TERM (and CONT, for a stopped one), then KILL once the grace is over; returns when none is
+# left, and is a fault when one is still there a grace after KILL. The grace is a deadline on the clock, however long a look takes
+nuf_sweep() {
+  nuf_sw_sig=TERM nuf_sw_by=$(($(nuf_now) + NUF_GRACE_S))
+  while :; do
+    nuf_sw_left=$(nuf_tagged) || nuf_fault "the processes of the steps cannot be looked for"
+    [ -n "$nuf_sw_left" ] || return 0
+    if [ "$(nuf_now)" -ge $nuf_sw_by ]; then
+      [ $nuf_sw_sig = TERM ] || nuf_fault "a process of the steps is still there after KILL"
+      nuf_sw_sig=KILL nuf_sw_by=$(($(nuf_now) + NUF_GRACE_S))
+    fi
+    # the pids, one a line, are split into kill's arguments
+    kill -$nuf_sw_sig $nuf_sw_left 2>/dev/null
+    [ $nuf_sw_sig = KILL ] || kill -CONT $nuf_sw_left 2>/dev/null
+    sleep $nuf_tick
+  done
+}
+
+# ---------------------------------------------------------------------------------------------
+# the drop stage (card settings-source rule 6, build plan item 11): when the line form says `privilege_drop true`, every work step runs
+# as a separate unprivileged user, nufstep (no sudo rule, no supplementary group, no login shell), started through sudo with setpriv:
+# no-new-privileges set and the supplementary groups cleared, so no setuid program, file capability, sudo or container socket raises
+# it. The script keeps its own user and its sudo. The stage runs once, before the first work step (after the root steps and the
+# scratch's seal), and is never undone: code/, out/ and a fresh home/ are handed to nufstep, never following a link; brief/, log/,
+# record/ and scratch/ stay the script's, outside every folder nufstep owns. From then on the steps' processes are ended across the
+# uid, as root, by their user: at a step's end and at its limit every process of the user (the step's whole tree, whatever group or
+# session it moved to and whatever tag it dropped), and before anything a step left is read, in the steps call and the result call
+# alike, looked for again until none is left (nuf_user_end). A plan without the line never makes the stage, and its steps run as
+# before. A stage that cannot be made (no sudo without a password, no setpriv, pgrep or pkill, an account of that name already on the
+# machine, a user that cannot be made, or one that is root, the script's own or holds a group) is a fault: no work step runs undropped
+# on a plan that says the drop.
+
+nuf_drop_user=nufstep
+nuf_dropped=0 nuf_drop_uid='' nuf_drop_gid='' nuf_drop_sh='' nuf_mnt_root='' nuf_mounts=''
+
+# the steps' user's uid and gid when there is one: sets nuf_drop_uid and nuf_drop_gid, and fails when there is none. One that is
+# root, the script's own user, or holds a group besides its own is a fault: running a step as it would be no drop
+nuf_drop_known() {
+  nuf_dk_uid=$(id -u "$nuf_drop_user" 2>/dev/null) || return 1
+  nuf_dk_gid=$(id -g "$nuf_drop_user" 2>/dev/null) && nuf_dk_all=$(id -G "$nuf_drop_user" 2>/dev/null) || nuf_fault "the steps' user cannot be read"
+  { [ -n "$nuf_dk_uid" ] && nuf_only "$nuf_dk_uid" '0-9' && [ -n "$nuf_dk_gid" ] && nuf_only "$nuf_dk_gid" '0-9'; } || nuf_fault "the steps' user cannot be read"
+  [ "$nuf_dk_uid" != 0 ] && [ "$nuf_dk_gid" != 0 ] && [ "$nuf_dk_uid" != "$nuf_self_uid" ] || nuf_fault "the steps' user is root or the script's own"
+  [ "$nuf_dk_all" = "$nuf_dk_gid" ] || nuf_fault "the steps' user holds a supplementary group"
+  nuf_drop_uid=$nuf_dk_uid nuf_drop_gid=$nuf_dk_gid
+}
+
+# is a process of the steps' user left? Looked for as root (a process table that hides other users' processes hides nothing from
+# it); a look that fails is a fault, never read as none
+nuf_user_left() {
+  sudo -n pgrep -U "$nuf_drop_uid" >/dev/null 2>&1
+  case $? in
+    0) return 0 ;;
+    1) return 1 ;;
+  esac
+  nuf_fault "the processes of the steps' user cannot be looked for"
+}
+
+# ends every process of the steps' user, as root: TERM (and CONT, for a stopped one), then KILL once the grace is over, looking again
+# after every round until none is left, so a process forked between two looks is ended too; a fault when one is still there a grace
+# after KILL. The grace is a deadline on the clock, however long a look takes. Nothing to do before the user is known
+nuf_user_end() {
+  [ -n "$nuf_drop_uid" ] || return 0
+  nuf_ue_sig=TERM nuf_ue_by=$(($(nuf_now) + NUF_GRACE_S))
+  while nuf_user_left; do
+    if [ "$(nuf_now)" -ge $nuf_ue_by ]; then
+      [ $nuf_ue_sig = TERM ] || nuf_fault "a process of the steps' user is still there after KILL"
+      nuf_ue_sig=KILL nuf_ue_by=$(($(nuf_now) + NUF_GRACE_S))
+    fi
+    sudo -n pkill -$nuf_ue_sig -U "$nuf_drop_uid" 2>/dev/null
+    [ $nuf_ue_sig = KILL ] || sudo -n pkill -CONT -U "$nuf_drop_uid" 2>/dev/null
+    sleep $nuf_tick
+  done
+}
+
+# the drop stage itself, once, before the first work step: the user made, new to the machine, code/ and out/ handed over with a fresh
+# home/, never following a link, and the user added to those a step runs as
+nuf_drop() {
+  [ $nuf_l_drop = 1 ] && [ $nuf_dropped = 0 ] || return 0
+  for nuf_x in sudo setpriv pgrep pkill; do
+    command -v $nuf_x >/dev/null 2>&1 || nuf_fault "the drop cannot be made: there is no $nuf_x"
+  done
+  sudo -n true 2>/dev/null || nuf_fault "the drop cannot be made: sudo asks for a password"
+  # the account is new to the machine (the council's ruling of 2026-12-06, (a)): one of that name already there may own files or serve
+  # something, so it is refused, never taken over. useradd, never given -o, takes a user number no account has
+  if id -u "$nuf_drop_user" >/dev/null 2>&1; then
+    nuf_fault "the drop cannot be made: an account named $nuf_drop_user is already on the machine, and the steps' user must be new to it"
+  fi
+  # its login shell is the system's `false` program, found in the root steps' system PATH default (the shell's builtin has no path);
+  # the system's `sh`, found the same way, runs the reach probes as that user (nuf_drop_can_reach)
+  nuf_drop_shell= nuf_drop_sh=
+  nuf_x=$nuf_root_path_default:
+  while [ -n "$nuf_x" ]; do
+    nuf_y=${nuf_x%%:*}
+    nuf_x=${nuf_x#*:}
+    [ -z "$nuf_drop_shell" ] && [ -n "$nuf_y" ] && [ -x "$nuf_y/false" ] && nuf_drop_shell=$nuf_y/false
+    [ -z "$nuf_drop_sh" ] && [ -n "$nuf_y" ] && [ -x "$nuf_y/sh" ] && nuf_drop_sh=$nuf_y/sh
+  done
+  [ -n "$nuf_drop_shell" ] || nuf_fault "the drop cannot be made: there is no false program for its user's shell"
+  [ -n "$nuf_drop_sh" ] || nuf_fault "the drop cannot be made: there is no sh program"
+  sudo -n useradd --system --no-create-home --user-group --shell "$nuf_drop_shell" "$nuf_drop_user" 2>/dev/null ||
+    nuf_fault "the drop cannot be made: its user cannot be made"
+  nuf_drop_known || nuf_fault "the drop cannot be made: its user cannot be made"
+  nuf_user_end
+  nuf_remove . "$NUF_HOME" || nuf_fault "home/ cannot be made"
+  mkdir -m 0700 "$NUF_HOME" || nuf_fault "home/ cannot be made"
+  if [ -n "${nuf_pkg_store-}" ]; then
+    nuf_hl=$(find "$NUF_CODE" "$NUF_OUT" "$NUF_HOME" "$nuf_pkg_store" ! -type d -links +1 2>/dev/null) ||
+      nuf_fault "the steps' folders cannot be checked for hard links"
+    [ -z "$nuf_hl" ] || nuf_fault "the steps' folders hold a hard-linked file"
+    sudo -n chown -R -h "$nuf_drop_uid:$nuf_drop_gid" -- "$NUF_CODE" "$NUF_OUT" "$NUF_HOME" "$nuf_pkg_store" || nuf_fault "the steps' folders cannot be handed over"
+  else
+    nuf_hl=$(find "$NUF_CODE" "$NUF_OUT" "$NUF_HOME" ! -type d -links +1 2>/dev/null) ||
+      nuf_fault "the steps' folders cannot be checked for hard links"
+    [ -z "$nuf_hl" ] || nuf_fault "the steps' folders hold a hard-linked file"
+    sudo -n chown -R -h "$nuf_drop_uid:$nuf_drop_gid" -- "$NUF_CODE" "$NUF_OUT" "$NUF_HOME" || nuf_fault "the steps' folders cannot be handed over"
+  fi
+  # the job's root itself searchable by the steps' user, never its contents: brief/, log/, record/ and scratch/ keep their own modes
+  chmod a+x . || nuf_fault "the job folder cannot be opened to the steps' user"
+  nuf_drop_expose
+  nuf_step_uids=$nuf_step_uids$nuf_drop_uid$nuf_nl
+  nuf_dropped=1
+}
+
+# can the steps' user reach the folder $1 (search every folder on the way, and $1 itself)? Asked as that user, through the same sudo
+# and setpriv a step starts with, by the system's sh; any failure is a no
+nuf_drop_can_reach() {
+  sudo -n setpriv --no-new-privs --clear-groups --reuid "$nuf_drop_uid" --regid "$nuf_drop_gid" -- env -i -- "$nuf_drop_sh" -c 'test -x "$1"' _ "$1" </dev/null 2>/dev/null
+}
+
+# binds the folder $1 (an absolute path) at $nuf_mnt_root/$2, a fresh mount point, and lists it in nuf_mounts before mounting so any
+# signal reaching cleanup still tries to unbind it; a mount that fails restores the list and leaves no mount point. No `--` after
+# --bind: BusyBox's mount takes none, and both paths start with /
+nuf_bind_one() {
+  case $1 in /*) ;; *) return 1 ;; esac
+  mkdir -m 0755 "$nuf_mnt_root/$2" || return 1
+  nuf_bo_prev=$nuf_mounts
+  nuf_mounts=$nuf_mounts$nuf_mnt_root/$2$nuf_nl
+  if ! sudo -n mount --bind "$1" "$nuf_mnt_root/$2" </dev/null 2>/dev/null; then
+    nuf_mounts=$nuf_bo_prev
+    rmdir -- "$nuf_mnt_root/$2" 2>/dev/null || true
+    return 1
+  fi
+}
+
+# the steps' folders the steps' user cannot reach where they are (a job root under a home folder kept 0750, as on some hosted runners):
+# each bound, alone, under a fresh 0755 folder in /tmp, and the step given those paths (nuf_step_abs, nuf_step_rt_bin,
+# nuf_step_pkg_store, nuf_step_pw_browsers). The folder that hides them is never opened: what else it holds (a runner's credentials)
+# stays out of the steps' reach. The runtime's parent is bound only when it is the runtime's own (a plain folder of the script's,
+# holding its manifest, with the binaries in its tools/); any other binaries folder is bound alone. Nothing is bound when every one is
+# reachable. A folder that cannot be bound, or is still out of reach once bound, is a fault: no step runs on paths it cannot reach
+nuf_drop_expose() {
+  nuf_need_job=0 nuf_need_rt=0 nuf_need_pkg=0 nuf_need_pw=0
+  nuf_drop_can_reach "$nuf_abs/$NUF_HOME" || nuf_need_job=1
+  if [ -n "$nuf_rt_bin" ] && ! nuf_drop_can_reach "$nuf_rt_bin"; then nuf_need_rt=1; fi
+  if [ -n "$nuf_pkg_store" ] && ! nuf_drop_can_reach "$nuf_pkg_store"; then nuf_need_pkg=1; fi
+  if [ -n "$nuf_pw_browsers" ] && ! nuf_drop_can_reach "$nuf_pw_browsers"; then nuf_need_pw=1; fi
+  [ $nuf_need_job$nuf_need_rt$nuf_need_pkg$nuf_need_pw = 0000 ] && return 0
+  for nuf_x in mktemp mount umount; do
+    command -v $nuf_x >/dev/null 2>&1 || nuf_fault "the drop cannot expose paths: there is no $nuf_x"
+  done
+  nuf_mnt_root=$(mktemp -d /tmp/nuf-step.XXXXXX) && chmod 0755 "$nuf_mnt_root" || nuf_fault "the steps' mount folder cannot be made"
+  if [ $nuf_need_job = 1 ]; then
+    nuf_plain_dir "$nuf_abs" self || nuf_fault "the job folder is not the script's own"
+    nuf_bind_one "$nuf_abs" job || nuf_fault "the job folder cannot be exposed to the steps' user"
+    nuf_step_abs=$nuf_mnt_root/job
+    nuf_drop_can_reach "$nuf_step_abs/$NUF_HOME" || nuf_fault "the exposed job folder is still unreachable by the steps' user"
+  fi
+  if [ $nuf_need_rt = 1 ]; then
+    nuf_rt_parent=${nuf_rt_bin%/*} nuf_rt_leaf=${nuf_rt_bin##*/}
+    while :; do case $nuf_rt_parent in */) [ "$nuf_rt_parent" = / ] && break; nuf_rt_parent=${nuf_rt_parent%/} ;; *) break ;; esac; done
+    # never a parent that is not the runtime's own: a binaries folder in a runner's home must not bind the home
+    if [ "$nuf_rt_leaf" = tools ] && [ -n "$nuf_rt_parent" ] && nuf_plain_dir "$nuf_rt_parent" self &&
+      nuf_plain_file "$nuf_rt_parent/.nuf-runtime-manifest" self; then
+      nuf_bind_one "$nuf_rt_parent" runtime || nuf_fault "the runtime folder cannot be exposed to the steps' user"
+      nuf_step_rt_bin=$nuf_mnt_root/runtime/tools
+    else
+      nuf_plain_dir "$nuf_rt_bin" self || nuf_fault "the runtime binaries folder is not the script's own"
+      nuf_bind_one "$nuf_rt_bin" rt-bin || nuf_fault "the runtime binaries folder cannot be exposed to the steps' user"
+      nuf_step_rt_bin=$nuf_mnt_root/rt-bin
+    fi
+    nuf_drop_can_reach "$nuf_step_rt_bin" || nuf_fault "the exposed runtime folder is still unreachable by the steps' user"
+  fi
+  if [ $nuf_need_pkg = 1 ]; then
+    nuf_stat "$nuf_pkg_store" && [ "$nuf_st_type" = d ] && [ "$nuf_st_uid" = "$nuf_drop_uid" ] || nuf_fault "the package store is not the steps' user's folder"
+    nuf_bind_one "$nuf_pkg_store" pnpm-store || nuf_fault "the package store cannot be exposed to the steps' user"
+    nuf_step_pkg_store=$nuf_mnt_root/pnpm-store
+    nuf_drop_can_reach "$nuf_step_pkg_store" || nuf_fault "the exposed package store is still unreachable by the steps' user"
+  fi
+  if [ $nuf_need_pw = 1 ]; then
+    nuf_plain_dir "$nuf_pw_browsers" self || nuf_fault "the browsers folder is not the script's own"
+    nuf_bind_one "$nuf_pw_browsers" browsers || nuf_fault "the browsers folder cannot be exposed to the steps' user"
+    nuf_step_pw_browsers=$nuf_mnt_root/browsers
+    nuf_drop_can_reach "$nuf_step_pw_browsers" || nuf_fault "the exposed browsers folder is still unreachable by the steps' user"
+  fi
+}
+
+# unbinds every folder nuf_drop_expose bound (lazily when one is busy) and removes the mount points and their folder, never with
+# rm -r: a mount point that would not unbind still shows the live folder, and only rmdir, which fails on it, is safe there. Once only:
+# the list is emptied first
+nuf_mounts_end() {
+  nuf_me_list=$nuf_mounts
+  nuf_mounts=''
+  while IFS= read -r nuf_me_mp; do
+    [ -n "$nuf_me_mp" ] || continue
+    sudo -n umount "$nuf_me_mp" </dev/null 2>/dev/null || sudo -n umount -l "$nuf_me_mp" </dev/null 2>/dev/null || true
+    rmdir -- "$nuf_me_mp" 2>/dev/null || true
+  done <<EOF
+$nuf_me_list
+EOF
+  if [ -n "${nuf_mnt_root-}" ]; then
+    rmdir -- "$nuf_mnt_root" 2>/dev/null || true
+    nuf_mnt_root=''
+  fi
+}
+
+# hands out/ back to the script's own user once every process of the steps' user is gone, never following a link and only when
+# out/ is a plain folder owned by the steps' user (rule 6): lets the launcher's pack step move out/ across parent folders (a rename
+# that needs write on out/ itself, for its `..`) and lets the artifact uploader read files the steps wrote under 0600 or 0700.
+# Restores u+rwx on out/ itself, so a step that tightened out/'s mode cannot block pack. home/ stays the steps' user's: the result
+# call reads its owner to know the steps' user, and pack does not move it. A file a step hard-linked into out/ is handed over with
+# it, as nuf_remove hands back what it removes: the machine's protected hard links keep the steps' user from linking a file it may
+# not write
+nuf_out_reclaim() {
+  [ -n "$nuf_drop_uid" ] || return 0
+  nuf_stat "$NUF_OUT" && [ "$nuf_st_type" = d ] && [ "$nuf_st_uid" = "$nuf_drop_uid" ] || return 0
+  sudo -n chown -R -h "$nuf_self_uid:$nuf_self_gid" -- "$NUF_OUT" || return 1
+  chmod u+rwx "$NUF_OUT" || return 1
+}
+
+# ---------------------------------------------------------------------------------------------
+# the confused deputy (card settings-source, rule 6): what a step left is read, entered or removed only as what it says it is. A file
+# is read only when it is a regular file with one link, owned by a user a step runs as, reached through folders that are no links,
+# and through a descriptor checked again once open; a FIFO, a socket or a device is never opened; a folder a step entered is entered
+# again only when it is still a plain folder; and nothing is removed through a folder that is not the script's own. Each check runs
+# once the step's group is gone (the result call's after the final sweep), so only a process that left its group could change a path
+# between a check and its use. The descriptor's check catches a file swapped in, and a file gone by then fails the open, which never
+# ends the call (nuf_read_plain). A FIFO swapped in at that very moment is the one case left: the open itself waits for a writer,
+# before any check can run, and nothing in this script times it out. In the result call no process of the steps that stayed in its
+# group or kept the steps' tag is left by then, but one that did neither could still do it; in the steps call (a log's cut) one
+# that left its group could too. The call then waits until the machine's own deadline ends the job. On a plan with the drop (item 11)
+# that case is closed: every process of the steps' user is ended, and looked for again until none is left, before the script reads
+# what they left, in both calls (nuf_user_end). Without the drop it stands as said.
+
+# the script's own user, and the users a step runs as, a newline-led list: the script's user, and once the drop has run (or, in the
+# result call, on a plan with the drop whose steps call made home/ and its user) the steps' user (rule 6)
+nuf_ids_set() {
+  nuf_self_uid=$(id -u) && nuf_only "$nuf_self_uid" '0-9' && [ -n "$nuf_self_uid" ] || nuf_fault "the script's user cannot be read"
+  nuf_self_gid=$(id -g) && nuf_only "$nuf_self_gid" '0-9' && [ -n "$nuf_self_gid" ] || nuf_fault "the script's group cannot be read"
+  nuf_step_uids=$nuf_nl$nuf_self_uid$nuf_nl
+}
+
+# the folder entry of $1 as `ls` gives it, a link never followed (with -L as $2: what the entry names, for a descriptor's
+# /dev/fd/<n>): sets nuf_st_ino, nuf_st_type (the mode's first character: - a regular file, d a folder, l a link, p a FIFO, s a
+# socket, c or b a device), nuf_st_links, nuf_st_uid and nuf_st_size (as `ls` prints it); fails when there is none
+nuf_stat() {
+  nuf_st_line=$(ls -lnid ${2-} -- "$1" 2>/dev/null) && [ -n "$nuf_st_line" ] || return 1
+  read -r nuf_st_ino nuf_st_mode nuf_st_links nuf_st_uid nuf_st_gid nuf_st_size nuf_st_rest <<EOF
+$nuf_st_line
+EOF
+  nuf_st_type=${nuf_st_mode%"${nuf_st_mode#?}"}
+  [ -n "$nuf_st_ino" ] && nuf_only "$nuf_st_ino" '0-9' && nuf_is_natural "$nuf_st_links" && [ -n "$nuf_st_uid" ] && nuf_only "$nuf_st_uid" '0-9'
+}
+
+# is $1 a plain file a step may have made: a regular file (no link, FIFO, socket or device), with one link only (a hard link's other
+# name may be a file outside the steps' folders), owned by a user a step runs as (with self as $2: by the script's own user, for the
+# files it makes itself, so a file of the steps' user never passes there)? Reads nothing of it
+nuf_plain_file() {
+  nuf_stat "$1" && [ "$nuf_st_type" = - ] && [ "$nuf_st_links" = 1 ] || return 1
+  if [ "${2-}" = self ]; then [ "$nuf_st_uid" = "$nuf_self_uid" ]; else nuf_listed "$nuf_st_uid" "$nuf_step_uids"; fi
+}
+
+# is $1 a plain folder: a folder, not a link, owned by a user a step runs as (with self as $2: by the script's own user)?
+nuf_plain_dir() {
+  nuf_stat "$1" && [ "$nuf_st_type" = d ] || return 1
+  if [ "${2-}" = self ]; then [ "$nuf_st_uid" = "$nuf_self_uid" ]; else nuf_listed "$nuf_st_uid" "$nuf_step_uids"; fi
+}
+
+# is $1/$2 reached from the plain folder $1 through plain folders only, and itself a plain folder?
+nuf_plain_under() {
+  nuf_pu_at=$1 nuf_pu_rest=$2/
+  nuf_plain_dir "$nuf_pu_at" || return 1
+  while [ -n "$nuf_pu_rest" ]; do
+    nuf_pu_at=$nuf_pu_at/${nuf_pu_rest%%/*} nuf_pu_rest=${nuf_pu_rest#*/}
+    nuf_plain_dir "$nuf_pu_at" || return 1
+  done
+}
+
+# reads the plain file $1, never following a link: runs the rest of the arguments, a command reading descriptor 4, once the file is
+# checked before the open (so no FIFO, device or link is opened, but for a swap at that instant: above) and through the open
+# descriptor after it (so the file read is the file checked), with nuf_op_size its size as `ls` prints it. The open is a compound
+# command's redirection, which fails without ending the shell (an `exec` redirection would end it, and `command exec` is not sound in
+# every sh); 4 is closed again after. Gives the command's status; fails on anything else, nuf_op_why then saying whether $1 was not a
+# plain file (plain) or the open or the descriptor's check failed (open, nuf_op_size the folder entry's size)
+nuf_read_plain() {
+  nuf_op_why=plain
+  nuf_plain_file "$1" || return 1
+  nuf_op_ino=$nuf_st_ino nuf_op_size=$nuf_st_size nuf_op_why=open
+  nuf_rp_at=$1
+  shift
+  # stderr is kept on 5 for the command, and the open's own message dropped
+  { nuf_read_checked "$@" 2>&5; } 5>&2 2>/dev/null 4<"$nuf_rp_at"
+}
+
+# nuf_read_plain's check of descriptor 4, then its command
+nuf_read_checked() {
+  nuf_stat /dev/fd/4 -L && [ "$nuf_st_ino" = "$nuf_op_ino" ] && [ "$nuf_st_type" = - ] && [ "$nuf_st_links" = 1 ] &&
+    nuf_listed "$nuf_st_uid" "$nuf_step_uids" || return 1
+  nuf_op_size=$nuf_st_size nuf_op_why=read
+  "$@"
+}
+
+# removes $2, a name in the folder $1, only when $1 is the script's own plain folder: nothing is removed through a link or through a
+# folder a step owns (rule 6: what a step owns is removed as its user, or after it is handed back). Once the steps' user is known, a
+# folder there is handed back to the script's user first, as root and never following a link, so nothing of the steps' user is
+# removed through as the script's user. A step may have closed a folder there (0500, 0000), which keeps what is in it from its owner
+# too: the modes are opened first, and what still cannot be removed is rm's to say
+nuf_remove() {
+  nuf_plain_dir "$1" self || return 1
+  if [ -d "$1/$2" ] && [ ! -L "$1/$2" ]; then
+    [ -z "$nuf_drop_uid" ] || sudo -n chown -R -h "$nuf_self_uid" -- "$1/$2" || return 1
+    chmod -R u+rwX -- "$1/$2" 2>/dev/null || :
+  fi
+  rm -rf -- "$1/$2"
+}
+
+# the system PATH a root step gets when its own env names none (card settings-source, rule 5a b: core names no system path)
+nuf_root_path_default=/usr/sbin:/usr/bin:/sbin:/bin
+
+# the run script's hygiene before a root step (rule 5a): names it unsets. Never a refusal, and never complete: the env is base and
+# operator text, trusted like the step itself. `NUF_*` names are nuf's own: the script sets those a root step gets, and no line may
+# give it another (a `NUF_CODE` would be a path into the checkout, rule 5a c; the plan refuses one too). The same list as core's
+# `ROOT_UNSET` (src/core/job-env.ts), which the local runner applies: test/run-script-root-steps.test.ts holds the two equal
+nuf_root_unset() {
+  case $1 in
+    NUF_* | LD_* | DYLD_* | MALLOC_* | BASH_ENV | ENV | SHELLOPTS | BASHOPTS | PS4 | IFS | NODE_OPTIONS | GLIBC_TUNABLES | LOCPATH | NLSPATH | GCONV_PATH | HOSTALIASES | RESOLV_HOST_CONF) return 0 ;;
+  esac
+  return 1
+}
+
+# a root step's PATH from its env's value: the absolute entries, in order (empty and relative ones dropped); the system default when
+# none is left. Sets nuf_pc_out
+nuf_path_clean() {
+  nuf_pc_in=$1: nuf_pc_out=''
+  while [ -n "$nuf_pc_in" ]; do
+    nuf_pc_e=${nuf_pc_in%%:*} nuf_pc_in=${nuf_pc_in#*:}
+    case $nuf_pc_e in /*) nuf_pc_out=${nuf_pc_out:+$nuf_pc_out:}$nuf_pc_e ;; esac
+  done
+  [ -n "$nuf_pc_out" ] || nuf_pc_out=$nuf_root_path_default
+}
+
+# a root step's folder, scratch/root-<n>, made afresh (rule 5a d): scratch/ is made by this call, and whatever is at the step's
+# folder (an earlier root step's leftovers, a link) is removed first. Both are the script's own and mode 0700 (review of item 10,
+# M6): once the drop lands, what a root step left there is never readable by a later step's user; a scratch/ made wider is put back
+nuf_scratch_new() {
+  if [ -e "$NUF_SCRATCH" ] || [ -L "$NUF_SCRATCH" ]; then
+    nuf_plain_dir "$NUF_SCRATCH" self || nuf_fault "scratch/ is no longer the layout's folder"
+  else
+    mkdir -m 0700 "$NUF_SCRATCH" || nuf_fault "a root step's folder cannot be made"
+  fi
+  chmod 0700 "$NUF_SCRATCH" || nuf_fault "a root step's folder cannot be made"
+  nuf_remove "$NUF_SCRATCH" "root-$1" || nuf_fault "a root step's folder cannot be made"
+  mkdir -m 0700 "$NUF_SCRATCH/root-$1" || nuf_fault "a root step's folder cannot be made"
+}
+
+# once, before the first work step (review of #262): scratch/ and every root-<n> folder in it back to mode 0700, whatever a root step
+# set; an entry that is not a plain folder is left as it is, never followed. No scratch/ is fine
+nuf_scratch_seal_done=0
+nuf_scratch_seal() {
+  [ $nuf_scratch_seal_done = 0 ] || return 0
+  nuf_scratch_seal_done=1
+  { [ -e "$NUF_SCRATCH" ] || [ -L "$NUF_SCRATCH" ]; } || return 0
+  nuf_plain_dir "$NUF_SCRATCH" self || nuf_fault "scratch/ is no longer the layout's folder"
+  chmod 0700 "$NUF_SCRATCH" || nuf_fault "scratch/ cannot be closed"
+  for nuf_d in "$NUF_SCRATCH"/root-*; do
+    nuf_plain_dir "$nuf_d" self || continue
+    chmod 0700 "$nuf_d" || nuf_fault "a root step's folder cannot be closed"
+  done
+}
+
+# ---------------------------------------------------------------------------------------------
+# the files a step hands back (offload friction council, Q2): a step whose line form names limits gets a folder of its own,
+# returns/<name>, made fresh and empty just before it starts, mode 0700 and the steps' user's, outside code/; NUF_RETURNS_DIR names it.
+# Nothing else a step writes is ever looked for. Once no process of the steps is left, the result call packs what is there into out/ as
+# one archive and its manifest, which the plan names and the envelope lists like any returned file. The packer (src/machine/returns.ts)
+# holds each file to the limits and to its kind, and drops what is no part of a picture or a text; the controller holds what arrives to
+# the same rule again. A pack that fails returns no file and says so: it never changes what the checks say.
+
+# does the step of this number hand files back?
+nuf_gives_back() {
+  case $nuf_nl$nuf_l_rets in *"$nuf_nl$1 "*) return 0 ;; esac
+  return 1
+}
+
+# runs a command as root once the steps' user is known (what a step left is that user's), else as the script's own user
+nuf_as_root() {
+  if [ -n "$nuf_drop_uid" ]; then sudo -n "$@"; else "$@"; fi
+}
+
+# makes the folder of the step named $1, whatever stood there removed first
+nuf_returns_new() {
+  if [ -e "$NUF_RETURNS" ] || [ -L "$NUF_RETURNS" ]; then
+    nuf_plain_dir "$NUF_RETURNS" self || nuf_fault "returns/ is no longer the layout's folder"
+  else
+    mkdir -m 0755 "$NUF_RETURNS" || nuf_fault "a step's returns folder cannot be made"
+  fi
+  nuf_remove "$NUF_RETURNS" "$1" && mkdir -m 0700 "$NUF_RETURNS/$1" || nuf_fault "a step's returns folder cannot be made"
+  [ $nuf_dropped = 0 ] || sudo -n chown "$nuf_drop_uid:$nuf_drop_gid" -- "$NUF_RETURNS/$1" || nuf_fault "a step's returns folder cannot be handed over"
+}
+
+# the packer's text
+nuf_returns_program() {
+cat <<'NUF_RETURNS_JS'
+"use strict";var import_node_crypto=require("node:crypto");var import_node_fs=require("node:fs");var import_node_path=require("node:path");var isPlainObject=v=>typeof v==="object"&&v!==null&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);var TOKEN_REMOVED="[token removed]";var isAlnum=c=>c>=48&&c<=57||c>=65&&c<=90||c>=97&&c<=122;var DOT=46;var COLON=58;var AT=64;var SLASH=47;var isTokenPart=c=>isAlnum(c)||c===95||c===45;var isHeaderChar=c=>c>=48&&c<=57||c>=65&&c<=90||c===32;function isSpace(c){if(c<=32)return c===32||c>=9&&c<=13;if(c<160)return false;return c===160||c===5760||c>=8192&&c<=8202||c===8232||c===8233||c===8239||c===8287||c===12288||c===65279}var KEY_BEGIN="-----BEGIN ";var KEY_END="-----END ";var KEY_TAIL="PRIVATE KEY-----";var KEY_NAME="PRIVATE KEY".length;function keyHeaderEnd(text,at,lead){const runStart=at+lead.length;let i=runStart;while(i<text.length&&isHeaderChar(text.charCodeAt(i)))i++;const name=i-KEY_NAME;return name>=runStart&&text.startsWith(KEY_TAIL,name)?name+KEY_TAIL.length:-1}function firstKeyHeader(text,from,lead){for(let at=from;;){const start=text.indexOf(lead,at);if(start<0)return null;const after=keyHeaderEnd(text,start,lead);if(after>=0)return[start,after];at=start+1}}function keyBlockEnd(text,from){return firstKeyHeader(text,from,KEY_END)?.[1]??-1}function orphanKeyEnd(text){const end=firstKeyHeader(text,0,KEY_END);if(end===null)return-1;const begin=firstKeyHeader(text,0,KEY_BEGIN);return begin===null||begin[0]>end[0]?end[1]:-1}function withoutKeyBlocks(text,headCut){const orphan=headCut?orphanKeyEnd(text):-1;let out=orphan<0?"":TOKEN_REMOVED;let kept=Math.max(orphan,0);for(let at=kept;;){const begin=text.indexOf(KEY_BEGIN,at);if(begin<0)break;const head=keyHeaderEnd(text,begin,KEY_BEGIN);if(head<0){at=begin+1;continue}out+=text.slice(kept,begin)+TOKEN_REMOVED;const end=keyBlockEnd(text,head);if(end<0)return out;kept=at=end}return kept===0?text:out+text.slice(kept)}var JSON_START="eyJ";var JSON_PART=JSON_START.length+8;function withoutJsonTokens(text){let out="";let kept=0;const n=text.length;for(let i=0;i<n;){const c=text.charCodeAt(i);if(!isTokenPart(c)&&c!==DOT){i++;continue}const parts=[];let partStart=i;let j=i;for(;j<n;j++){const d=text.charCodeAt(j);if(d===DOT){parts.push(partStart,j);partStart=j+1}else if(!isTokenPart(d))break}parts.push(partStart,j);const count=parts.length/2;for(let k=0;k+2<count;){const[s0,e0,s1,e1,s2,e2]=parts.slice(2*k,2*k+6);const start=e1-s1>=JSON_PART&&text.startsWith(JSON_START,s1)&&e2-s2>=8?tokenStart(text,s0,e0):-1;if(start<0){k++;continue}out+=text.slice(kept,start)+TOKEN_REMOVED;kept=e2;k+=3}i=j}return kept===0?text:out+text.slice(kept)}function tokenStart(text,from,end){for(let s=from;s+JSON_PART<=end;s++){if((s===from||!isAlnum(text.charCodeAt(s-1)))&&text.startsWith(JSON_START,s))return s}return-1}function withoutUrlCredentials(text){let out="";let kept=0;const n=text.length;let stop=0;for(let at=0;;){const scheme=text.indexOf("://",at);if(scheme<0)break;let user=scheme+3;for(;user<n;user++){const c=text.charCodeAt(user);if(c===SLASH||c===COLON||c===AT||isSpace(c))break}if(user===scheme+3||text.charCodeAt(user)!==COLON){at=scheme+1;continue}const password=user+1;if(stop<password){stop=password;while(stop<n&&text.charCodeAt(stop)!==AT&&!isSpace(text.charCodeAt(stop)))stop++}if(stop===password||stop===n||text.charCodeAt(stop)!==AT){at=scheme+1;continue}out+=text.slice(kept,scheme)+`://${TOKEN_REMOVED}@`;kept=at=stop+1}return kept===0?text:out+text.slice(kept)}var SHAPES=[/(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{30,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{40,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])npm_[A-Za-z0-9]{30,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])(?:AKIA|ASIA)(?=[A-Z2-7]{0,15}[2-7])[A-Z2-7]{16}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])sk_(?:live|test)_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g,/(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{20,}/g,/(?<![A-Za-z0-9])sk-[A-Za-z0-9]+-[A-Za-z0-9_]{20,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])sk-(?=[A-Za-z_]*[0-9])[A-Za-z0-9_]{32,}(?![A-Za-z0-9])/g];var BEARER=/(?<![A-Za-z0-9])(bearer)\s+(?=[A-Za-z0-9])(?=[^\s]*[0-9])[A-Za-z0-9._~+/-]{20,}=*/gi;var AUTH_TOKEN=/_authToken=\S+/g;var BASIC=/(?<![A-Za-z0-9])(authorization:\s*basic)\s+[A-Za-z0-9+/]{8,}={0,2}/gi;var AWS_VALUE=/(?<![A-Za-z0-9])(aws_(?:secret_access_key|session_token))(\s*[=:]\s*)["']?[A-Za-z0-9/+=]{16,}["']?/gi;function withoutTokens(text,options={}){let out=withoutKeyBlocks(text,options.headCut===true);for(const shape of SHAPES)out=out.replace(shape,TOKEN_REMOVED);out=withoutJsonTokens(out);return withoutUrlCredentials(out).replace(AUTH_TOKEN,`_authToken=${TOKEN_REMOVED}`).replace(BASIC,`$1 ${TOKEN_REMOVED}`).replace(AWS_VALUE,`$1$2${TOKEN_REMOVED}`).replace(BEARER,`$1 ${TOKEN_REMOVED}`)}var RETURN_KINDS=["jpg","json","log","png","txt","webp"];var MIB=1024*1024;var RETURNS_CORE={max_files:64,max_file_mb:8,max_total_mb:32};var RETURNS_PACK_MAX=40*MIB;var RETURNS_MANIFEST_MAX=64*1024;var RETURNS_PACK="returns.zip";var RETURNS_MANIFEST="returns-manifest.json";function canonicalKinds(v){if(!Array.isArray(v)||v.length===0||!v.every(k=>RETURN_KINDS.includes(k)))return null;return new Set(v).size===v.length?RETURN_KINDS.filter(k=>v.includes(k)):null}var within=(v,max)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=1&&v<=max;function readReturnsLimits(v){if(!isPlainObject(v)||Object.keys(v).length!==4)return null;const{max_files,max_file_bytes,max_total_bytes}=v;const allow=canonicalKinds(v["allow"]);if(allow===null||!allow.every((k,i)=>k===v["allow"][i]))return null;if(!within(max_files,RETURNS_CORE.max_files)||!within(max_file_bytes,RETURNS_CORE.max_file_mb*MIB)||!within(max_total_bytes,RETURNS_CORE.max_total_mb*MIB))return null;return{allow,max_files,max_file_bytes,max_total_bytes}}var PACK_OVERHEAD=64*1024;var packLimit=steps=>Math.min(RETURNS_PACK_MAX,Math.min(RETURNS_CORE.max_total_mb*MIB,steps.reduce((n,s)=>n+s.limits.max_total_bytes,0))+PACK_OVERHEAD);var RETURN_DEPTH=3;var SEGMENT=/^[A-Za-z0-9][A-Za-z0-9._-]*$/;var isReturnPath=path=>path.length>0&&path.length<=128&&path.split("/").length<=RETURN_DEPTH&&path.split("/").every(s=>SEGMENT.test(s));function kindOf(path){const dot=path.lastIndexOf(".");return dot<0?null:RETURN_KINDS.find(k=>k===path.slice(dot+1))??null}var no=why=>({ok:false,why});function cleanReturned(kind,bytes,codec2){switch(kind){case"png":return cleanPng(bytes);case"jpg":return cleanJpeg(bytes);case"webp":return cleanWebp(bytes);case"json":return cleanJson(bytes,codec2);case"txt":case"log":return cleanText(bytes,codec2)}}var startsWith=(b,at,want)=>at+want.length<=b.length&&want.every((x,i)=>b[at+i]===x);var ascii=text=>[...text].map(c=>c.charCodeAt(0));var tagAt=(b,at)=>String.fromCharCode(...b.subarray(at,at+4));var u32be=(b,at)=>b[at]*16777216+(b[at+1]<<16|b[at+2]<<8|b[at+3]);var u32le=(b,at)=>b[at+3]*16777216+(b[at+2]<<16|b[at+1]<<8|b[at]);function joined(parts){const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length}return out}var CRC_TABLE=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?c>>>1^3988292384:c>>>1;return c>>>0});function crc32(bytes){let c=4294967295;for(let i=0;i<bytes.length;i++)c=CRC_TABLE[(c^bytes[i])&255]^c>>>8;return(c^4294967295)>>>0}var PNG_START=[137,80,78,71,13,10,26,10];var PNG_KEPT={IHDR:n=>n===13,PLTE:n=>n>0&&n<=768&&n%3===0,IDAT:()=>true,IEND:n=>n===0,tRNS:n=>n<=256,gAMA:n=>n===4,cHRM:n=>n===32,sRGB:n=>n===1,sBIT:n=>n<=4,bKGD:n=>n<=6,pHYs:n=>n===9};function cleanPng(b){if(!startsWith(b,0,PNG_START))return no("not-its-kind");const kept=[b.subarray(0,8)];let data=false;for(let at=8;;){if(at+12>b.length)return no("malformed");const size=u32be(b,at);const end=at+12+size;if(end>b.length)return no("malformed");const type=tagAt(b,at+4);if(at===8!==(type==="IHDR"))return no("malformed");const fits=Object.hasOwn(PNG_KEPT,type)?PNG_KEPT[type]:void 0;if(fits!==void 0){if(!fits(size)||crc32(b.subarray(at+4,at+8+size))!==u32be(b,at+8+size))return no("malformed");kept.push(b.subarray(at,end));data||=type==="IDAT"}if(type==="IEND")return data?{ok:true,bytes:joined(kept)}:no("malformed");at=end}}var JFIF=[...ascii("JFIF"),0];var ADOBE=ascii("Adobe");function cleanJpeg(b){if(!startsWith(b,0,[255,216,255]))return no("not-its-kind");const kept=[b.subarray(0,2)];let scans=0;for(let at=2;;){if(b[at]!==255)return no("malformed");while(b[at+1]===255)at++;const marker=b[at+1];if(marker===void 0)return no("malformed");if(marker===217){if(scans===0)return no("malformed");kept.push(b.subarray(at,at+2));return{ok:true,bytes:joined(kept)}}if(at+4>b.length)return no("malformed");const size=b[at+2]<<8|b[at+3];const end=at+2+size;if(size<2||end>b.length)return no("malformed");const app=marker>=224&&marker<=239;const draws=marker>=192&&marker<=207&&marker!==200||marker>=218&&marker<=221;if(!app&&!draws&&marker!==254)return no("malformed");const plainHeader=marker===224&&size===16&&startsWith(b,at+4,JFIF)&&b[at+16]===0&&b[at+17]===0;if(draws||plainHeader||marker===238&&size===14&&startsWith(b,at+4,ADOBE))kept.push(b.subarray(at,end));at=end;if(marker!==218)continue;scans++;for(;;){while(at<b.length&&b[at]!==255)at++;let led=at+1;while(b[led]===255)led++;const next=b[led];if(next===void 0)return no("malformed");if(next!==0&&!(next>=208&&next<=215))break;at=led+1}kept.push(b.subarray(end,at))}}var WEBP_METADATA_BITS=32|8|4;function cleanWebp(b){if(!startsWith(b,0,ascii("RIFF"))||!startsWith(b,8,ascii("WEBP")))return no("not-its-kind");const end=8+u32le(b,4);if(end>b.length)return no("malformed");const kept=[];let pictures=0;for(let at=12;at<end;){if(at+8>end)return no("malformed");const type=tagAt(b,at);const size2=u32le(b,at+4);const next=at+8+size2+size2%2;if(next>end||type==="ANIM"||type==="ANMF")return no("malformed");if(type==="VP8 "||type==="VP8L"||type==="ALPH"){kept.push(b.subarray(at,next));if(type!=="ALPH")pictures++}else if(type==="VP8X"){if(size2!==10||kept.length>0)return no("malformed");const part=b.slice(at,next);part[8]=part[8]&~WEBP_METADATA_BITS;kept.push(part)}at=next}if(pictures!==1)return no("malformed");const body=joined(kept);const head=b.slice(0,12);const size=body.length+4;for(let i=0;i<4;i++)head[4+i]=size>>>8*i&255;return{ok:true,bytes:joined([head,body])}}var HOME=/(?<![A-Za-z0-9._-])\/(?:Users|home)\/[^/\\\s"'<>:;,()]+/g;var HOME_BACKSLASH=/(?<![A-Za-z0-9])[A-Za-z]:\\{1,2}Users\\{1,2}[^/\\\s"'<>:;,()]+/gi;var withoutPrivateText=text=>withoutTokens(text).replace(HOME,"~").replace(HOME_BACKSLASH,"~");function textOf(bytes,codec2){const text=codec2.decode(bytes);return text===null||text.includes("\0")?null:text}function cleanText(bytes,codec2){const text=textOf(bytes,codec2);return text===null?no("not-text"):{ok:true,bytes:codec2.encode(withoutPrivateText(text))}}var RETURN_JSON_DEPTH=16;var RETURN_JSON_VALUES=25e4;function tooMuchJson(text){let depth=0;let values=0;let quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==="\\")i++;else if(c==='"')quoted=false;continue}if(c==='"')quoted=true;else if(c==="]"||c==="}")depth--;else if(c==="["||c==="{"||c===","){if(++values>RETURN_JSON_VALUES)return"too-many-values";if(c!==","&&++depth>RETURN_JSON_DEPTH)return"too-deep"}}return null}function cleanJson(bytes,codec2){const text=textOf(bytes,codec2);if(text===null)return no("not-text");const much=tooMuchJson(text);if(much!==null)return no(much);let value;try{value=JSON.parse(text)}catch{return no("not-its-kind")}const clean=v=>{if(typeof v==="string")return withoutPrivateText(v);if(Array.isArray(v))return v.map(clean);if(v!==null&&typeof v==="object")return Object.fromEntries(Object.entries(v).map(([k,x])=>[withoutPrivateText(k),clean(x)]));return v};return{ok:true,bytes:codec2.encode(JSON.stringify(clean(value)))}}var REFUSED_NAMED_MAX=32;var ReturnsGate=class{taken=[];refused=[];refusedCount=0;#codec;#limits;#names=new Set;#used=new Map;#files=0;#bytes=0;constructor(steps,codec2){this.#codec=codec2;this.#limits=new Map(steps.map(s=>[s.step,s.limits]))}refuse(step,path,why){this.refusedCount++;if(this.refused.length<REFUSED_NAMED_MAX)this.refused.push({step,path:isReturnPath(path)?path:null,why})}before(step,path,size){const limits=this.#limits.get(step);if(limits===void 0)return"not-listed";if(!isReturnPath(path))return"name";const kind=kindOf(path);if(kind===null||!limits.allow.includes(kind))return"kind-not-allowed";if(size>limits.max_file_bytes)return"file-too-large";if(this.#names.has(`${step}/${path}`.toLowerCase()))return"listed-twice";const used=this.#used.get(step);if((used?.files??0)>=limits.max_files||this.#files>=RETURNS_CORE.max_files)return"too-many-files";if((used?.bytes??0)+size>limits.max_total_bytes||this.#bytes+size>RETURNS_CORE.max_total_mb*MIB)return"total-too-large";return null}offer(step,path,bytes){let why=this.before(step,path,bytes.length);if(why===null){const cleaned=cleanReturned(kindOf(path),bytes,this.#codec);why=cleaned.ok?this.before(step,path,cleaned.bytes.length):cleaned.why;if(cleaned.ok&&why===null){const used=this.#used.get(step)??{files:0,bytes:0};this.#used.set(step,{files:used.files+1,bytes:used.bytes+cleaned.bytes.length});this.#files++;this.#bytes+=cleaned.bytes.length;this.#names.add(`${step}/${path}`.toLowerCase());this.taken.push({step,path,bytes:cleaned.bytes});return true}}this.refuse(step,path,why);return false}};function manifestOf(job,attempt,gate,sha256){return{nuf_returns:1,job,attempt,files:gate.taken.map(f=>({step:f.step,path:f.path,bytes:f.bytes.length,sha256:sha256(f.bytes)})),rejected:[...gate.refused],rejected_count:gate.refusedCount}}var ENTRIES_MAX=2048;var codec={decode:bytes=>{try{return new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes)}catch{return null}},encode:text=>new TextEncoder().encode(text)};function readReturned(file,max){let fd;try{fd=(0,import_node_fs.openSync)(file,import_node_fs.constants.O_RDONLY|import_node_fs.constants.O_NOFOLLOW|import_node_fs.constants.O_NONBLOCK)}catch(e){return e.code==="ELOOP"?"link":"unreadable"}try{const st=(0,import_node_fs.fstatSync)(fd);if(!st.isFile())return"not-a-file";if(st.nlink!==1)return"hard-link";if(st.size>max)return"file-too-large";const buf=new Uint8Array(st.size);let got=0;while(got<buf.length){const n=(0,import_node_fs.readSync)(fd,buf,got,buf.length-got,got);if(n===0)break;got+=n}return got===buf.length?buf:"unreadable"}catch{return"unreadable"}finally{(0,import_node_fs.closeSync)(fd)}}function walk(gate,root,step,max_file_bytes){let seen=0;const visit=(dir,under)=>{let names;try{names=(0,import_node_fs.readdirSync)(dir).sort()}catch{gate.refuse(step,under,"unreadable");return true}for(const name of names){if(++seen>ENTRIES_MAX){gate.refuse(step,under,"too-many-entries");return false}const at=(0,import_node_path.join)(dir,name);const path=under===""?name:`${under}/${name}`;let st2;try{st2=(0,import_node_fs.lstatSync)(at)}catch{gate.refuse(step,path,"unreadable");continue}if(st2.isSymbolicLink())gate.refuse(step,path,"link");else if(st2.isDirectory()){if(path.split("/").length>=RETURN_DEPTH)gate.refuse(step,path,"name");else if(!visit(at,path))return false}else if(!st2.isFile())gate.refuse(step,path,"not-a-file");else if(st2.nlink!==1)gate.refuse(step,path,"hard-link");else{const early=gate.before(step,path,st2.size);if(early!==null){gate.refuse(step,path,early);continue}const bytes=readReturned(at,max_file_bytes);if(typeof bytes==="string")gate.refuse(step,path,bytes);else gate.offer(step,path,bytes)}}return true};let st;try{st=(0,import_node_fs.lstatSync)(root)}catch{return}if(!st.isDirectory())gate.refuse(step,"",st.isSymbolicLink()?"link":"not-a-file");else visit(root,"")}function storedZip(entries){const parts=[];const directory=[];let at=0;const put=(list,part)=>(list.push(part),part.length);for(const{name,bytes}of entries){const raw=codec.encode(name);const crc=crc32(bytes);const shared=(v,from)=>{v.setUint16(from,20,true);v.setUint16(from+8,33,true);v.setUint32(from+10,crc,true);v.setUint32(from+14,bytes.length,true);v.setUint32(from+18,bytes.length,true);v.setUint16(from+22,raw.length,true)};const local=new DataView(new ArrayBuffer(30));local.setUint32(0,67324752,true);shared(local,4);const entry=new DataView(new ArrayBuffer(46));entry.setUint32(0,33639248,true);entry.setUint16(4,20,true);shared(entry,6);entry.setUint32(42,at,true);put(directory,new Uint8Array(entry.buffer));put(directory,raw);at+=put(parts,new Uint8Array(local.buffer))+put(parts,raw)+put(parts,bytes)}const size=directory.reduce((n,p)=>n+p.length,0);const end=new DataView(new ArrayBuffer(22));end.setUint32(0,101010256,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);end.setUint32(12,size,true);end.setUint32(16,at,true);return Buffer.concat([...parts,...directory,new Uint8Array(end.buffer)])}function stepsOf(words){if(words.length%5!==0)return null;const steps=[];for(let i=0;i<words.length;i+=5){const[step,kinds,files,file,total]=words.slice(i,i+5);const limits=readReturnsLimits({allow:kinds.split(","),max_files:Number(files),max_file_bytes:Number(file),max_total_bytes:Number(total)});if(limits===null)return null;steps.push({step,limits})}return steps}function pack(args){const[from,to,job,attempt,...words]=args;const steps=stepsOf(words);if(from===void 0||to===void 0||job===void 0||attempt===void 0||steps===null||steps.length===0)return 64;const gate=new ReturnsGate(steps,codec);for(const s of steps)walk(gate,(0,import_node_path.join)(from,s.step),s.step,s.limits.max_file_bytes);const archive=storedZip(gate.taken.map(f=>({name:`${f.step}/${f.path}`,bytes:f.bytes})));if(archive.length>packLimit(steps))return 70;const manifest=manifestOf(job,Number(attempt),gate,bytes=>(0,import_node_crypto.createHash)("sha256").update(bytes).digest("hex"));(0,import_node_fs.writeFileSync)((0,import_node_path.join)(to,RETURNS_PACK),archive,{flag:"wx",mode:384});(0,import_node_fs.writeFileSync)((0,import_node_path.join)(to,RETURNS_MANIFEST),`${JSON.stringify(manifest)}
+`,{flag:"wx",mode:384});const whys=[...new Set(gate.refused.map(r=>r.why))].join(", ");process.stderr.write(`run: ${gate.taken.length} returned files packed${gate.refusedCount===0?"":`, ${gate.refusedCount} refused (${whys})`}
+`);return 0}process.exitCode=pack(process.argv.slice(2));
+NUF_RETURNS_JS
+}
+
+# packs what the steps left into out/, for a plan whose steps hand files back; no process of the steps is left. out/ itself, never what
+# is in it, is the script's own meanwhile, so that what is removed there goes through nuf_remove; then it is its owner's again, for the
+# owner checks of the files listed next and for nuf_out_reclaim
+nuf_returns_pack() {
+  [ -n "$nuf_l_rets" ] && nuf_plain_dir "$NUF_OUT" || return 0
+  nuf_rp_owner=$nuf_st_uid
+  if [ "$nuf_rp_owner" != "$nuf_self_uid" ]; then
+    sudo -n chown -h "$nuf_self_uid" -- "$NUF_OUT" || nuf_fault "out/ cannot be opened for the returned files"
+  fi
+  chmod u+rwx "$NUF_OUT" || nuf_fault "out/ cannot be opened for the returned files"
+  nuf_returns_put
+  if [ "$nuf_rp_owner" != "$nuf_self_uid" ]; then
+    sudo -n chown -h "$nuf_rp_owner" -- "$NUF_OUT" || nuf_fault "out/ cannot be given back after the returned files"
+  fi
+}
+
+nuf_returns_put() {
+  # whatever a step left under the two names is dropped first, so what the envelope lists there is only what is packed here
+  nuf_remove "$NUF_OUT" returns.zip && nuf_remove "$NUF_OUT" returns-manifest.json || nuf_fault "what a step left in place of the returned files cannot be removed"
+  nuf_plain_dir "$nuf_rt_bin" self && [ -x "$nuf_rt_bin/node" ] || { nuf_say "no runtime to pack the returned files with: none is returned"; return 0; }
+  if [ -e "$NUF_RETURNS" ] || [ -L "$NUF_RETURNS" ]; then
+    nuf_plain_dir "$NUF_RETURNS" self || { nuf_say "returns/ is no longer the layout's folder: no file is returned"; return 0; }
+    if [ -n "$nuf_drop_uid" ]; then
+      # handed back to the script's user, folders and files with one name only: a file with a second name is left as it is, and refused
+      sudo -n find "$NUF_RETURNS" \( -type d -o \( -type f -links 1 \) \) -exec chown -h "$nuf_self_uid:$nuf_self_gid" -- {} + 2>/dev/null
+    fi
+    nuf_as_root find "$NUF_RETURNS" \( -type d -o \( -type f -links 1 \) \) -exec chmod u+rwX -- {} + 2>/dev/null
+  fi
+  nuf_remove "$NUF_RECORD" returns && mkdir -m 0700 "$NUF_RECORD/returns" || nuf_fault "the returned files cannot be packed"
+  set --
+  while read -r nuf_rp_n nuf_rp_name nuf_rp_files nuf_rp_file nuf_rp_total nuf_rp_kinds; do
+    [ -n "$nuf_rp_n" ] || continue
+    set -- "$@" "$nuf_rp_name" "$nuf_rp_kinds" "$nuf_rp_files" "$nuf_rp_file" "$nuf_rp_total"
+  done <<EOF
+$nuf_l_rets
+EOF
+  if ! nuf_returns_program | env -i "PATH=$nuf_root_path_default" "$nuf_rt_bin/node" - "$NUF_RETURNS" "$NUF_RECORD/returns" "$nuf_l_job" "$nuf_l_attempt" "$@"; then
+    nuf_say "the returned files could not be packed: none is returned"
+    return 0
+  fi
+  mv -f -- "$NUF_RECORD/returns/returns.zip" "$NUF_RECORD/returns/returns-manifest.json" "$NUF_OUT/" || nuf_fault "the returned files cannot be put in out/"
+}
+
+# starts one step in the background as the leader of its own group: its number, name and key. Its arguments are its `arg` lines,
+# each copied whole into "$@"; nothing of them is read by the shell. Sets nuf_pid.
+nuf_step_start() {
+  nuf_i=$1 nuf_i_name=$2
+  (
+    # no descriptor of the caller's reaches a step: 0 to 2 are set below, 3 to 9 are closed (the launcher passes none)
+    exec 3<&- 4<&- 5<&- 6<&- 7<&- 8<&- 9<&-
+    if nuf_listed "$nuf_i" "$nuf_l_roots"; then
+      # a root step (card settings-source, rule 5a): it starts in its own fresh folder, never the checkout, with its own env in place
+      # of the job's, less the hygiene names, and a PATH of absolute entries only (the system default when none is left). No path
+      # into the checkout is given: NUF_CODE is not set
+      cd -- "$nuf_abs/$NUF_SCRATCH/root-$nuf_i" || exit 70
+      set --
+      nuf_path=''
+      while IFS= read -r nuf_x; do
+        case $nuf_x in "$nuf_i "*) ;; *) continue ;; esac
+        nuf_x=${nuf_x#* }
+        nuf_y=${nuf_x%%=*}
+        nuf_root_unset "$nuf_y" && continue
+        if [ "$nuf_y" = PATH ]; then nuf_path=${nuf_x#PATH=}; continue; fi
+        set -- "$@" "$nuf_x"
+      done <<EOF
+$nuf_l_stepenv
+EOF
+      nuf_path_clean "$nuf_path"
+      set -- "$@" "PATH=$nuf_pc_out" "NUF_ROOT=$nuf_abs" "NUF_BRIEF=$nuf_abs/$NUF_BRIEF" "NUF_OUT=$nuf_abs/$NUF_OUT" "$nuf_tag_line"
+    else
+      # its repository's folder, held a plain folder reached through plain folders just before (nuf_step_one). Every path a work step
+      # gets is the one its user can reach: the job's own, or once the drop bound it elsewhere, that (nuf_drop_expose)
+      cd -P -- "$nuf_step_abs/$NUF_CODE/$3" || exit 70
+      set --
+      nuf_seen_path=0
+      while IFS= read -r nuf_x; do
+        [ -n "$nuf_x" ] || continue
+        if [ -n "${nuf_step_rt_bin-}" ]; then
+          case $nuf_x in
+            PATH=*)
+              nuf_seen_path=1
+              nuf_x="PATH=$nuf_step_rt_bin:${nuf_x#PATH=}"
+              ;;
+          esac
+        fi
+        set -- "$@" "$nuf_x"
+      done <<EOF
+$nuf_l_env
+EOF
+      if [ -n "${nuf_step_rt_bin-}" ] && [ "$nuf_seen_path" = 0 ]; then
+        set -- "$@" "PATH=$nuf_step_rt_bin:$nuf_root_path_default"
+      fi
+      set -- "$@" "NUF_ROOT=$nuf_step_abs" "NUF_CODE=$nuf_step_abs/$NUF_CODE" "NUF_BRIEF=$nuf_step_abs/$NUF_BRIEF" "NUF_OUT=$nuf_step_abs/$NUF_OUT" "$nuf_tag_line"
+      if [ -n "${nuf_step_pkg_store-}" ]; then
+        set -- "$@" "NUF_PNPM_STORE=$nuf_step_pkg_store" "npm_config_store_dir=$nuf_step_pkg_store" "pnpm_config_store_dir=$nuf_step_pkg_store"
+      fi
+      if [ -n "${nuf_step_pw_browsers-}" ]; then
+        set -- "$@" "PLAYWRIGHT_BROWSERS_PATH=$nuf_step_pw_browsers"
+      fi
+      ! nuf_gives_back "$nuf_i" || set -- "$@" "NUF_RETURNS_DIR=$nuf_step_abs/$NUF_RETURNS/$nuf_i_name"
+      # once dropped, the step's own HOME, the steps' user's (rule 6); after the plan's names, so it is the one env keeps
+      [ $nuf_dropped = 0 ] || set -- "$@" "HOME=$nuf_step_abs/$NUF_HOME"
+    fi
+    nuf_first=1
+    while IFS= read -r nuf_x; do
+      case $nuf_x in "$nuf_i "*) ;; *) continue ;; esac
+      nuf_x=${nuf_x#* }
+      if [ $nuf_first = 1 ]; then
+        # env reads a first word holding `=` as a name: such a program cannot be started, as one that is not there
+        case $nuf_x in *=*) printf 'run: the program %s cannot be started: its name holds =\n' "$nuf_x"; exit 127 ;; esac
+        nuf_first=0
+      fi
+      set -- "$@" "$nuf_x"
+    done <<EOF
+$nuf_l_argv
+EOF
+    if [ $nuf_dropped = 1 ]; then
+      # the drop (rule 6): as the steps' user, with no-new-privileges and no supplementary group, through sudo; the script keeps its own
+      set -- sudo -n setpriv --no-new-privs --clear-groups --reuid "$nuf_drop_uid" --regid "$nuf_drop_gid" -- env -i -- "$@"
+    else
+      set -- env -i -- "$@"
+    fi
+    if [ $nuf_group = setsid ]; then exec setsid "$@"; fi
+    exec "$@"
+  ) </dev/null >>"$nuf_log" 2>&1 &
+  nuf_pid=$!
+}
+
+# makes a file afresh, <folder>/<name>: whatever is at the path (a file, a symbolic link, a FIFO or a folder a step left) is removed,
+# only when the folder is the script's own (nuf_remove), and the new file is made only if nothing is there (set -C), so the script
+# never writes through a link or opens a FIFO
+nuf_file_new() {
+  nuf_remove "${1%/*}" "${1##*/}" || return 1
+  (set -C && : >"$1")
+}
+
+# a log after its step: if the step replaced it with anything but a plain file (a link, a FIFO, a folder, a hard link to another
+# file), a plain file saying so stands in its place
+nuf_log_own() {
+  nuf_plain_file "$1" && return 0
+  nuf_file_new "$1" && printf 'run: the step replaced its log with something else, and it is lost\n' >>"$1"
+}
+
+# every entry of log/ a plain file, once no process of the steps is left: what a process that left its group put there after its
+# step's check (nuf_log_own) is replaced the same way, so whoever reads the logs later reads plain files only
+nuf_logs_own() {
+  nuf_plain_dir "$NUF_LOG" self || return 1
+  for nuf_d in "$NUF_LOG"/* "$NUF_LOG"/.[!.]* "$NUF_LOG"/..?*; do
+    { [ -e "$nuf_d" ] || [ -L "$nuf_d" ]; } || continue
+    nuf_log_own "$nuf_d" || return 1
+  done
+}
+
+# keeps a log's last bytes within the plan's limit, read through a checked descriptor (nuf_read_plain)
+nuf_log_tail() { nuf_read_plain "$1" nuf_log_cut "$1"; }
+
+# the log $1 open on 4, of nuf_op_size bytes: its last bytes within the limit, the log replaced by them when it is over
+nuf_log_cut() {
+  nuf_is_natural "$nuf_op_size" || return 1
+  [ "$nuf_op_size" -gt "$nuf_l_loglimit" ] || return 0
+  nuf_file_new "$1.tail" || return 1
+  tail -c "$nuf_l_loglimit" <&4 >>"$1.tail" && mv -f "$1.tail" "$1"
+}
+
+# one step: its number, name, key, limit and whether it proves. Sets nuf_exit (0 to 255, or null when it was ended), nuf_time and
+# nuf_cut (own: ended at its own limit; job: cut at L; empty: it ended by itself)
+nuf_step_one() {
+  nuf_log=$NUF_LOG/$1-$2
+  # an earlier step may have replaced log/ itself, or planted a link, a FIFO or a folder at this step's log
+  nuf_plain_dir "$NUF_LOG" self || nuf_fault "log/ is no longer the layout's folder"
+  nuf_remove "$NUF_LOG" "$1-$2.tail" || nuf_fault "a step's log cannot be made"
+  nuf_file_new "$nuf_log" || nuf_fault "a step's log cannot be made"
+  # before the first work step, once: the root steps' folders closed, then the drop made (rule 6), before the step's own clock starts
+  if ! nuf_listed "$1" "$nuf_l_roots"; then
+    nuf_scratch_seal
+    nuf_drop
+  fi
+  nuf_t_start=$(nuf_now)
+  nuf_left=$((nuf_t0 + nuf_l_time - nuf_t_start))
+  # the step may run to its own limit, or to L, whichever comes first
+  nuf_may=$4 nuf_by=own
+  if [ "$nuf_left" -lt "$4" ]; then nuf_may=$nuf_left nuf_by=job; fi
+  if nuf_listed "$1" "$nuf_l_roots"; then
+    nuf_scratch_new "$1"
+  else
+    # an earlier step may have replaced its repository's folder, or one on the way, with a link: no step starts through one
+    nuf_plain_under "$NUF_CODE" "$3" || nuf_fault "code/$3 is no longer the fetch's folder"
+    ! nuf_gives_back "$1" || nuf_returns_new "$2"
+  fi
+  nuf_step_start "$1" "$2" "$3"
+  nuf_watch "$nuf_pid" "$nuf_may" "$nuf_t_start" </dev/null >/dev/null 2>&1 &
+  nuf_wpid=$!
+  wait "$nuf_pid" 2>/dev/null
+  nuf_status=$?
+  nuf_t_end=$(nuf_now)
+  # the step's leader is reaped: its watch sees it gone within a tick and ends by itself
+  wait "$nuf_wpid" 2>/dev/null
+  nuf_watched=$?
+  # a child still running after its step: ended with the group before the next step starts. Once dropped, every process of the steps'
+  # user is ended instead, as root, before the step's log is read below (rule 6): its whole tree, whatever group it moved to
+  if [ $nuf_dropped = 1 ]; then
+    nuf_user_end
+  else
+    nuf_group_end "$nuf_pid"
+  fi
+  nuf_time=$((nuf_t_end - nuf_t_start))
+  [ "$nuf_time" -ge 0 ] || nuf_time=0
+  nuf_exit=$nuf_status nuf_cut=''
+  nuf_plain_dir "$NUF_LOG" self || nuf_fault "log/ is no longer the layout's folder"
+  nuf_log_own "$nuf_log" || nuf_fault "a step's log cannot be made"
+  if [ "$nuf_watched" = 3 ]; then
+    nuf_exit=null nuf_cut=$nuf_by
+    if [ $nuf_by = own ]; then
+      printf 'run: the step was ended at its limit of %s seconds\n' "$4" >>"$nuf_log"
+    else
+      printf "run: the step was ended at the job's limit of %s seconds\n" "$nuf_l_time" >>"$nuf_log"
+    fi
+  fi
+  nuf_log_tail "$nuf_log" || nuf_fault "a step's log cannot be cut to its limit"
+}
+
+nuf_steps() {
+  [ $# -eq 2 ] || nuf_usage
+  if [ -n "${NUF_PKG_TOKEN-}" ]; then
+    unset NUF_PKG_TOKEN
+    nuf_say "a package token must not reach the steps call"
+    exit 64
+  fi
+  nuf_rt_bin=${NUF_RUNTIME_BIN-}
+  nuf_pkg_store=${NUF_PNPM_STORE-}
+  nuf_pw_browsers=${NUF_PLAYWRIGHT_BROWSERS_PATH-}
+  nuf_pw_names=${NUF_PLAYWRIGHT_BROWSERS-}
+  unset NUF_RUNTIME_BIN NUF_PNPM_STORE NUF_PLAYWRIGHT_BROWSERS_PATH NUF_PLAYWRIGHT_BROWSERS NUF_CACHE_STATUS_FILE NUF_PKG_TOKEN
+  nuf_root=$1 nuf_lines=$2
+  [ -f "$nuf_lines" ] && [ -r "$nuf_lines" ] || { nuf_say "the line form is not a readable file"; exit 64; }
+  [ -d "$nuf_root" ] && [ ! -L "$nuf_root" ] || { nuf_say "the root is not a folder"; exit 64; }
+  nuf_lines_read "$nuf_lines"
+  cd -- "$nuf_root" || { nuf_say "the root cannot be entered"; exit 64; }
+  if [ -e "$NUF_RESULT" ] || [ -L "$NUF_RESULT" ]; then
+    nuf_say "the job has already ended: its envelope is there"
+    exit 1
+  fi
+  [ "$nuf_l_bad" = 0 ] || { nuf_say "line $nuf_l_bad of the line form does not fit"; exit 64; }
+  for nuf_d in "$NUF_CODE" "$NUF_BRIEF" "$NUF_OUT" "$NUF_LOG"; do
+    [ -d "$nuf_d" ] && [ ! -L "$nuf_d" ] || { nuf_say "the root does not hold the fetch's layout"; exit 64; }
+  done
+  if [ -e "$NUF_RECORD" ] || [ -L "$NUF_RECORD" ]; then nuf_say "the steps have already run: their record is there"; exit 64; fi
+  # what the plan asks of the launcher and this one does not give is said before any step runs, never found out by one
+  [ -z "$nuf_l_rets" ] || [ -n "$nuf_rt_bin" ] || { nuf_say "the plan's steps return files, and this launcher provisions no runtime to pack them"; exit 64; }
+  [ -z "$nuf_l_rt_browsers" ] || { [ "$nuf_pw_names" = "$nuf_l_rt_browsers" ] && [ -n "$nuf_pw_browsers" ]; } || { nuf_say "the plan names browsers this launcher did not install"; exit 64; }
+  while read -r nuf_n nuf_name nuf_key nuf_limit nuf_proves; do
+    [ -n "$nuf_n" ] || continue
+    [ -d "$NUF_CODE/$nuf_key" ] && [ ! -L "$NUF_CODE/$nuf_key" ] || { nuf_say "the repository $nuf_key has not been fetched"; exit 64; }
+  done <<EOF
+$nuf_l_steps
+EOF
+  nuf_abs=$(pwd -P) || nuf_fault "the root has no path"
+  nuf_ids_set
+  if [ -n "$nuf_rt_bin" ]; then
+    case $nuf_rt_bin in /*) ;; *) nuf_say "NUF_RUNTIME_BIN must be an absolute path"; exit 64 ;; esac
+    case $nuf_rt_bin in *:* | *..* | *"$nuf_nl"* | *"$nuf_cr"*) nuf_say "NUF_RUNTIME_BIN is not plain"; exit 64 ;; esac
+    nuf_plain_dir "$nuf_rt_bin" self || { nuf_say "NUF_RUNTIME_BIN is not a plain folder"; exit 64; }
+  fi
+  if [ -n "$nuf_pkg_store" ]; then
+    case $nuf_pkg_store in /*) ;; *) nuf_say "NUF_PNPM_STORE must be an absolute path"; exit 64 ;; esac
+    case $nuf_pkg_store in *..* | *"$nuf_nl"* | *"$nuf_cr"*) nuf_say "NUF_PNPM_STORE is not plain"; exit 64 ;; esac
+    nuf_plain_dir "$nuf_pkg_store" self || { nuf_say "NUF_PNPM_STORE is not a plain folder"; exit 64; }
+  fi
+  if [ -n "$nuf_pw_browsers" ]; then
+    case $nuf_pw_browsers in /*) ;; *) nuf_say "NUF_PLAYWRIGHT_BROWSERS_PATH must be an absolute path"; exit 64 ;; esac
+    case $nuf_pw_browsers in *..* | *"$nuf_nl"* | *"$nuf_cr"*) nuf_say "NUF_PLAYWRIGHT_BROWSERS_PATH is not plain"; exit 64 ;; esac
+    nuf_plain_dir "$nuf_pw_browsers" self || { nuf_say "NUF_PLAYWRIGHT_BROWSERS_PATH is not a plain folder"; exit 64; }
+  fi
+  # no trailing slash, so a folder's parent and leaf read right (nuf_drop_expose); a lone / stays
+  while :; do case $nuf_rt_bin in */) [ "$nuf_rt_bin" = / ] && break; nuf_rt_bin=${nuf_rt_bin%/} ;; *) break ;; esac; done
+  while :; do case $nuf_pkg_store in */) [ "$nuf_pkg_store" = / ] && break; nuf_pkg_store=${nuf_pkg_store%/} ;; *) break ;; esac; done
+  while :; do case $nuf_pw_browsers in */) [ "$nuf_pw_browsers" = / ] && break; nuf_pw_browsers=${nuf_pw_browsers%/} ;; *) break ;; esac; done
+  # the paths a work step gets: the job's own until the drop binds one elsewhere for its user (nuf_drop_expose)
+  nuf_step_abs=$nuf_abs nuf_step_rt_bin=$nuf_rt_bin nuf_step_pkg_store=$nuf_pkg_store nuf_step_pw_browsers=$nuf_pw_browsers nuf_mnt_root='' nuf_mounts=''
+  # a group per step: the shell's job control where it can be turned on (it cannot without a terminal in some shells), else setsid
+  nuf_group=''
+  { set -m; } 2>/dev/null
+  case $- in *m*) nuf_group=jobs ;; esac
+  if [ -z "$nuf_group" ] && command -v setsid >/dev/null 2>&1; then nuf_group=setsid; fi
+  [ -n "$nuf_group" ] || nuf_fault "no way to give a step its own process group: neither the shell's job control nor setsid"
+  nuf_tag_set
+  nuf_tick_set
+  # from the first step on, any way out of this call (a fault, a signal) ends every process carrying the tag and drops record/,
+  # which then can only be a step's: the result call finds no record and writes no envelope
+  nuf_armed=1
+  trap nuf_steps_exit EXIT
+  trap 'exit 70' HUP INT TERM
+  nuf_t0=$(nuf_now)
+  nuf_is_natural "$nuf_t0" || nuf_fault "the clock cannot be read"
+  nuf_rec="nuf-steps 1$nuf_nl" nuf_end='check-result null'
+  while read -r nuf_n nuf_name nuf_key nuf_limit nuf_proves; do
+    [ -n "$nuf_n" ] || continue
+    if [ $(($(nuf_now) - nuf_t0)) -ge "$nuf_l_time" ]; then
+      # L is reached: no later step starts
+      nuf_end='none job-limit'
+      break
+    fi
+    nuf_step_one "$nuf_n" "$nuf_name" "$nuf_key" "$nuf_limit"
+    nuf_rec=$nuf_rec"check $nuf_name $nuf_exit $nuf_time$nuf_nl"
+    if [ "$nuf_cut" = job ]; then
+      nuf_end='none job-limit'
+      break
+    fi
+    if [ "$nuf_exit" != 0 ]; then
+      # a step that did not exit 0 stops the run: a proving one is a failed check, any other ends the work at the step
+      if [ "$nuf_proves" = true ]; then nuf_end='check-result null'; else nuf_end="none step $nuf_name"; fi
+      break
+    fi
+  done <<EOF
+$nuf_l_steps
+EOF
+  nuf_rec=$nuf_rec"end $nuf_end$nuf_nl"
+  # the record is made last, after the last step's group is gone and every process carrying the steps' tag with it; whatever a step
+  # made at record/ is dropped first, so the record read later is the script's. Once dropped, every process of the steps' user is
+  # ended too, whatever tag it dropped, before the logs are looked at (rule 6)
+  nuf_sweep
+  nuf_user_end
+  # no process of the steps is left: the folders bound for their user are unbound
+  nuf_mounts_end
+  nuf_logs_own || nuf_fault "log/ is no longer the layout's folder"
+  nuf_remove . "$NUF_RECORD" || nuf_fault "what a step left at record/ cannot be removed"
+  mkdir "$NUF_RECORD" || nuf_fault "the record's folder cannot be made"
+  printf '%s' "$nuf_rec" >"$NUF_RECORD/.$NUF_RECORD_STEPS.tmp" || nuf_fault "the record cannot be written"
+  mv -f "$NUF_RECORD/.$NUF_RECORD_STEPS.tmp" "$NUF_RECORD/$NUF_RECORD_STEPS" || nuf_fault "the record cannot be written"
+  nuf_armed=0
+  exit 0
+}
+
+# the steps call's way out once the steps have started: on any end but the record written, every process carrying the tag is ended
+# and record/ (a step's, or the script's half made) is removed. A fault inside this sweep exits at once: nuf_armed is off by then
+nuf_steps_exit() {
+  nuf_x_status=$?
+  if [ "${nuf_armed-0}" = 1 ]; then
+    nuf_armed=0
+    trap '' HUP INT TERM
+    nuf_sweep
+    nuf_user_end
+    # matches nuf_out_reclaim: a fault inside nuf_sweep or nuf_user_end exits at once before unbind
+    nuf_mounts_end >/dev/null 2>&1 || true
+    nuf_remove . "$NUF_RECORD"
+    # out/ back to the script's user, best effort and keeping the call's status, so pack can still move it after an early end
+    nuf_out_reclaim >/dev/null 2>&1 || true
+  fi
+  exit $nuf_x_status
+}
+
+# ---------------------------------------------------------------------------------------------
+# run result: after the final sweep, record/steps held to the plan, the returned files listed, and the envelope written last. The
+# separation class is `sequence` (ruling 2.9 point 6): the steps ran as this script's user, so result/ is made only once no process
+# carrying the steps' tag is left, and whatever a step left at result/ is removed first.
+
+# the plan's step of this number (from 1): sets nuf_ps_name and nuf_ps_proves; fails past the last
+nuf_plan_step() {
+  nuf_ps_name='' nuf_ps_proves=''
+  while read -r nuf_ps_n nuf_ps_x nuf_ps_k nuf_ps_l nuf_ps_p; do
+    [ "$nuf_ps_n" = "$1" ] || continue
+    nuf_ps_name=$nuf_ps_x nuf_ps_proves=$nuf_ps_p
+  done <<EOF
+$nuf_l_steps
+EOF
+  [ -n "$nuf_ps_name" ]
+}
+
+# reads record/steps and holds it to the plan: one `check` per step that started, a prefix of the plan's steps in order, every one
+# before the last with exit 0 (the steps stop at the first that is not), then one `end` line that fits the last check. Adds each
+# check to the envelope and sets nuf_r_kind and nuf_r_cause; fails on anything else
+nuf_record_read() {
+  nuf_rf=$NUF_RECORD/$NUF_RECORD_STEPS
+  # the script's own folder and a plain file in it, read by its path: the final sweep has run, so no step's process can change it
+  nuf_plain_dir "$NUF_RECORD" self && nuf_plain_file "$nuf_rf" self || return 1
+  tr -d '\000' <"$nuf_rf" | cmp -s - "$nuf_rf" || return 1
+  nuf_r_state=head nuf_r_n=0 nuf_r_exit='' nuf_r_proves='' nuf_r_name='' nuf_r_kind='' nuf_r_cause='' nuf_line=''
+  while IFS= read -r nuf_line; do
+    case $nuf_r_state:$nuf_line in
+      head:'nuf-steps 1') nuf_r_state=checks ;;
+      checks:'check '*)
+        # the one before must have exited 0, or the steps would have stopped there
+        [ $nuf_r_n = 0 ] || [ "$nuf_r_exit" = 0 ] || return 1
+        nuf_x=${nuf_line#check }
+        nuf_r_name=${nuf_x%% *} nuf_x=${nuf_x#* }
+        nuf_r_exit=${nuf_x%% *} nuf_r_time=${nuf_x#* }
+        nuf_r_n=$((nuf_r_n + 1))
+        nuf_plan_step $nuf_r_n && [ "$nuf_r_name" = "$nuf_ps_name" ] || return 1
+        nuf_r_proves=$nuf_ps_proves
+        nuf_envelope_check "$nuf_r_name" "$nuf_r_exit" "$nuf_r_time" || return 1
+        ;;
+      checks:'end check-result null')
+        # every step exited 0, or the last is a proving step that did not
+        if [ $nuf_r_n = "$nuf_l_nsteps" ] && [ "$nuf_r_exit" = 0 ]; then :
+        elif [ $nuf_r_n -gt 0 ] && [ "$nuf_r_exit" != 0 ] && [ "$nuf_r_proves" = true ]; then :
+        else return 1; fi
+        nuf_r_kind=check-result nuf_r_cause=null nuf_r_state=done
+        ;;
+      checks:'end none step '*)
+        # the last listed, a step that does not prove, which did not exit 0
+        [ $nuf_r_n -gt 0 ] && [ "${nuf_line#end none step }" = "$nuf_r_name" ] && [ "$nuf_r_exit" != 0 ] && [ "$nuf_r_proves" = false ] || return 1
+        nuf_r_kind=none nuf_r_cause=step nuf_r_state=done
+        ;;
+      checks:'end none job-limit') nuf_r_kind=none nuf_r_cause=job-limit nuf_r_state=done ;;
+      *) return 1 ;;
+    esac
+  done <"$nuf_rf"
+  # the end line was the last, with its line break
+  [ $nuf_r_state = done ] && [ -z "$nuf_line" ]
+}
+
+# are out/ and every folder on the way to out/<path> plain folders (no link on the way, so nothing outside out/ is reached)?
+nuf_out_folders() {
+  case $1 in
+    */*) nuf_plain_under "$NUF_OUT" "${1%/*}" ;;
+    *) nuf_plain_dir "$NUF_OUT" ;;
+  esac
+}
+
+# the sha256 of what comes in, by the machine's own tool, in lower-case hex
+nuf_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    nuf_h=$(sha256sum) || return 1
+  elif command -v shasum >/dev/null 2>&1; then
+    nuf_h=$(shasum -a 256) || return 1
+  else
+    return 1
+  fi
+  nuf_h=${nuf_h%% *}
+  nuf_is_hex64 "$nuf_h" && printf '%s' "$nuf_h"
+}
+
+# the file open on 4, of nuf_op_size bytes: its sha256 in nuf_sum when it is within $1 bytes, else nuf_sum is left null
+nuf_sum_within() {
+  nuf_is_natural "$nuf_op_size" && [ "$nuf_op_size" -le "$1" ] || return 0
+  nuf_sum=$(nuf_sha256 <&4 2>/dev/null) || nuf_sum=null
+}
+
+# each returned file the plan names, in its order: a plain file is listed with its size and sha256, or with a null sha256 when over
+# its max_bytes. One that cannot be read or hashed, or whose size passes a line's twelve-digit number, is listed with a null sha256
+# too, so the integrity check refuses it as over its limit (fail closed: a step cannot hide a returned file that way); its size is
+# what the folder entry says, or that largest number when it says more or nothing readable. One absent, reached through a link, or
+# not a plain file (a link, a FIFO, a socket, a device, a folder, a file with a second hard link, one owned by another user) is not
+# listed, and never opened (nuf_read_plain). Logs are never listed (ruling 2.8 point 6)
+NUF_SIZE_CAP=999999999999
+nuf_files_list() {
+  while read -r nuf_fp nuf_fmax; do
+    [ -n "$nuf_fp" ] || continue
+    nuf_out_folders "$nuf_fp" || continue
+    nuf_sum=null
+    # a plain file read gives its descriptor's size; one that cannot be opened, the size its folder entry gives
+    if ! nuf_read_plain "$NUF_OUT/$nuf_fp" nuf_sum_within "$nuf_fmax" && [ "$nuf_op_why" = plain ]; then continue; fi
+    nuf_size=$nuf_op_size
+    # too large to write, or not read as a number: held to the cap
+    case $nuf_size in '' | *[!0-9]*) nuf_size=$NUF_SIZE_CAP ;; esac
+    nuf_is_natural "$nuf_size" || nuf_size=$NUF_SIZE_CAP
+    nuf_envelope_file "$nuf_fp" "$nuf_size" "$nuf_sum" || return 1
+  done <<EOF
+$nuf_l_returns
+EOF
+}
+
+# is result/ the fetch call's envelope for this job? A plain folder holding only a plain result.json, one line of this job, attempt
+# and plan, kind none, cause fetch or tree, no check and no file: the shape only the fetch call writes. Anything else there is a
+# step's, and is removed. A step can still write this shape itself: the job then reads as ended at the fetch, a none, never a pass
+nuf_fetch_ended() {
+  nuf_plain_dir "$NUF_RESULT" self || return 1
+  nuf_fe=$NUF_RESULT/$NUF_RESULT_FILE
+  nuf_plain_file "$nuf_fe" self || return 1
+  for nuf_d in "$NUF_RESULT"/* "$NUF_RESULT"/.[!.]* "$NUF_RESULT"/..?*; do
+    if { [ -e "$nuf_d" ] || [ -L "$nuf_d" ]; } && [ "$nuf_d" != "$nuf_fe" ]; then return 1; fi
+  done
+  [ "$(wc -l <"$nuf_fe" | tr -d ' ')" = 1 ] || return 1
+  nuf_fe_text=$(cat "$nuf_fe") || return 1
+  case $nuf_fe_text in "{\"nuf_result\":1,\"job\":\"$nuf_l_job\",\"attempt\":$nuf_l_attempt,\"plan\":\"$nuf_l_plan\",\"pin\":{"*) ;; *) return 1 ;; esac
+  case $nuf_fe_text in
+    *'"kind":"none","checks":[],"files":[],"commits":[],"cause":"fetch"}' | *'"kind":"none","checks":[],"files":[],"commits":[],"cause":"tree"}') return 0 ;;
+  esac
+  return 1
+}
+
+nuf_result() {
+  [ $# -eq 2 ] || nuf_usage
+  nuf_cache_status_file=${NUF_CACHE_STATUS_FILE-}
+  nuf_rt_bin=${NUF_RUNTIME_BIN-}
+  unset NUF_CACHE_STATUS_FILE NUF_RUNTIME_BIN
+  # an absolute path, as the steps call held it; anything else is no runtime, and then no file is returned
+  case $nuf_rt_bin in /*) ;; *) nuf_rt_bin='' ;; esac
+  nuf_root=$1 nuf_lines=$2
+  [ -f "$nuf_lines" ] && [ -r "$nuf_lines" ] || { nuf_say "the line form is not a readable file"; exit 64; }
+  [ -d "$nuf_root" ] && [ ! -L "$nuf_root" ] || { nuf_say "the root is not a folder"; exit 64; }
+  nuf_lines_read "$nuf_lines"
+  cd -- "$nuf_root" || { nuf_say "the root cannot be entered"; exit 64; }
+  if ! nuf_is_id "$nuf_l_job" || ! nuf_is_positive "$nuf_l_attempt" || ! nuf_is_hex64 "$nuf_l_plan"; then
+    nuf_say "the line form's job, attempt or digest does not read, so no envelope can be written"
+    exit 2
+  fi
+  [ "$nuf_l_bad" = 0 ] || { nuf_say "line $nuf_l_bad of the line form does not fit"; exit 64; }
+  nuf_ids_set
+  # a plan with the drop: the steps' user, when the steps call made and handed over home/ to it, is one a step ran as (rule 6).
+  # Checking that home/ is a plain directory owned by the drop uid prevents a forged `mkdir home` before handover from targeting a
+  # foreign account with pkill
+  if [ $nuf_l_drop = 1 ] && nuf_stat "$NUF_HOME" && [ "$nuf_st_type" = d ] &&
+    nuf_dk_uid=$(id -u "$nuf_drop_user" 2>/dev/null) && [ "$nuf_st_uid" = "$nuf_dk_uid" ] && nuf_drop_known; then
+    nuf_step_uids=$nuf_step_uids$nuf_drop_uid$nuf_nl
+  fi
+  nuf_tag_set
+  nuf_tick_set
+  # first of all, no process of the steps is left: before anything at result/ or record/ is read, the files are hashed and result/
+  # is made. On a plan with the drop that is every process of the steps' user too, whatever tag it dropped, looked for until none is
+  # left (rule 6)
+  nuf_sweep
+  nuf_user_end
+  if [ ! -e "$NUF_RECORD" ] && [ ! -L "$NUF_RECORD" ] && nuf_fetch_ended; then
+    # the fetch ended the job, and no step ran
+    nuf_say "the job has already ended: its envelope is there"
+    exit 1
+  fi
+  nuf_remove . "$NUF_RESULT" || nuf_fault "what a step left at result/ cannot be removed"
+  if [ ! -e "$NUF_RECORD" ] && [ ! -L "$NUF_RECORD" ]; then
+    nuf_say "the steps left no record, so no envelope can be written"
+    exit 2
+  fi
+  nuf_record_read || nuf_fault "record/steps does not fit the plan"
+  # the steps ran, so every repository arrived with its pinned tree
+  [ $nuf_e_pins_ok = 1 ] || nuf_fault "a pin that is no object id"
+  while read -r nuf_k nuf_c nuf_t nuf_a nuf_r; do
+    [ -n "$nuf_k" ] || continue
+    nuf_envelope_tree "$nuf_k" "$nuf_t" || nuf_fault "a tree that is no object id"
+  done <<EOF
+$nuf_l_code
+EOF
+  nuf_returns_pack
+  nuf_files_list || nuf_fault "a returned file cannot be listed"
+  # only once the returned files are listed, every owner check made on what the steps left: out/ back to the script's user (rule 6)
+  nuf_out_reclaim || nuf_fault "out/ cannot be handed back"
+  nuf_cache_status_read "$nuf_cache_status_file" || nuf_fault "the cache status file does not fit"
+  if ! nuf_envelope_write "$nuf_r_kind" "$nuf_r_cause"; then
+    nuf_say "the envelope cannot be written"
+    exit 2
+  fi
+  [ "$nuf_r_kind" = none ] && exit 1
+  exit 0
+}
+
+nuf_check() {
+  [ $# -eq 1 ] || nuf_usage
+  [ -f "$1" ] && [ -r "$1" ] || { nuf_say "the line form is not a readable file"; exit 64; }
+  nuf_lines_read "$1"
+  if [ "$nuf_l_bad" != 0 ]; then
+    nuf_say "line $nuf_l_bad of the line form does not fit"
+    exit 1
+  fi
+  exit 0
+}
+
+nuf_usage() {
+  nuf_say "usage: run fetch <root> <plan-lines> | run steps <root> <plan-lines> | run result <root> <plan-lines> | run check <plan-lines>"
+  exit 64
+}
+
+[ $# -ge 1 ] || nuf_usage
+nuf_call=$1
+shift
+if [ "$nuf_call" != fetch ] && { [ -n "$nuf_relay_auth" ] || [ -n "$nuf_relay_address" ]; }; then
+  nuf_say "a credential reaches the fetch call only"
+  exit 64
+fi
+case $nuf_call in
+  fetch) nuf_fetch "$@" ;;
+  steps) nuf_steps "$@" ;;
+  result) nuf_result "$@" ;;
+  check) nuf_check "$@" ;;
+  *) nuf_usage ;;
+esac

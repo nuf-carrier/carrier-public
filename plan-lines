@@ -1,0 +1,34 @@
+nuf-lines 1
+plan-digest f10b9d5870a0f11ad6755f757b41373f6d7051abd6e59fd515c734ffb1471532
+job j-20261226085554-c3ea57
+attempt 1
+time_s 1500
+margin_s 300
+log_limit_bytes 1048576
+code github.com/n-uf/agent-usage
+commit bb4a228cdd1b62181525a1fbdef901089698bcf3
+tree dd5714d454983aa5a5658ac8f25762cc1702f493
+address https://github.com/n-uf/agent-usage.git
+ref bb4a228cdd1b62181525a1fbdef901089698bcf3
+step mac-tools
+repo github.com/n-uf/agent-usage
+limit_s 240
+proves false
+arg sh
+arg -c
+arg set -eu; mkdir -p "$HOME" "$CARGO_HOME" "$RUSTUP_HOME"; tmp=$(mktemp -d /tmp/nuf-rust.XXXXXX); trap "rm -rf \"$tmp\"" EXIT; curl --proto "=https" --tlsv1.2 -fsSL --retry 3 -o "$tmp/rustup-init" "https://static.rust-lang.org/rustup/archive/1.28.2/aarch64-apple-darwin/rustup-init"; (cd "$tmp" && printf "%s  rustup-init\n" "20ef5516c31b1ac2290084199ba77dbbcaa1406c45c1d978ca68558ef5964ef5" | shasum -a 256 -c -); chmod 700 "$tmp/rustup-init"; "$tmp/rustup-init" -y --no-modify-path --profile minimal --default-toolchain 1.100.1 --target aarch64-apple-darwin; "$CARGO_HOME/bin/cargo" fetch --locked; "$CARGO_HOME/bin/rustc" --version
+step mac-cargo-test
+repo github.com/n-uf/agent-usage
+limit_s 240
+proves true
+arg cargo
+arg test
+arg --workspace
+arg --locked
+env CARGO_BUILD_JOBS=2
+env CARGO_HOME=/tmp/nuf-cargo
+env CI=1
+env HOME=/tmp/nuf-home
+env PATH=/tmp/nuf-cargo/bin:/usr/bin:/bin
+env RUSTUP_HOME=/tmp/nuf-rustup
+end
