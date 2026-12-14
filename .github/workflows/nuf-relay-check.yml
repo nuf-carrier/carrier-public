@@ -1,0 +1,64 @@
+# nuf's relay check (the spend breaker card, section 8). The operator places this file, byte for byte, in the relay repository's
+# workflow folder as nuf-relay-check.yml; nuf's readiness check and the check itself accept it under that name only with
+# exactly these bytes. Change nothing here by hand: a release that changes it says so, and the file is placed again.
+#
+# On every pull request to the default branch, the relay's own pinned nuf (the bundle at .nuf-check/nuf.mjs on the default
+# branch, read from the pull request's base) checks the proposed workflow files: each is read as data and never run. A file that is
+# not dispatch-only, or whose job lacks the clamp, the closed runner list, the slot group with `queue: max` or the gate condition, or
+# that has a matrix or calls another workflow, fails the check. No secret is used: the run's own read token reaches the host's
+# program, and nothing else. The bundle runs under the exact Node it is built for. NUF_EXPECT_PIN is the git blob id of the bundle
+# that wrote this file: a pin that is another bundle is said as a warning and a line of the run's summary, never as a failure.
+name: nuf relay check
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: ${{ github.event.pull_request.base.ref == github.event.repository.default_branch }}
+    runs-on: "ubuntu-24.04"
+    timeout-minutes: 5
+    concurrency:
+      group: nuf-relay-check-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.13.0"
+          package-manager-cache: false
+      - name: check
+        shell: sh {0}
+        env:
+          NUF_EXPECT_PIN: 011f350937a1fce2423fb74c385d03e2e89bc4a6
+          NUF_RELAY_KIND: public
+          GH_TOKEN: ${{ github.token }}
+          NUF_BASE: ${{ github.event.pull_request.base.sha }}
+          NUF_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -u
+          nuf_say() { printf 'nuf relay check: %s\n' "$1" >&2; }
+          case $NUF_BASE in '' | *[!0-9a-f]*) nuf_say "the base is not a commit id"; exit 1 ;; esac
+          case $NUF_HEAD in '' | *[!0-9a-f]*) nuf_say "the head is not a commit id"; exit 1 ;; esac
+          nuf=${RUNNER_TEMP:?}/nuf
+          mkdir -p "$nuf/proposed" || exit 70
+          # the pinned nuf: the relay's own, on the base; the proposal cannot change what checks it
+          gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/.nuf-check/nuf.mjs?ref=$NUF_BASE" >"$nuf/nuf.mjs" || { nuf_say "the pinned nuf cannot be read from the base"; exit 1; }
+          # the proposed workflow folder, every entry (an entry that is not a file is marked with a leading /): the workflow files are
+          # read as data, never run; any other entry is placed by its name alone, unread, and the pinned nuf refuses it
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows?ref=$NUF_HEAD" --jq '.[] | if .type == "file" then .name else "/" + .name end' >"$nuf/names" \
+            || { nuf_say "the proposed workflow folder cannot be read"; exit 1; }
+          while IFS= read -r nuf_name; do
+            nuf_kind=file
+            case $nuf_name in /*) nuf_kind=other; nuf_name=${nuf_name#/} ;; esac
+            case $nuf_name in [!A-Za-z0-9]* | *[!A-Za-z0-9._-]*) nuf_say "a name in the workflow folder is not plain: $nuf_name"; exit 1 ;; esac
+            case $nuf_kind:$nuf_name in
+              file:*.yml | file:*.yaml)
+                gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/.github/workflows/$nuf_name?ref=$NUF_HEAD" >"$nuf/proposed/$nuf_name" \
+                  || { nuf_say "$nuf_name cannot be read"; exit 1; } ;;
+              file:*) : >"$nuf/proposed/$nuf_name" || exit 70 ;;
+              *) mkdir "$nuf/proposed/$nuf_name" || exit 70 ;;
+            esac
+          done <"$nuf/names"
+          node "$nuf/nuf.mjs" breaker check --relay "$nuf/proposed" --pin "$nuf/nuf.mjs" --expect-pin "$NUF_EXPECT_PIN" --kind public

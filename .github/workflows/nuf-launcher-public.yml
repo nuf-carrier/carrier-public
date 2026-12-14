@@ -1,0 +1,1328 @@
+# nuf's public launcher for the Actions driver (src/adapters/drivers/actions/README.md; Phase 2c public-relay design).
+# The operator places this file, byte for byte, in the public relay repository's workflow folder; the driver compares the
+# relay's copy with the package's before every start and waits on the operator while they differ. Change nothing here by
+# hand: a release that changes the launcher says so, and the file is placed again.
+
+# Started by dispatch only, with seven required inputs plus optional `gate_number` (no `pkg_auth` input, no `run-pkg` job, zero
+# secret references anywhere).
+# Single job `run` on `PUBLIC_RELAY_PROFILE` (`ghpub2`, `ubuntu-24.04`, 4 slots, 30m ceiling), `concurrency.group`
+# (`nuf-ghpub2-<slot>`), and `queue: max`. Runs `start check` against the shared `-gate` repository (`nuf_base=${GITHUB_REPOSITORY%-public}`),
+# cross-checks `plan.json` / `plan-lines` to refuse `gh-pkg` and `cache_private_store` fail-closed in `fetch`, performs strictly
+# pre-`steps` SHA-pinned `actions/cache/restore` and `actions/cache/save` for public immutable stores, seals read-only dirs and
+# writes telemetry in `cache-finalize` before `steps`, and runs `run steps` and `run result`.
+name: nuf public launcher
+run-name: ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "<job>.<attempt>: the run's name and the artifact's"
+        required: true
+        type: string
+      plan_ref:
+        description: "the plan commit's id on this repository"
+        required: true
+        type: string
+      plan_digest:
+        description: "sha256 of plan.json"
+        required: true
+        type: string
+      run_script_digest:
+        description: "sha256 of the run script"
+        required: true
+        type: string
+      limit_min:
+        description: "L + M, rounded up to the minute"
+        required: true
+        type: string
+      runs_on:
+        description: "the pool's runner label"
+        required: true
+        type: string
+      slot:
+        description: "the pool's slot, 1 to its slots"
+        required: true
+        type: string
+      gate_number:
+        description: "the gate file's number for the pool, as nuf read it when it dispatched"
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  run:
+    name: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+    if: ${{ (fromJSON('{"ubuntu-24.04":true}')[format('{0}', inputs.runs_on)] || false) }}
+    runs-on: ${{ fromJSON('{"ubuntu-24.04":"ubuntu-24.04"}')[format('{0}', inputs.runs_on)] || 'ubuntu-24.04' }}
+    timeout-minutes: ${{ fromJSON('{"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"11":11,"12":12,"13":13,"14":14,"15":15,"16":16,"17":17,"18":18,"19":19,"20":20,"21":21,"22":22,"23":23,"24":24,"25":25,"26":26,"27":27,"28":28,"29":29,"30":30}')[format('{0}', inputs.limit_min)] || 30 }}
+    concurrency:
+      group: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+      queue: max
+    steps:
+      - name: start check
+        id: gate
+        shell: sh {0}
+        env:
+          NUF_POOL: ${{ fromJSON('{"ubuntu-24.04":"ghpub2"}')[format('{0}', inputs.runs_on)] || '' }}
+          NUF_GATE_NUMBER: ${{ inputs.gate_number }}
+        run: |
+          set -u
+          umask 022
+          unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR \
+            GIT_TRACE GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF GIT_TRACE_CURL GIT_TRACE_PACKET GIT_TRACE_SETUP GIT_CURL_VERBOSE \
+            GIT_SSH GIT_SSH_COMMAND GIT_PROXY_COMMAND GIT_ASKPASS SSH_ASKPASS GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT \
+            GIT_ALLOW_PROTOCOL GIT_TEMPLATE_DIR GIT_REPLACE_REF_BASE 2>/dev/null || true
+          # the reader of the gate file: launcher-gate-reader.sh, whole
+          nuf_gate_go() (
+            unset IFS
+            LC_ALL=C
+            export LC_ALL
+            nuf_file=${1-} nuf_pool=${2-} nuf_number=${3-}
+            case $nuf_pool in '' | [!a-z]* | *[!a-z0-9]*) exit 1 ;; esac
+            [ "${#nuf_pool}" -le 16 ] || exit 1
+            case $nuf_number in 0) ;; [1-9]*) case $nuf_number in *[!0-9]*) exit 1 ;; esac ;; *) exit 1 ;; esac
+            [ "${#nuf_number}" -le 10 ] || exit 1
+            [ "$nuf_number" -le 1000000000 ] || exit 1
+            [ -f "$nuf_file" ] && [ -r "$nuf_file" ] || exit 1
+            nuf_size=$(wc -c <"$nuf_file") || exit 1
+            [ "$((nuf_size))" -le 65536 ] || exit 1
+            nuf_hex=$(od -An -v -tx1 <"$nuf_file" | tr -d ' \n') || exit 1
+            [ "${#nuf_hex}" -le 131072 ] || exit 1
+            printf '%s\n' "$nuf_hex" | grep -Eq '^(0[1-9a-f]|[1-7][0-9a-f]|c[2-9a-f][89ab][0-9a-f]|d[0-9a-f][89ab][0-9a-f]|e0[ab][0-9a-f][89ab][0-9a-f]|e[1-9a-c][89ab][0-9a-f][89ab][0-9a-f]|e[ef][89ab][0-9a-f][89ab][0-9a-f]|ed[89][0-9a-f][89ab][0-9a-f]|f0[9ab][0-9a-f][89ab][0-9a-f][89ab][0-9a-f]|f[1-3][89ab][0-9a-f][89ab][0-9a-f][89ab][0-9a-f]|f48[0-9a-f][89ab][0-9a-f][89ab][0-9a-f])*$' || exit 1
+            nuf_named=0 nuf_only=
+            while IFS= read -r nuf_line || [ -n "$nuf_line" ]; do
+              case $nuf_line in "$nuf_pool" | "$nuf_pool "*) nuf_named=$((nuf_named + 1)) nuf_only=$nuf_line ;; esac
+            done <"$nuf_file"
+            [ "$nuf_named" -eq 1 ] || exit 1
+            case $nuf_only in "$nuf_pool open $nuf_number") exit 0 ;; esac
+            exit 1
+          )
+          # the label, for people: the decision is the step's own failure, never this text. A value shown is a plain word or a "?"
+          nuf_shown() {
+            case $1 in '' | *[!A-Za-z0-9]*) printf '?' ;; *) if [ "${#1}" -le 16 ]; then printf '%s' "$1"; else printf '?'; fi ;; esac
+          }
+          nuf_closed() {
+            nuf_what="gate-closed: $1 (pool $(nuf_shown "$NUF_POOL"), number $(nuf_shown "$NUF_GATE_NUMBER"))"
+            printf 'nuf launcher: %s\n' "$nuf_what" >&2
+            printf '%s\n' "$nuf_what" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 1
+          }
+          nuf_git_gate() {
+            GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=7 \
+              GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never \
+              GIT_CONFIG_KEY_1=protocol.https.allow GIT_CONFIG_VALUE_1=always \
+              GIT_CONFIG_KEY_2=protocol.file.allow GIT_CONFIG_VALUE_2=always \
+              GIT_CONFIG_KEY_3=http.followRedirects GIT_CONFIG_VALUE_3=false \
+              GIT_CONFIG_KEY_4=http.lowSpeedLimit GIT_CONFIG_VALUE_4=1000 \
+              GIT_CONFIG_KEY_5=http.lowSpeedTime GIT_CONFIG_VALUE_5=20 \
+              GIT_CONFIG_KEY_6=gc.auto GIT_CONFIG_VALUE_6=0 \
+              exec git "$@" </dev/null
+          }
+
+          nuf_branch=refs/heads/nuf-gate
+          nuf_path=gate
+          nuf_base=${GITHUB_REPOSITORY%-public}
+          nuf_url=$GITHUB_SERVER_URL/${nuf_base}-gate.git
+          nuf_bound=60
+          case $nuf_url in https://* | file:///*) ;; *) nuf_closed "the gate repository is not an https address" ;; esac
+          case $nuf_url in *[!A-Za-z0-9._~+/:-]*) nuf_closed "the gate repository's address is not plain" ;; esac
+          nuf_gate=${RUNNER_TEMP:?}/nuf-gate
+          mkdir "$nuf_gate" || nuf_closed "the start check's folder cannot be made"
+          ( nuf_git_gate init --quiet --bare --template= "$nuf_gate/repo.git" ) >/dev/null || nuf_closed "git init failed"
+          ( sleep "$nuf_bound"; : >"$nuf_gate/late"; if [ -s "$nuf_gate/pid" ] && read -r nuf_victim <"$nuf_gate/pid"; then kill "$nuf_victim"; fi ) >/dev/null 2>&1 &
+          nuf_timer=$!
+          nuf_s=1
+          nuf_try=1
+          while [ "$nuf_try" -le 3 ] && [ ! -e "$nuf_gate/late" ]; do
+            ( nuf_git_gate -C "$nuf_gate/repo.git" fetch --quiet --no-tags --no-recurse-submodules --depth 1 --end-of-options "$nuf_url" "$nuf_branch" ) >/dev/null 2>&1 &
+            nuf_pid=$!
+            printf '%s\n' "$nuf_pid" >"$nuf_gate/pid"
+            [ ! -e "$nuf_gate/late" ] || kill "$nuf_pid" >/dev/null 2>&1
+            if wait "$nuf_pid"; then nuf_s=0; fi
+            rm -f "$nuf_gate/pid"
+            [ "$nuf_s" -ne 0 ] || break
+            nuf_try=$((nuf_try + 1))
+            [ -e "$nuf_gate/late" ] || sleep 1
+          done
+          kill "$nuf_timer" >/dev/null 2>&1
+          wait "$nuf_timer" >/dev/null 2>&1
+          [ ! -e "$nuf_gate/late" ] || nuf_closed "the bound passed before the gate branch was fetched"
+          [ "$nuf_s" -eq 0 ] || nuf_closed "the gate branch was not fetched"
+          nuf_commit=$(nuf_git_gate -C "$nuf_gate/repo.git" rev-parse --verify --quiet 'FETCH_HEAD^{commit}') || nuf_commit=
+          case $nuf_commit in '' | *[!0-9a-f]*) nuf_closed "the fetch gave no commit" ;; esac
+          [ "${#nuf_commit}" -eq 40 ] || [ "${#nuf_commit}" -eq 64 ] || nuf_closed "the fetch gave no commit"
+          ( nuf_git_gate -C "$nuf_gate/repo.git" cat-file blob "$nuf_commit:$nuf_path" ) >"$nuf_gate/file" || nuf_closed "the fetched commit holds no file $nuf_path"
+          rm -rf "$nuf_gate/repo.git"
+          nuf_gate_go "$nuf_gate/file" "$NUF_POOL" "$NUF_GATE_NUMBER" || nuf_closed "the gate file does not read open for it (commit $nuf_commit)"
+          printf 'gate-open: pool %s, number %s (commit %s)\n' "$(nuf_shown "$NUF_POOL")" "$(nuf_shown "$NUF_GATE_NUMBER")" "$nuf_commit" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+      - name: fetch
+        id: fetch
+        shell: sh {0}
+        env:
+          NUF_TAG: ${{ inputs.tag }}
+          NUF_PLAN_REF: ${{ inputs.plan_ref }}
+          NUF_PLAN_DIGEST: ${{ inputs.plan_digest }}
+          NUF_RUN_DIGEST: ${{ inputs.run_script_digest }}
+          NUF_LIMIT_MIN: ${{ inputs.limit_min }}
+          NUF_RUN_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          umask 022
+          nuf_token=${NUF_RUN_TOKEN-}
+          unset NUF_RUN_TOKEN
+          unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR \
+            GIT_TRACE GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF GIT_TRACE_CURL GIT_TRACE_PACKET GIT_TRACE_SETUP GIT_CURL_VERBOSE \
+            GIT_SSH GIT_SSH_COMMAND GIT_PROXY_COMMAND GIT_ASKPASS SSH_ASKPASS GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT \
+            GIT_ALLOW_PROTOCOL GIT_TEMPLATE_DIR GIT_REPLACE_REF_BASE 2>/dev/null || true
+          nuf_say() { printf 'nuf launcher: %s\n' "$1" >&2; }
+          nuf_hex() { case $1 in '' | *[!0-9a-f]*) return 1 ;; esac; [ ${#1} -eq "$2" ]; }
+          nuf_semver() {
+            case $1 in *.*.*.*) return 1 ;; *.*.*) ;; *) return 1 ;; esac
+            nuf_sa=${1%%.*} nuf_sr=${1#*.}
+            nuf_sb=${nuf_sr%%.*} nuf_sc=${nuf_sr#*.}
+            case $nuf_sa in '' | *[!0-9]*) return 1 ;; esac
+            case $nuf_sb in '' | *[!0-9]*) return 1 ;; esac
+            case $nuf_sc in '' | *[!0-9]*) return 1 ;; esac
+            return 0
+          }
+          nuf_sha256() {
+            if command -v sha256sum >/dev/null 2>&1; then nuf_h=$(sha256sum <"$1") || return 1
+            elif command -v shasum >/dev/null 2>&1; then nuf_h=$(shasum -a 256 <"$1") || return 1
+            else return 1; fi
+            nuf_h=${nuf_h%% *}
+            nuf_hex "$nuf_h" 64 && printf '%s\n' "$nuf_h"
+          }
+          nuf_sha256_str() {
+            if command -v sha256sum >/dev/null 2>&1; then nuf_h=$(printf '%s' "$1" | sha256sum) || return 1
+            elif command -v shasum >/dev/null 2>&1; then nuf_h=$(printf '%s' "$1" | shasum -a 256) || return 1
+            else return 1; fi
+            nuf_h=${nuf_h%% *}
+            nuf_hex "$nuf_h" 64 && printf '%s\n' "$nuf_h"
+          }
+          nuf_git() {
+            GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=3 \
+              GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never \
+              GIT_CONFIG_KEY_1=protocol.https.allow GIT_CONFIG_VALUE_1=always \
+              GIT_CONFIG_KEY_2=protocol.file.allow GIT_CONFIG_VALUE_2=always \
+              git "$@" </dev/null
+          }
+          nuf_git_relay() {
+            GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=7 \
+              GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never \
+              GIT_CONFIG_KEY_1=protocol.https.allow GIT_CONFIG_VALUE_1=always \
+              GIT_CONFIG_KEY_2=protocol.file.allow GIT_CONFIG_VALUE_2=always \
+              GIT_CONFIG_KEY_3=http.followRedirects GIT_CONFIG_VALUE_3=false \
+              GIT_CONFIG_KEY_4=gc.auto GIT_CONFIG_VALUE_4=0 \
+              GIT_CONFIG_KEY_5=maintenance.auto GIT_CONFIG_VALUE_5=false \
+              GIT_CONFIG_KEY_6="http.$nuf_relay.extraheader" GIT_CONFIG_VALUE_6="Authorization: $nuf_auth" \
+              git "$@" </dev/null
+          }
+
+          nuf_job=${NUF_TAG%.*}
+          nuf_attempt=${NUF_TAG##*.}
+          case $nuf_job in '' | *[!A-Za-z0-9_-]*) nuf_say "the tag is not <job>.<attempt>"; exit 64 ;; esac
+          case $nuf_attempt in '' | 0* | *[!0-9]*) nuf_say "the tag is not <job>.<attempt>"; exit 64 ;; esac
+          [ "${#NUF_TAG}" -le 160 ] && [ "${#nuf_attempt}" -le 12 ] || { nuf_say "the tag is too long"; exit 64; }
+          nuf_hex "$NUF_PLAN_REF" 40 || nuf_hex "$NUF_PLAN_REF" 64 || { nuf_say "plan_ref is not a commit id"; exit 64; }
+          nuf_hex "$NUF_PLAN_DIGEST" 64 || { nuf_say "plan_digest is not a sha256"; exit 64; }
+          nuf_hex "$NUF_RUN_DIGEST" 64 || { nuf_say "run_script_digest is not a sha256"; exit 64; }
+          case $NUF_LIMIT_MIN in '' | 0* | *[!0-9]*) nuf_say "limit_min is not a whole number of minutes"; exit 64 ;; esac
+
+          nuf_relay=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git
+          case $nuf_relay in https://* | file:///*) ;; *) nuf_say "the relay is not an https address"; exit 64 ;; esac
+          case $nuf_relay in *[!A-Za-z0-9._~+/:-]*) nuf_say "the relay's address is not plain"; exit 64 ;; esac
+          nuf_auth=
+          if [ -n "$nuf_token" ]; then
+            nuf_auth=$(printf 'x-access-token:%s' "$nuf_token" | base64 | tr -d '\n') || { nuf_say "the header cannot be made"; exit 70; }
+            case $nuf_auth in '' | *[!A-Za-z0-9+/=]*) nuf_say "the header cannot be made"; exit 70 ;; esac
+            nuf_auth="basic $nuf_auth"
+          fi
+          nuf_token=
+
+          nuf=${RUNNER_TEMP:?}/nuf
+          mkdir "$nuf" || { nuf_say "the launcher's folder cannot be made"; exit 70; }
+          nuf_format=sha1
+          [ ${#NUF_PLAN_REF} -eq 64 ] && nuf_format=sha256
+          nuf_git init --quiet --bare --template= --object-format="$nuf_format" "$nuf/plan.git" >/dev/null || { nuf_say "git init failed"; exit 70; }
+          if [ -n "$nuf_auth" ]; then
+            nuf_git_relay -C "$nuf/plan.git" fetch --quiet --no-tags --no-recurse-submodules --depth 1 --end-of-options "$nuf_relay" "$NUF_PLAN_REF"
+          else
+            nuf_git -C "$nuf/plan.git" fetch --quiet --no-tags --no-recurse-submodules --depth 1 --end-of-options "$nuf_relay" "$NUF_PLAN_REF"
+          fi || { nuf_say "the plan commit cannot be fetched from the relay"; exit 1; }
+          nuf_got=$(nuf_git -C "$nuf/plan.git" rev-parse --verify --quiet 'FETCH_HEAD^{commit}') || nuf_got=
+          [ "$nuf_got" = "$NUF_PLAN_REF" ] || { nuf_say "the relay gave another commit than plan_ref"; exit 1; }
+          for nuf_f in plan.json plan-lines run; do
+            nuf_git -C "$nuf/plan.git" cat-file blob "$NUF_PLAN_REF:$nuf_f" >"$nuf/$nuf_f" || { nuf_say "the plan commit has no $nuf_f"; exit 1; }
+          done
+          rm -rf "$nuf/plan.git"
+
+          [ "$(nuf_sha256 "$nuf/plan.json")" = "$NUF_PLAN_DIGEST" ] || { nuf_say "plan.json is not the plan the start named"; exit 1; }
+          [ "$(nuf_sha256 "$nuf/run")" = "$NUF_RUN_DIGEST" ] || { nuf_say "the run script is not the one the start named"; exit 1; }
+          [ "$(sed -n 2p "$nuf/plan-lines")" = "plan-digest $NUF_PLAN_DIGEST" ] || { nuf_say "the line form names another plan"; exit 1; }
+          sed 2d "$nuf/plan-lines" >"$nuf/plan-lines.body" || { nuf_say "the line form cannot be read"; exit 70; }
+          nuf_body=$(nuf_sha256 "$nuf/plan-lines.body") || { nuf_say "no sha256 tool"; exit 70; }
+          rm -f "$nuf/plan-lines.body"
+          grep -F -q "\"lines\":\"$nuf_body\"" "$nuf/plan.json" || { nuf_say "the line form is not the plan's"; exit 1; }
+
+          # Cross-check plan.json / plan-lines against run job invariants: refuse gh-pkg and private_store fail-closed
+          nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_plan_pkg_auth=none
+          nuf_cache_mode= nuf_cache_write= nuf_cache_priv= nuf_cache_base_sha= nuf_cache_pinned_sha= nuf_cache_remote_hash= nuf_cache_pw_ver=
+          nuf_code_keys=
+          nuf_nl='
+          '
+          while IFS= read -r nuf_pl; do
+            case $nuf_pl in
+              'code '*) nuf_code_keys="$nuf_code_keys${nuf_pl#code }$nuf_nl" ;;
+              'runtime_node '*) nuf_rt_node=${nuf_pl#runtime_node } ;;
+              'runtime_pnpm '*) nuf_rt_pnpm=${nuf_pl#runtime_pnpm } ;;
+              'runtime_playwright_shell true') nuf_rt_pw=true ;;
+              'pkg_auth '*) nuf_plan_pkg_auth=${nuf_pl#pkg_auth } ;;
+              'cache_mode '*) nuf_cache_mode=${nuf_pl#cache_mode } ;;
+              'cache_write '*) nuf_cache_write=${nuf_pl#cache_write } ;;
+              'cache_private_store '*) nuf_cache_priv=${nuf_pl#cache_private_store } ;;
+              'cache_base_lock_sha '*) nuf_cache_base_sha=${nuf_pl#cache_base_lock_sha } ;;
+              'cache_pinned_lock_sha '*) nuf_cache_pinned_sha=${nuf_pl#cache_pinned_lock_sha } ;;
+              'cache_remote_hash '*) nuf_cache_remote_hash=${nuf_pl#cache_remote_hash } ;;
+              'cache_playwright_version '*) nuf_cache_pw_ver=${nuf_pl#cache_playwright_version } ;;
+              'step '*) break ;;
+            esac
+          done <"$nuf/plan-lines"
+          if [ "$nuf_plan_pkg_auth" != none ] || grep -F -q '"auth":"gh-pkg"' "$nuf/plan.json"; then
+            nuf_say "pkg_auth mismatch: plan requests private package auth in the no-token run job"
+            exit 1
+          fi
+          if [ "$nuf_cache_priv" = true ] || grep -F -q '"private_store":true' "$nuf/plan.json"; then
+            nuf_say "cache_private_store mismatch: run job refuses private cache store"
+            exit 1
+          fi
+          if [ -n "$nuf_cache_mode" ]; then
+            case $nuf_cache_mode in use | bypass) ;; *) nuf_say "invalid cache_mode"; exit 1 ;; esac
+            case $nuf_cache_write in true | false) ;; *) nuf_say "invalid cache_write"; exit 1 ;; esac
+            [ "$nuf_cache_priv" = false ] || { nuf_say "invalid cache_private_store"; exit 1; }
+            if [ "$nuf_cache_mode" = bypass ] && [ "$nuf_cache_write" != false ]; then nuf_say "cache_write must be false under bypass"; exit 1; fi
+            if [ -n "$nuf_cache_base_sha" ]; then nuf_hex "$nuf_cache_base_sha" 64 || { nuf_say "invalid cache_base_lock_sha"; exit 1; }; fi
+            if [ -n "$nuf_cache_pinned_sha" ]; then nuf_hex "$nuf_cache_pinned_sha" 64 || { nuf_say "invalid cache_pinned_lock_sha"; exit 1; }; fi
+            if [ -n "$nuf_cache_remote_hash" ]; then nuf_hex "$nuf_cache_remote_hash" 64 || { nuf_say "invalid cache_remote_hash"; exit 1; }; fi
+            if [ -n "$nuf_cache_pw_ver" ]; then nuf_semver "$nuf_cache_pw_ver" || { nuf_say "invalid cache_playwright_version"; exit 1; }; fi
+            if [ "$nuf_cache_write" = true ]; then
+              [ -n "$nuf_cache_base_sha" ] && [ "$nuf_cache_pinned_sha" = "$nuf_cache_base_sha" ] || { nuf_say "cache_write requires matching base and pinned lock sha"; exit 1; }
+            fi
+          fi
+
+          nuf_cache_os=$(uname -s | tr '[:upper:]' '[:lower:]')
+          case $nuf_cache_os in [a-z0-9]*) case $nuf_cache_os in *[!a-z0-9._-]*) nuf_cache_os= ;; esac ;; *) nuf_cache_os= ;; esac
+          case $(uname -m) in
+            x86_64 | amd64) nuf_cache_arch=x64 ;;
+            aarch64 | arm64) nuf_cache_arch=arm64 ;;
+            *) nuf_cache_arch= ;;
+          esac
+          nuf_cache_fallback_sha=
+          if [ -n "$nuf_cache_base_sha" ]; then nuf_cache_fallback_sha=$nuf_cache_base_sha
+          elif [ -n "$nuf_cache_pinned_sha" ]; then nuf_cache_fallback_sha=$nuf_cache_pinned_sha
+          fi
+          nuf_cache_canonical_remote=
+          if [ -n "$nuf_cache_remote_hash" ]; then
+            while IFS= read -r nuf_ck; do
+              [ -n "$nuf_ck" ] || continue
+              if [ "$(nuf_sha256_str "$nuf_ck" 2>/dev/null || true)" = "$nuf_cache_remote_hash" ]; then
+                nuf_cache_canonical_remote=$nuf_ck
+                break
+              fi
+            done <<EOF
+          $nuf_code_keys
+          EOF
+          fi
+
+          nuf_rt_cache_on=false nuf_pw_cache_on=false nuf_pnpm_cache_on=false nuf_cache_base_write=false
+          if [ "$nuf_cache_mode" = use ] && [ -n "$nuf_cache_os" ] && [ -n "$nuf_cache_arch" ]; then
+            [ -n "$nuf_rt_node" ] && [ -n "$nuf_rt_pnpm" ] && nuf_rt_cache_on=true
+            [ -n "$nuf_cache_pw_ver" ] && nuf_pw_cache_on=true
+            if [ -n "$nuf_rt_pnpm" ] && [ -n "$nuf_cache_remote_hash" ] && [ -n "$nuf_cache_pinned_sha" ] && nuf_hex "$nuf_cache_fallback_sha" 64; then
+              nuf_pnpm_cache_on=true
+            fi
+            if [ "$nuf_cache_write" = true ] || { [ -z "$nuf_cache_pinned_sha" ] && [ -z "$nuf_cache_base_sha" ]; }; then
+              nuf_cache_base_write=true
+            fi
+          fi
+
+          nuf_lines=$(nuf_sha256 "$nuf/plan-lines") || { nuf_say "no sha256 tool"; exit 70; }
+          {
+            printf 'lines=%s\n' "$nuf_lines"
+            printf 'rt_node=%s\n' "$nuf_rt_node"
+            printf 'rt_pnpm=%s\n' "$nuf_rt_pnpm"
+            printf 'rt_pw=%s\n' "$nuf_rt_pw"
+            printf 'cache_os=%s\n' "$nuf_cache_os"
+            printf 'cache_arch=%s\n' "$nuf_cache_arch"
+            printf 'cache_mode=%s\n' "$nuf_cache_mode"
+            printf 'cache_write=%s\n' "$nuf_cache_write"
+            printf 'cache_private_store=%s\n' "$nuf_cache_priv"
+            printf 'cache_base_lock_sha=%s\n' "$nuf_cache_base_sha"
+            printf 'cache_pinned_lock_sha=%s\n' "$nuf_cache_pinned_sha"
+            printf 'cache_fallback_lock_sha=%s\n' "$nuf_cache_fallback_sha"
+            printf 'cache_remote_hash=%s\n' "$nuf_cache_remote_hash"
+            printf 'cache_canonical_remote=%s\n' "$nuf_cache_canonical_remote"
+            printf 'cache_playwright_version=%s\n' "$nuf_cache_pw_ver"
+            printf 'rt_cache_on=%s\n' "$nuf_rt_cache_on"
+            printf 'pw_cache_on=%s\n' "$nuf_pw_cache_on"
+            printf 'pnpm_cache_on=%s\n' "$nuf_pnpm_cache_on"
+            printf 'cache_base_write=%s\n' "$nuf_cache_base_write"
+          } >>"$GITHUB_OUTPUT"
+
+          case $nuf_relay in
+            https://*)
+              [ -n "$nuf_auth" ] || { nuf_say "no token for the relay"; exit 70; }
+              NUF_RELAY_ADDRESS=$nuf_relay NUF_RELAY_AUTH=$nuf_auth sh "$nuf/run" fetch "$nuf/job" "$nuf/plan-lines"
+              ;;
+            *) sh "$nuf/run" fetch "$nuf/job" "$nuf/plan-lines" ;;
+          esac
+          nuf_s=$?
+          nuf_auth=
+          case $nuf_s in
+            0) printf 'go=steps\n' >>"$GITHUB_OUTPUT" ;;
+            1) printf 'go=ended\n' >>"$GITHUB_OUTPUT" ;;
+            *) nuf_say "the fetch call exited $nuf_s: a job fault"; exit "$nuf_s" ;;
+          esac
+
+      - name: cache-runtime-restore
+        id: cache_runtime_restore
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.rt_cache_on == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuf/runtime
+          key: nuf-v1-runtime-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-node${{ steps.fetch.outputs.rt_node }}-pnpm${{ steps.fetch.outputs.rt_pnpm }}
+
+      - name: runtime
+        id: runtime
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_node != ''
+        shell: sh {0}
+        env:
+          NUF_RT_NODE: ${{ steps.fetch.outputs.rt_node }}
+          NUF_RT_PNPM: ${{ steps.fetch.outputs.rt_pnpm }}
+          NUF_RT_PW: ${{ steps.fetch.outputs.rt_pw }}
+          NUF_CACHE_MODE: ${{ steps.fetch.outputs.cache_mode }}
+          NUF_CACHE_HIT: ${{ steps.cache_runtime_restore.outputs.cache-hit }}
+        run: |
+          set -u
+          umask 022
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy \
+            NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_PATH LD_PRELOAD DYLD_INSERT_LIBRARIES 2>/dev/null || true
+          nuf_say() {
+            printf 'nuf launcher: %s\n' "$1" >&2
+            if [ -n "${RUNNER_TEMP-}" ] && [ -d "$RUNNER_TEMP/nuf/job/log" ] && [ ! -L "$RUNNER_TEMP/nuf/job/log" ]; then
+              nuf_ll=$RUNNER_TEMP/nuf/job/log/0-launcher
+              if [ ! -L "$nuf_ll" ] && { [ ! -e "$nuf_ll" ] || [ -f "$nuf_ll" ]; }; then
+                ( umask 022 && printf 'nuf launcher: %s\n' "$1" >>"$nuf_ll" ) 2>/dev/null || true
+              fi
+            fi
+          }
+          nuf_semver() {
+            case $1 in *.*.*.*) return 1 ;; *.*.*) ;; *) return 1 ;; esac
+            nuf_sa=${1%%.*} nuf_sr=${1#*.}
+            nuf_sb=${nuf_sr%%.*} nuf_sc=${nuf_sr#*.}
+            case $nuf_sa in '' | *[!0-9]*) return 1 ;; esac
+            case $nuf_sb in '' | *[!0-9]*) return 1 ;; esac
+            case $nuf_sc in '' | *[!0-9]*) return 1 ;; esac
+            return 0
+          }
+          nuf_sha256() {
+            if command -v sha256sum >/dev/null 2>&1; then nuf_h=$(sha256sum <"$1") || return 1
+            elif command -v shasum >/dev/null 2>&1; then nuf_h=$(shasum -a 256 <"$1") || return 1
+            else return 1; fi
+            printf '%s\n' "${nuf_h%% *}"
+          }
+          nuf_rel_safe() {
+            case $1 in '' | /* | -* | */-* | *..* | *' '* | *'	'* | *[!A-Za-z0-9._/-]*) return 1 ;; esac
+            return 0
+          }
+          nuf_rt_tools_clean() {
+            nuf_tc_d=$1/tools
+            [ -e "$nuf_tc_d" ] || [ -L "$nuf_tc_d" ] || return 0
+            [ -d "$nuf_tc_d" ] && [ ! -L "$nuf_tc_d" ] || return 1
+            nuf_tc_bad=$(find "$nuf_tc_d" -mindepth 1 \( -type l -o ! -type f -o -links +1 -o \( ! -name 'node' -a ! -name 'pnpm' \) \) -print 2>/dev/null) || return 1
+            [ -z "$nuf_tc_bad" ]
+          }
+          nuf_rt_tree_manifest() {
+            nuf_tm_root=$1
+            [ -d "$nuf_tm_root" ] && [ ! -L "$nuf_tm_root" ] || return 1
+            nuf_tm_illegal=$(find "$nuf_tm_root" -mindepth 1 \( -type l -o \( ! -type d -a ! -type f \) -o \( ! -type d -a -links +1 \) \) -print 2>/dev/null) || return 1
+            [ -z "$nuf_tm_illegal" ] || return 1
+            nuf_tm_extra=$(find "$nuf_tm_root" -mindepth 1 -maxdepth 1 ! -name '.nuf-runtime-manifest' ! -name 'node-dist' ! -name 'pnpm-tc' ! -name 'pnpm-dist' -print 2>/dev/null) || return 1
+            [ -z "$nuf_tm_extra" ] || return 1
+            for nuf_tm_sub in node-dist pnpm-tc pnpm-dist; do
+              [ -e "$nuf_tm_root/$nuf_tm_sub" ] || [ -L "$nuf_tm_root/$nuf_tm_sub" ] || continue
+              [ -d "$nuf_tm_root/$nuf_tm_sub" ] && [ ! -L "$nuf_tm_root/$nuf_tm_sub" ] || return 1
+              find "$nuf_tm_root/$nuf_tm_sub" -type f -print | LC_ALL=C sort | while IFS= read -r nuf_tm_f; do
+                nuf_tm_h=$(nuf_sha256 "$nuf_tm_f") || exit 1
+                printf '%s  %s\n' "$nuf_tm_h" "${nuf_tm_f#"$nuf_tm_root"/}"
+              done || return 1
+            done
+          }
+          nuf_write_rt_tools() {
+            nuf_wt_root=$1 nuf_wt_nrel=$2 nuf_wt_pkind=$3 nuf_wt_prel=$4
+            mkdir -p "$nuf_wt_root/tools" || return 1
+            chmod 0555 "$nuf_wt_root/$nuf_wt_nrel" 2>/dev/null || true
+            cat >"$nuf_wt_root/tools/node" <<EOF
+          #!$nuf_sh
+          nuf_s=\$0
+          case \$nuf_s in */*) nuf_t=\${nuf_s%/*}; [ -n "\$nuf_t" ] || nuf_t=/ ;; *) nuf_t=. ;; esac
+          nuf_d=\$(CDPATH= cd -- "\$nuf_t/.." && pwd -P) || exit 127
+          exec "\$nuf_d/$nuf_wt_nrel" "\$@"
+          EOF
+            chmod 0555 "$nuf_wt_root/tools/node" || return 1
+            if [ "$nuf_wt_pkind" = tc ]; then
+              chmod 0555 "$nuf_wt_root/$nuf_wt_prel" 2>/dev/null || true
+              cat >"$nuf_wt_root/tools/pnpm" <<EOF
+          #!$nuf_sh
+          nuf_s=\$0
+          case \$nuf_s in */*) nuf_t=\${nuf_s%/*}; [ -n "\$nuf_t" ] || nuf_t=/ ;; *) nuf_t=. ;; esac
+          nuf_d=\$(CDPATH= cd -- "\$nuf_t/.." && pwd -P) || exit 127
+          exec "\$nuf_d/$nuf_wt_prel" "\$@"
+          EOF
+            else
+              cat >"$nuf_wt_root/tools/pnpm" <<EOF
+          #!$nuf_sh
+          nuf_s=\$0
+          case \$nuf_s in */*) nuf_t=\${nuf_s%/*}; [ -n "\$nuf_t" ] || nuf_t=/ ;; *) nuf_t=. ;; esac
+          nuf_d=\$(CDPATH= cd -- "\$nuf_t/.." && pwd -P) || exit 127
+          exec "\$nuf_d/$nuf_wt_nrel" "\$nuf_d/$nuf_wt_prel" "\$@"
+          EOF
+            fi
+            chmod 0555 "$nuf_wt_root/tools/pnpm" || return 1
+          }
+          nuf_semver "$NUF_RT_NODE" || { nuf_say "invalid runtime.node version"; exit 64; }
+          nuf_semver "$NUF_RT_PNPM" || { nuf_say "invalid runtime.pnpm version"; exit 64; }
+
+          nuf_os=$(uname -s | tr '[:upper:]' '[:lower:]')
+          case $(uname -m) in
+            x86_64 | amd64) nuf_arch=x64 ;;
+            aarch64 | arm64) nuf_arch=arm64 ;;
+            *) nuf_say "unsupported architecture for runtime provisioning"; exit 70 ;;
+          esac
+
+          nuf=${RUNNER_TEMP:?}/nuf
+          nuf_rt=$nuf/runtime
+          nuf_bdir=bin
+          nuf_sh=$(command -v sh) || { nuf_say "no sh found on PATH"; exit 70; }
+          nuf_rt_hit=0
+
+          # Verify restored runtime cache strictly before executing any restored binary
+          if [ "${NUF_CACHE_MODE-}" = use ] && [ "${NUF_CACHE_HIT-}" = true ] && [ -d "$nuf_rt" ] && [ ! -L "$nuf_rt" ] && [ -f "$nuf_rt/.nuf-runtime-manifest" ] && [ ! -L "$nuf_rt/.nuf-runtime-manifest" ]; then
+            nuf_tools_ok=1
+            if [ -e "$nuf_rt/tools" ] || [ -L "$nuf_rt/tools" ]; then
+              nuf_rt_tools_clean "$nuf_rt" || nuf_tools_ok=0
+              chmod u+w "$nuf_rt" 2>/dev/null || true
+              if [ -d "$nuf_rt/tools" ] && [ ! -L "$nuf_rt/tools" ]; then
+                find "$nuf_rt/tools" -type d -exec chmod u+w {} + 2>/dev/null || true
+              fi
+              rm -rf "$nuf_rt/tools"
+            fi
+            nuf_m_node= nuf_m_pnpm= nuf_m_os= nuf_m_arch= nuf_m_nrel= nuf_m_pkind= nuf_m_prel=
+            while IFS= read -r nuf_ml; do
+              case $nuf_ml in
+                '---') break ;;
+                node=*) nuf_m_node=${nuf_ml#node=} ;;
+                pnpm=*) nuf_m_pnpm=${nuf_ml#pnpm=} ;;
+                os=*) nuf_m_os=${nuf_ml#os=} ;;
+                arch=*) nuf_m_arch=${nuf_ml#arch=} ;;
+                node_rel=*) nuf_m_nrel=${nuf_ml#node_rel=} ;;
+                pnpm_kind=*) nuf_m_pkind=${nuf_ml#pnpm_kind=} ;;
+                pnpm_rel=*) nuf_m_prel=${nuf_ml#pnpm_rel=} ;;
+              esac
+            done <"$nuf_rt/.nuf-runtime-manifest"
+            nuf_rel_scope_ok=0
+            case $nuf_m_nrel in
+              node-dist/?*)
+                case $nuf_m_pkind:$nuf_m_prel in
+                  tc:pnpm-tc/?* | cjs:pnpm-dist/?*) nuf_rel_scope_ok=1 ;;
+                esac
+                ;;
+            esac
+            if [ "$nuf_tools_ok" -eq 1 ] && [ "$nuf_rel_scope_ok" -eq 1 ] && [ "$nuf_m_node" = "$NUF_RT_NODE" ] && [ "$nuf_m_pnpm" = "$NUF_RT_PNPM" ] && [ "$nuf_m_os" = "$nuf_os" ] && [ "$nuf_m_arch" = "$nuf_arch" ] &&
+              nuf_rel_safe "$nuf_m_nrel" && nuf_rel_safe "$nuf_m_prel"; then
+              nuf_exp_body=$(awk 'f{print} $0=="---"{f=1}' "$nuf_rt/.nuf-runtime-manifest")
+              nuf_got_body=$(nuf_rt_tree_manifest "$nuf_rt" 2>/dev/null || true)
+              if [ -n "$nuf_exp_body" ] && [ "$nuf_got_body" = "$nuf_exp_body" ] && [ -f "$nuf_rt/$nuf_m_nrel" ] && [ ! -L "$nuf_rt/$nuf_m_nrel" ] && [ -f "$nuf_rt/$nuf_m_prel" ] && [ ! -L "$nuf_rt/$nuf_m_prel" ]; then
+                chmod u+w "$nuf_rt" 2>/dev/null || true
+                nuf_write_rt_tools "$nuf_rt" "$nuf_m_nrel" "$nuf_m_pkind" "$nuf_m_prel" || exit 70
+                if [ "$("$nuf_rt/tools/node" -v 2>/dev/null || true)" = "v$NUF_RT_NODE" ] &&
+                  [ "$("$nuf_rt/tools/pnpm" --version 2>/dev/null || true)" = "$NUF_RT_PNPM" ]; then
+                  nuf_rt_hit=1
+                fi
+              fi
+            fi
+            if [ "$nuf_rt_hit" -ne 1 ]; then
+              nuf_say "runtime cache verification failed; rebuilding"
+            fi
+          fi
+
+          if [ "$nuf_rt_hit" -ne 1 ]; then
+            chmod -R u+w "$nuf_rt" 2>/dev/null || true
+            rm -rf "$nuf_rt"
+            mkdir -p "$nuf_rt/tools" "$nuf_rt/tmp" || { nuf_say "runtime folder cannot be made"; exit 70; }
+
+            # 1. Node: runner toolcache exact match copied into read-only $nuf_rt, else official tarball verified against SHASUMS256.txt
+            nuf_node_bin= nuf_node_rel=
+            nuf_tc_node=
+            if [ -n "${RUNNER_TOOL_CACHE-}" ]; then
+              nuf_tc_cand="$RUNNER_TOOL_CACHE/node/$NUF_RT_NODE/$nuf_arch/$nuf_bdir/node"
+              if [ ! -L "$nuf_tc_cand" ] && [ -x "$nuf_tc_cand" ] && [ "$("$nuf_tc_cand" -v 2>/dev/null || true)" = "v$NUF_RT_NODE" ]; then
+                nuf_tc_node=$nuf_tc_cand
+              fi
+            fi
+            if [ -n "$nuf_tc_node" ]; then
+              mkdir -p "$nuf_rt/node-dist" || exit 70
+              cp -p "$nuf_tc_node" "$nuf_rt/node-dist/node" || exit 70
+              chmod 0555 "$nuf_rt/node-dist/node" || exit 70
+              nuf_node_rel="node-dist/node"
+              nuf_node_bin="$nuf_rt/$nuf_node_rel"
+            else
+              nuf_node_tar="node-v$NUF_RT_NODE-$nuf_os-$nuf_arch.tar.gz"
+              curl -fsSL --proto '=https' --tlsv1.2 --max-redirs 3 "https://nodejs.org/dist/v$NUF_RT_NODE/SHASUMS256.txt" -o "$nuf_rt/tmp/SHASUMS256.txt" \
+                || { nuf_say "failed to fetch Node SHASUMS256.txt"; exit 1; }
+              curl -fsSL --proto '=https' --tlsv1.2 --max-redirs 3 "https://nodejs.org/dist/v$NUF_RT_NODE/$nuf_node_tar" -o "$nuf_rt/tmp/$nuf_node_tar" \
+                || { nuf_say "failed to fetch Node tarball"; exit 1; }
+              nuf_exp=$(awk -v f="$nuf_node_tar" '$2 == f { print $1 }' "$nuf_rt/tmp/SHASUMS256.txt")
+              case $nuf_exp in
+                *[!0-9a-f]* | '') nuf_say "Node tarball digest missing from SHASUMS256.txt"; exit 1 ;;
+              esac
+              [ "${#nuf_exp}" -eq 64 ] || { nuf_say "Node tarball digest malformed in SHASUMS256.txt"; exit 1; }
+              nuf_got=$(nuf_sha256 "$nuf_rt/tmp/$nuf_node_tar") || { nuf_say "no sha256 tool"; exit 70; }
+              [ "$nuf_got" = "$nuf_exp" ] || { nuf_say "Node tarball sha256 mismatch"; exit 1; }
+              mkdir -p "$nuf_rt/tmp/node-extract" "$nuf_rt/node-dist" || exit 70
+              tar -xzf "$nuf_rt/tmp/$nuf_node_tar" -C "$nuf_rt/tmp/node-extract" || { nuf_say "Node tarball extraction failed"; exit 1; }
+              nuf_ext_node="$nuf_rt/tmp/node-extract/node-v$NUF_RT_NODE-$nuf_os-$nuf_arch/$nuf_bdir/node"
+              [ -f "$nuf_ext_node" ] && [ ! -L "$nuf_ext_node" ] && [ -x "$nuf_ext_node" ] && [ "$("$nuf_ext_node" -v 2>/dev/null || true)" = "v$NUF_RT_NODE" ] \
+                || { nuf_say "extracted Node binary version mismatch"; exit 1; }
+              cp -p "$nuf_ext_node" "$nuf_rt/node-dist/node" || exit 70
+              chmod 0555 "$nuf_rt/node-dist/node" || exit 70
+              nuf_node_rel="node-dist/node"
+              nuf_node_bin="$nuf_rt/$nuf_node_rel"
+            fi
+            cat >"$nuf_rt/tools/node" <<EOF
+          #!$nuf_sh
+          exec "$nuf_node_bin" "\$@"
+          EOF
+            chmod 0555 "$nuf_rt/tools/node" || exit 70
+
+            # 2. pnpm: runner toolcache exact match copied into read-only $nuf_rt, else official npmjs tarball verified against registry integrity hash
+            nuf_pnpm_bin= nuf_pnpm_rel= nuf_pnpm_kind=
+            nuf_tc_pnpm=
+            nuf_tc_pnpm_root=
+            if [ -n "${RUNNER_TOOL_CACHE-}" ]; then
+              nuf_tc_pnpm_root="$RUNNER_TOOL_CACHE/pnpm/$NUF_RT_PNPM"
+              for nuf_cand in \
+                "$nuf_tc_pnpm_root/$nuf_arch/pnpm" \
+                "$nuf_tc_pnpm_root/$nuf_arch/$nuf_bdir/pnpm" \
+                "$nuf_tc_pnpm_root/pnpm"
+              do
+                if [ ! -L "$nuf_tc_pnpm_root" ] && [ -z "$(find "$nuf_tc_pnpm_root" -type l 2>/dev/null)" ] && [ ! -L "$nuf_cand" ] && [ -x "$nuf_cand" ] && [ "$(PATH="$nuf_rt/tools:$PATH" "$nuf_cand" --version 2>/dev/null || true)" = "$NUF_RT_PNPM" ]; then
+                  nuf_tc_pnpm=$nuf_cand
+                  break
+                fi
+              done
+            fi
+            if [ -n "$nuf_tc_pnpm" ]; then
+              rm -rf "$nuf_rt/pnpm-tc"
+              mkdir -p "$nuf_rt/pnpm-tc" || exit 70
+              cp -RP "$nuf_tc_pnpm_root/." "$nuf_rt/pnpm-tc/" || exit 70
+              nuf_pnpm_rel="pnpm-tc/${nuf_tc_pnpm#"$nuf_tc_pnpm_root"/}"
+              nuf_pnpm_kind=tc
+              nuf_pnpm_bin="$nuf_rt/$nuf_pnpm_rel"
+              [ -x "$nuf_pnpm_bin" ] || { nuf_say "copied pnpm binary is not executable"; exit 70; }
+              cat >"$nuf_rt/tools/pnpm" <<EOF
+          #!$nuf_sh
+          exec "$nuf_pnpm_bin" "\$@"
+          EOF
+              chmod 0555 "$nuf_rt/tools/pnpm" || exit 70
+            else
+              curl -fsSL --proto '=https' --tlsv1.2 --max-redirs 3 "https://registry.npmjs.org/pnpm/$NUF_RT_PNPM" -o "$nuf_rt/tmp/pnpm-meta.json" \
+                || { nuf_say "failed to fetch pnpm registry metadata"; exit 1; }
+              nuf_pnpm_info=$("$nuf_node_bin" -e '
+                const fs = require("node:fs");
+                const m = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+                const ver = process.argv[2];
+                const tb = m && m.dist && m.dist.tarball;
+                const integrity = m && m.dist && m.dist.integrity;
+                if (typeof tb !== "string" || tb !== "https://registry.npmjs.org/pnpm/-/pnpm-" + ver + ".tgz") process.exit(2);
+                if (typeof integrity !== "string" || !/^sha512-[A-Za-z0-9+/=]+$/.test(integrity)) process.exit(3);
+                process.stdout.write(tb + "\n" + integrity + "\n");
+              ' "$nuf_rt/tmp/pnpm-meta.json" "$NUF_RT_PNPM") || { nuf_say "invalid pnpm registry metadata"; exit 1; }
+              nuf_pnpm_url=$(printf '%s\n' "$nuf_pnpm_info" | sed -n 1p)
+              nuf_pnpm_int=$(printf '%s\n' "$nuf_pnpm_info" | sed -n 2p)
+              curl -fsSL --proto '=https' --tlsv1.2 --max-redirs 3 "$nuf_pnpm_url" -o "$nuf_rt/tmp/pnpm.tgz" \
+                || { nuf_say "failed to fetch pnpm tarball"; exit 1; }
+              "$nuf_node_bin" -e '
+                const fs = require("node:fs");
+                const crypto = require("node:crypto");
+                const got = "sha512-" + crypto.createHash("sha512").update(fs.readFileSync(process.argv[1])).digest("base64");
+                if (got !== process.argv[2]) process.exit(1);
+              ' "$nuf_rt/tmp/pnpm.tgz" "$nuf_pnpm_int" || { nuf_say "pnpm tarball sha512 mismatch"; exit 1; }
+              mkdir -p "$nuf_rt/pnpm-dist" || exit 70
+              tar -xzf "$nuf_rt/tmp/pnpm.tgz" -C "$nuf_rt/pnpm-dist" || { nuf_say "pnpm tarball extraction failed"; exit 1; }
+              nuf_pnpm_rel="pnpm-dist/package/$nuf_bdir/pnpm.cjs"
+              nuf_pnpm_kind=cjs
+              nuf_pnpm_cjs="$nuf_rt/$nuf_pnpm_rel"
+              [ -f "$nuf_pnpm_cjs" ] || { nuf_say "extracted pnpm archive missing pnpm.cjs"; exit 1; }
+              cat >"$nuf_rt/tools/pnpm" <<EOF
+          #!$nuf_sh
+          exec "$nuf_node_bin" "$nuf_pnpm_cjs" "\$@"
+          EOF
+              chmod 0555 "$nuf_rt/tools/pnpm" || exit 70
+              [ "$("$nuf_rt/tools/pnpm" --version 2>/dev/null || true)" = "$NUF_RT_PNPM" ] || { nuf_say "extracted pnpm binary version mismatch"; exit 1; }
+            fi
+            rm -rf "$nuf_rt/tmp" "$nuf_rt/tools"
+            {
+              printf 'node=%s\n' "$NUF_RT_NODE"
+              printf 'pnpm=%s\n' "$NUF_RT_PNPM"
+              printf 'os=%s\n' "$nuf_os"
+              printf 'arch=%s\n' "$nuf_arch"
+              printf 'node_rel=%s\n' "$nuf_node_rel"
+              printf 'pnpm_kind=%s\n' "$nuf_pnpm_kind"
+              printf 'pnpm_rel=%s\n' "$nuf_pnpm_rel"
+              printf '%s\n' '---'
+              nuf_rt_tree_manifest "$nuf_rt"
+            } >"$nuf_rt/.nuf-runtime-manifest" || exit 70
+            nuf_write_rt_tools "$nuf_rt" "$nuf_node_rel" "$nuf_pnpm_kind" "$nuf_pnpm_rel" || exit 70
+          fi
+
+          chmod -R go-w,a+rX "$nuf_rt" || exit 70
+          nuf_rt_status= nuf_rt_save=false
+          if [ "${NUF_CACHE_MODE-}" = bypass ]; then
+            nuf_rt_status=bypass
+          elif [ "${NUF_CACHE_MODE-}" = use ]; then
+            if [ "$nuf_rt_hit" -eq 1 ]; then nuf_rt_status=hit
+            else nuf_rt_status=miss; nuf_rt_save=true
+            fi
+          fi
+          {
+            printf 'bin=%s\n' "$nuf_rt/tools"
+            printf 'status=%s\n' "$nuf_rt_status"
+            printf 'save=%s\n' "$nuf_rt_save"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: cache-runtime-save
+        id: cache_runtime_save
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.rt_cache_on == 'true' && steps.fetch.outputs.cache_base_write == 'true' && steps.runtime.outputs.save == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuf/runtime
+          key: nuf-v1-runtime-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-node${{ steps.fetch.outputs.rt_node }}-pnpm${{ steps.fetch.outputs.rt_pnpm }}
+
+      - name: cache-browser-restore
+        id: cache_browser_restore
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuf/ms-playwright
+          key: nuf-v1-browser-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pw${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+
+      - name: browser
+        id: browser
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_playwright_version != ''
+        shell: sh {0}
+        env:
+          NUF_RT_BIN: ${{ steps.runtime.outputs.bin }}
+          NUF_PW_VERSION: ${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_CACHE_MODE: ${{ steps.fetch.outputs.cache_mode }}
+          NUF_CACHE_HIT: ${{ steps.cache_browser_restore.outputs.cache-hit }}
+        run: |
+          set -u
+          umask 022
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy \
+            NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_PATH LD_PRELOAD DYLD_INSERT_LIBRARIES \
+            NPM_CONFIG_USERCONFIG npm_config_userconfig NPM_CONFIG_GLOBALCONFIG npm_config_globalconfig \
+            NPM_CONFIG_REGISTRY npm_config_registry PNPM_HOME 2>/dev/null || true
+          nuf_say() {
+            printf 'nuf launcher: %s\n' "$1" >&2
+            if [ -n "${RUNNER_TEMP-}" ] && [ -d "$RUNNER_TEMP/nuf/job/log" ] && [ ! -L "$RUNNER_TEMP/nuf/job/log" ]; then
+              nuf_ll=$RUNNER_TEMP/nuf/job/log/0-launcher
+              if [ ! -L "$nuf_ll" ] && { [ ! -e "$nuf_ll" ] || [ -f "$nuf_ll" ]; }; then
+                ( umask 022 && printf 'nuf launcher: %s\n' "$1" >>"$nuf_ll" ) 2>/dev/null || true
+              fi
+            fi
+          }
+          nuf_semver() {
+            case $1 in *.*.*.*) return 1 ;; *.*.*) ;; *) return 1 ;; esac
+            nuf_sa=${1%%.*} nuf_sr=${1#*.}
+            nuf_sb=${nuf_sr%%.*} nuf_sc=${nuf_sr#*.}
+            case $nuf_sa in '' | *[!0-9]*) return 1 ;; esac
+            case $nuf_sb in '' | *[!0-9]*) return 1 ;; esac
+            case $nuf_sc in '' | *[!0-9]*) return 1 ;; esac
+            return 0
+          }
+          nuf_semver "$NUF_PW_VERSION" || { nuf_say "invalid cache_playwright_version"; exit 64; }
+          [ -n "${NUF_RT_BIN-}" ] && [ -x "$NUF_RT_BIN/node" ] && [ -x "$NUF_RT_BIN/pnpm" ] || { nuf_say "provisioned runtime binaries missing for browser install"; exit 70; }
+
+          nuf_os=$(uname -s | tr '[:upper:]' '[:lower:]')
+          case $(uname -m) in
+            x86_64 | amd64) nuf_arch=x64 ;;
+            aarch64 | arm64) nuf_arch=arm64 ;;
+            *) nuf_say "unsupported architecture for browser provisioning"; exit 70 ;;
+          esac
+
+          nuf=${RUNNER_TEMP:?}/nuf
+          nuf_pw=$nuf/ms-playwright
+          nuf_pw_tmp=$nuf/pw-tmp
+          nuf_pw_cleanup() {
+            rm -rf "$nuf_pw_tmp" 2>/dev/null || true
+          }
+          trap nuf_pw_cleanup EXIT HUP INT TERM
+
+          nuf_pw_manifest() {
+            "$NUF_RT_BIN/node" -e '
+              const fs = require("node:fs");
+              const path = require("node:path");
+              const crypto = require("node:crypto");
+              const mode = process.argv[1];
+              const root = process.argv[2];
+              const ver = process.argv[3];
+              const osName = process.argv[4];
+              const archName = process.argv[5];
+              const rootReal = fs.realpathSync(root);
+              const manifestFile = path.join(rootReal, ".nuf-browser-manifest");
+              const entries = [];
+              let files = 0;
+              const walk = (dir, relBase) => {
+                const names = fs.readdirSync(dir).sort();
+                for (const name of names) {
+                  if (relBase === "" && name === ".nuf-browser-manifest") continue;
+                  const full = path.join(dir, name);
+                  const rel = relBase === "" ? name : relBase + "/" + name;
+                  const st = fs.lstatSync(full);
+                  if (st.isDirectory()) {
+                    walk(full, rel);
+                  } else if (st.isSymbolicLink()) {
+                    const target = fs.readlinkSync(full);
+                    if (path.isAbsolute(target)) process.exit(2);
+                    let targetReal;
+                    try {
+                      targetReal = fs.realpathSync(full);
+                    } catch {
+                      process.exit(3);
+                    }
+                    if (targetReal !== rootReal && !targetReal.startsWith(rootReal + path.sep)) process.exit(3);
+                    entries.push("L " + target + " " + rel);
+                  } else if (st.isFile()) {
+                    if (st.nlink > 1) process.exit(4);
+                    const h = crypto.createHash("sha256").update(fs.readFileSync(full)).digest("hex");
+                    entries.push("F " + h + " " + rel);
+                    files += 1;
+                  } else {
+                    process.exit(4);
+                  }
+                }
+              };
+              walk(rootReal, "");
+              if (files < 1) process.exit(5);
+              const text = "playwright=" + ver + "\ntarget=chromium-headless-shell\nos=" + osName + "\narch=" + archName + "\n---\n" + entries.join("\n") + "\n";
+              if (mode === "write") {
+                fs.writeFileSync(manifestFile, text, { mode: 0o644 });
+              } else if (mode === "verify") {
+                const st = fs.lstatSync(manifestFile);
+                if (!st.isFile() || st.isSymbolicLink() || st.nlink > 1) process.exit(6);
+                const got = fs.readFileSync(manifestFile, "utf8");
+                if (got !== text) process.exit(7);
+              } else {
+                process.exit(8);
+              }
+            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch"
+          }
+
+          nuf_pw_hit=0
+          if [ "${NUF_CACHE_MODE-}" = use ] && [ "${NUF_CACHE_HIT-}" = true ] && [ -d "$nuf_pw" ] && [ ! -L "$nuf_pw" ]; then
+            if nuf_pw_manifest verify 2>/dev/null; then
+              nuf_pw_hit=1
+            else
+              nuf_say "browser cache manifest verification failed; rebuilding"
+            fi
+          fi
+
+          if [ "$nuf_pw_hit" -ne 1 ]; then
+            chmod -R u+w "$nuf_pw" 2>/dev/null || true
+            rm -rf "$nuf_pw" "$nuf_pw_tmp"
+            mkdir -p "$nuf_pw" || { nuf_say "ms-playwright folder cannot be made"; exit 70; }
+            mkdir -m 0700 "$nuf_pw_tmp" "$nuf_pw_tmp/home" "$nuf_pw_tmp/tmp" "$nuf_pw_tmp/store" || { nuf_say "browser temp folder cannot be made"; exit 70; }
+            printf '{"private":true}\n' >"$nuf_pw_tmp/package.json" || exit 70
+            nuf_sys_path=$(getconf PATH 2>/dev/null || true)
+            if [ -n "$nuf_sys_path" ]; then nuf_clean_path="$NUF_RT_BIN:$nuf_sys_path"; else nuf_clean_path="$NUF_RT_BIN"; fi
+            (
+              cd "$nuf_pw_tmp" || exit 70
+              env -i \
+                "PATH=$nuf_clean_path" \
+                "HOME=$nuf_pw_tmp/home" \
+                "TMPDIR=$nuf_pw_tmp/tmp" \
+                "NPM_CONFIG_USERCONFIG=/dev/null" \
+                "npm_config_userconfig=/dev/null" \
+                "NPM_CONFIG_GLOBALCONFIG=/dev/null" \
+                "npm_config_globalconfig=/dev/null" \
+                "npm_config_registry=https://registry.npmjs.org/" \
+                "npm_config_strict_ssl=true" \
+                "pnpm_config_manage_package_manager_versions=false" \
+                "$NUF_RT_BIN/pnpm" add --ignore-scripts --store-dir "$nuf_pw_tmp/store" "playwright-core@$NUF_PW_VERSION"
+            ) || { nuf_say "failed to install playwright-core@$NUF_PW_VERSION"; exit 1; }
+            nuf_pw_cli="$nuf_pw_tmp/node_modules/playwright-core/cli.js"
+            [ -f "$nuf_pw_cli" ] && [ ! -L "$nuf_pw_cli" ] || { nuf_say "playwright-core cli missing after install"; exit 1; }
+            (
+              cd "$nuf_pw_tmp" || exit 70
+              env -i \
+                "PATH=$nuf_clean_path" \
+                "HOME=$nuf_pw_tmp/home" \
+                "TMPDIR=$nuf_pw_tmp/tmp" \
+                "PLAYWRIGHT_BROWSERS_PATH=$nuf_pw" \
+                "$NUF_RT_BIN/node" "$nuf_pw_cli" install chromium-headless-shell
+            ) || { nuf_say "failed to install chromium-headless-shell"; exit 1; }
+            rm -rf "$nuf_pw_tmp"
+            nuf_pw_manifest write || { nuf_say "failed to write browser manifest"; exit 1; }
+          fi
+
+          chmod -R go-w,a+rX "$nuf_pw" || exit 70
+          nuf_pw_status= nuf_pw_save=false
+          if [ "${NUF_CACHE_MODE-}" = bypass ]; then
+            nuf_pw_status=bypass
+          elif [ "${NUF_CACHE_MODE-}" = use ]; then
+            if [ "$nuf_pw_hit" -eq 1 ]; then nuf_pw_status=hit
+            else nuf_pw_status=miss; nuf_pw_save=true
+            fi
+          fi
+          {
+            printf 'path=%s\n' "$nuf_pw"
+            printf 'status=%s\n' "$nuf_pw_status"
+            printf 'save=%s\n' "$nuf_pw_save"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: cache-browser-save
+        id: cache_browser_save
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.cache_base_write == 'true' && steps.browser.outputs.save == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuf/ms-playwright
+          key: nuf-v1-browser-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pw${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+
+      - name: cache-pnpm-restore
+        id: cache_pnpm_restore
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pnpm_cache_on == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuf/pnpm-store
+          key: nuf-v1-pnpm-pub-${{ steps.fetch.outputs.cache_remote_hash }}-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pnpm${{ steps.fetch.outputs.rt_pnpm }}-${{ steps.fetch.outputs.cache_pinned_lock_sha }}
+          restore-keys: |
+            nuf-v1-pnpm-pub-${{ steps.fetch.outputs.cache_remote_hash }}-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pnpm${{ steps.fetch.outputs.rt_pnpm }}-${{ steps.fetch.outputs.cache_fallback_lock_sha }}
+
+      - name: pnpm-prep
+        id: pnpm_prep
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_node != '' && steps.fetch.outputs.cache_pinned_lock_sha != ''
+        shell: sh {0}
+        env:
+          NUF_RUN_DIGEST: ${{ inputs.run_script_digest }}
+          NUF_LINES_DIGEST: ${{ steps.fetch.outputs.lines }}
+          NUF_RT_BIN: ${{ steps.runtime.outputs.bin }}
+          NUF_RT_PNPM: ${{ steps.fetch.outputs.rt_pnpm }}
+          NUF_CACHE_MODE: ${{ steps.fetch.outputs.cache_mode }}
+          NUF_CACHE_WRITE: ${{ steps.fetch.outputs.cache_write }}
+          NUF_CACHE_PRIV: ${{ steps.fetch.outputs.cache_private_store }}
+          NUF_CACHE_BASE_SHA: ${{ steps.fetch.outputs.cache_base_lock_sha }}
+          NUF_CACHE_PINNED_SHA: ${{ steps.fetch.outputs.cache_pinned_lock_sha }}
+          NUF_CACHE_REMOTE_HASH: ${{ steps.fetch.outputs.cache_remote_hash }}
+          NUF_CACHE_OS: ${{ steps.fetch.outputs.cache_os }}
+          NUF_CACHE_ARCH: ${{ steps.fetch.outputs.cache_arch }}
+          NUF_CACHE_HIT: ${{ steps.cache_pnpm_restore.outputs.cache-hit }}
+          NUF_CACHE_MATCHED_KEY: ${{ steps.cache_pnpm_restore.outputs.cache-matched-key }}
+        run: |
+          set -u
+          umask 077
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy \
+            NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_PATH LD_PRELOAD DYLD_INSERT_LIBRARIES \
+            NPM_CONFIG_USERCONFIG npm_config_userconfig NPM_CONFIG_GLOBALCONFIG npm_config_globalconfig \
+            PNPM_HOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME 2>/dev/null || true
+          nuf_say() {
+            printf 'nuf launcher: %s\n' "$1" >&2
+            if [ -n "${RUNNER_TEMP-}" ] && [ -d "$RUNNER_TEMP/nuf/job/log" ] && [ ! -L "$RUNNER_TEMP/nuf/job/log" ]; then
+              nuf_ll=$RUNNER_TEMP/nuf/job/log/0-launcher
+              if [ ! -L "$nuf_ll" ] && { [ ! -e "$nuf_ll" ] || [ -f "$nuf_ll" ]; }; then
+                ( umask 022 && printf 'nuf launcher: %s\n' "$1" >>"$nuf_ll" ) 2>/dev/null || true
+              fi
+            fi
+          }
+          nuf_sha256() {
+            if command -v sha256sum >/dev/null 2>&1; then nuf_h=$(sha256sum <"$1") || return 1
+            elif command -v shasum >/dev/null 2>&1; then nuf_h=$(shasum -a 256 <"$1") || return 1
+            else return 1; fi
+            printf '%s\n' "${nuf_h%% *}"
+          }
+          nuf=${RUNNER_TEMP:?}/nuf
+          nuf_stage=$nuf/pnpm-stage
+          nuf_cleanup() {
+            rm -rf "$nuf_stage" 2>/dev/null || true
+          }
+          trap nuf_cleanup EXIT HUP INT TERM
+
+          [ "${NUF_CACHE_PRIV-}" != true ] || { nuf_say "run job refuses private pnpm store"; exit 1; }
+          [ -n "${NUF_RT_BIN-}" ] && [ -x "$NUF_RT_BIN/node" ] && [ -x "$NUF_RT_BIN/pnpm" ] || { nuf_say "provisioned runtime binaries missing"; exit 70; }
+          [ "$(nuf_sha256 "$nuf/run")" = "$NUF_RUN_DIGEST" ] && [ "$(nuf_sha256 "$nuf/plan-lines")" = "$NUF_LINES_DIGEST" ] \
+            || { nuf_say "run script or plan-lines changed before pnpm-prep"; exit 70; }
+
+          nuf_store=$nuf/pnpm-store
+          if [ -e "$nuf_store/store.enc" ] || [ -L "$nuf_store/store.enc" ]; then
+            nuf_say "public run job refuses encrypted private store blob"
+            exit 1
+          fi
+          if [ -d "$nuf_store" ] && [ ! -L "$nuf_store" ]; then
+            nuf_scan_s=0
+            "$NUF_RT_BIN/node" -e '
+              const fs = require("node:fs");
+              const path = require("node:path");
+              let corrupt = false;
+              const walk = (d) => {
+                for (const name of fs.readdirSync(d)) {
+                  const p = path.join(d, name);
+                  const st = fs.lstatSync(p);
+                  if (st.isSymbolicLink() || (!st.isDirectory() && !st.isFile()) || (!st.isDirectory() && st.nlink > 1)) {
+                    corrupt = true;
+                    continue;
+                  }
+                  if (st.isDirectory()) walk(p);
+                  else if (st.isFile() && st.size >= 4) {
+                    const fd = fs.openSync(p, "r");
+                    const b = Buffer.alloc(4);
+                    fs.readSync(fd, b, 0, 4, 0);
+                    fs.closeSync(fd);
+                    if (b.toString("ascii") === "NUFC") process.exit(3);
+                  }
+                }
+              };
+              walk(process.argv[1]);
+              if (corrupt) process.exit(2);
+            ' "$nuf_store" || nuf_scan_s=$?
+            if [ "$nuf_scan_s" -eq 3 ]; then
+              nuf_say "public run job refuses private encrypted cache artifact"
+              exit 1
+            elif [ "$nuf_scan_s" -ne 0 ]; then
+              nuf_say "public pnpm-store cache contains unsafe entry; rebuilding"
+              rm -rf "$nuf_store"
+            fi
+          fi
+
+          # Stage and digest-verify all repo lockfiles against cache_pinned_lock_sha before trusting or populating the store
+          rm -rf "$nuf_stage"
+          mkdir -m 0700 "$nuf_stage" "$nuf_stage/home" "$nuf_stage/tmp" || { nuf_say "pnpm-stage cannot be made"; exit 70; }
+          : >"$nuf_stage/staged-locks" || exit 70
+          : >"$nuf_stage/staged-index" || exit 70
+          : >"$nuf_stage/lock-strips" || exit 70
+          : >"$nuf_stage/stripped-files" || exit 70
+          nuf_plain_regular() {
+            nuf_p=$1
+            [ -f "$nuf_p" ] && [ ! -L "$nuf_p" ] || return 1
+            nuf_ls=$(ls -lnid -- "$nuf_p" 2>/dev/null) || return 1
+            read -r nuf_ino nuf_mode nuf_links nuf_rest <<EOF
+          $nuf_ls
+          EOF
+            case $nuf_mode in -*) ;; *) return 1 ;; esac
+            [ "$nuf_links" = 1 ]
+          }
+          nuf_plain_dir_chain() {
+            nuf_base=$1 nuf_rel=$2
+            [ -d "$nuf_base" ] && [ ! -L "$nuf_base" ] || return 1
+            nuf_cur=$nuf_base
+            nuf_rem=$nuf_rel/
+            while [ -n "$nuf_rem" ]; do
+              nuf_seg=${nuf_rem%%/*}
+              nuf_rem=${nuf_rem#*/}
+              [ -n "$nuf_seg" ] || continue
+              nuf_cur=$nuf_cur/$nuf_seg
+              [ -d "$nuf_cur" ] && [ ! -L "$nuf_cur" ] || return 1
+            done
+          }
+          nuf_idx=0
+          while IFS= read -r nuf_pl; do
+            case $nuf_pl in
+              'code '*)
+                nuf_repo_key=${nuf_pl#code }
+                nuf_src="$nuf/job/code/$nuf_repo_key/pnpm-lock.yaml"
+                if [ -e "$nuf_src" ] || [ -L "$nuf_src" ]; then
+                  nuf_plain_dir_chain "$nuf/job/code" "$nuf_repo_key" || { nuf_say "repository path contains symlink or is missing"; exit 1; }
+                  nuf_plain_regular "$nuf_src" || { nuf_say "lockfile is symlinked or hard-linked"; exit 1; }
+                  nuf_idx=$((nuf_idx + 1))
+                  mkdir -m 0700 "$nuf_stage/work-$nuf_idx" || exit 70
+                  cp -- "$nuf_src" "$nuf_stage/work-$nuf_idx/pnpm-lock.yaml" || exit 70
+                  chmod 0600 "$nuf_stage/work-$nuf_idx/pnpm-lock.yaml" || exit 70
+                  nuf_lock_sha=$(nuf_sha256 "$nuf_stage/work-$nuf_idx/pnpm-lock.yaml") || { nuf_say "no sha256 tool"; exit 70; }
+                  printf '%s %s\n' "$nuf_repo_key" "$nuf_lock_sha" >>"$nuf_stage/staged-locks" || exit 70
+                  printf '%s %s\n' "$nuf_idx" "$nuf_repo_key" >>"$nuf_stage/staged-index" || exit 70
+                fi
+                ;;
+              'lock_strip '*) printf '%s\n' "${nuf_pl#lock_strip }" >>"$nuf_stage/lock-strips" || exit 70 ;;
+              'step '*) break ;;
+            esac
+          done <"$nuf/plan-lines"
+          [ "$nuf_idx" -ge 1 ] || { nuf_say "no pnpm-lock.yaml found for public pnpm-store prep"; exit 1; }
+          if [ -n "${NUF_CACHE_PINNED_SHA-}" ]; then
+            nuf_got_lock_sha=$("$NUF_RT_BIN/node" -e '
+              const fs = require("node:fs");
+              const crypto = require("node:crypto");
+              const lines = fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean);
+              if (lines.length === 0) process.exit(2);
+              const entries = lines.map((l) => {
+                const sp = l.indexOf(" ");
+                if (sp <= 0) process.exit(3);
+                const key = l.slice(0, sp).toLowerCase();
+                const sha = l.slice(sp + 1);
+                if (!/^[0-9a-f]{64}$/.test(sha)) process.exit(4);
+                return { key, sha };
+              });
+              if (entries.length === 1) {
+                process.stdout.write(entries[0].sha + "\n");
+              } else {
+                entries.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+                const body = entries.map((e) => e.key + ":" + e.sha + "\n").join("");
+                process.stdout.write(crypto.createHash("sha256").update(body).digest("hex") + "\n");
+              }
+            ' "$nuf_stage/staged-locks") || { nuf_say "failed to compute staged lockfile digest"; exit 1; }
+            [ "$nuf_got_lock_sha" = "$NUF_CACHE_PINNED_SHA" ] || { nuf_say "staged lockfiles do not match cache_pinned_lock_sha"; exit 1; }
+          fi
+
+          nuf_pinned_key="nuf-v1-pnpm-pub-${NUF_CACHE_REMOTE_HASH}-${NUF_CACHE_OS}-${NUF_CACHE_ARCH}-pnpm${NUF_RT_PNPM}-${NUF_CACHE_PINNED_SHA}"
+          nuf_base_key=
+          if [ -n "${NUF_CACHE_BASE_SHA-}" ] && [ "$NUF_CACHE_BASE_SHA" != "$NUF_CACHE_PINNED_SHA" ]; then
+            nuf_base_key="nuf-v1-pnpm-pub-${NUF_CACHE_REMOTE_HASH}-${NUF_CACHE_OS}-${NUF_CACHE_ARCH}-pnpm${NUF_RT_PNPM}-${NUF_CACHE_BASE_SHA}"
+          fi
+
+          nuf_pnpm_status= nuf_need_fetch=1 nuf_save_pnpm=false
+          if [ "${NUF_CACHE_MODE-}" = bypass ]; then
+            nuf_pnpm_status=bypass
+            rm -rf "$nuf_store"
+          elif [ "${NUF_CACHE_MODE-}" = use ]; then
+            if [ "${NUF_CACHE_HIT-}" = true ] && [ "${NUF_CACHE_MATCHED_KEY-}" = "$nuf_pinned_key" ] && [ -d "$nuf_store" ] && [ ! -L "$nuf_store" ] && [ -n "$(ls -A "$nuf_store" 2>/dev/null)" ]; then
+              nuf_pnpm_status=hit
+              nuf_need_fetch=0
+            elif [ -n "$nuf_base_key" ] && [ "${NUF_CACHE_MATCHED_KEY-}" = "$nuf_base_key" ] && [ -d "$nuf_store" ] && [ ! -L "$nuf_store" ]; then
+              nuf_pnpm_status=base-fallback
+            else
+              nuf_pnpm_status=miss
+              rm -rf "$nuf_store"
+            fi
+          else
+            rm -rf "$nuf_store"
+          fi
+
+          if [ "$nuf_need_fetch" -eq 1 ]; then
+            if [ -s "$nuf_stage/lock-strips" ]; then
+              "$NUF_RT_BIN/node" -e '
+                const fs = require("node:fs");
+                const path = require("node:path");
+                const crypto = require("node:crypto");
+                const stripLines = fs.readFileSync(process.argv[1], "utf8").split("\n").filter((l) => l.length > 0);
+                if (stripLines.length === 0) process.exit(2);
+                const indexLines = fs.readFileSync(process.argv[2], "utf8").split("\n").filter((l) => l.length > 0);
+                const stageDir = process.argv[3];
+                const strippedOutPath = process.argv[4];
+                const indexMap = new Map();
+                for (const line of indexLines) {
+                  const parts = line.split(" ");
+                  if (parts.length !== 2 || !/^[1-9][0-9]{0,11}$/.test(parts[0]) || !parts[1] || indexMap.has(parts[1])) process.exit(2);
+                  indexMap.set(parts[1], path.join(stageDir, "work-" + parts[0], "pnpm-lock.yaml"));
+                }
+                const hex64 = /^[0-9a-f]{64}$/;
+                const natRe = /^(?:0|[1-9][0-9]{0,11})$/;
+                const posRe = /^[1-9][0-9]{0,11}$/;
+                const sha256 = (b) => crypto.createHash("sha256").update(b).digest("hex");
+                const seen = new Set();
+                const planned = [];
+                for (const line of stripLines) {
+                  const parts = line.split(" ");
+                  if (parts.length !== 6) process.exit(2);
+                  const key = parts[0], origSha = parts[1], startStr = parts[2], endStr = parts[3], mode = parts[4], strippedSha = parts[5];
+                  const lockPath = indexMap.get(key);
+                  if (!lockPath || seen.has(key)) process.exit(2);
+                  seen.add(key);
+                  if (!hex64.test(origSha) || !hex64.test(strippedSha) || origSha === strippedSha) process.exit(2);
+                  if (!natRe.test(startStr) || !posRe.test(endStr)) process.exit(2);
+                  const start = Number(startStr);
+                  const end = Number(endStr);
+                  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start) process.exit(2);
+                  if (mode !== "empty" && mode !== "empty-map") process.exit(2);
+                  if (mode === "empty-map" && start !== 0) process.exit(2);
+                  const origBuf = fs.readFileSync(lockPath);
+                  if (sha256(origBuf) !== origSha) process.exit(2);
+                  if (end > origBuf.length) process.exit(2);
+                  if (mode === "empty-map" && end !== origBuf.length) process.exit(2);
+                  const outBuf = mode === "empty-map"
+                    ? Buffer.from("{}\n", "utf8")
+                    : Buffer.concat([origBuf.subarray(0, start), origBuf.subarray(end)]);
+                  if (sha256(outBuf) !== strippedSha) process.exit(2);
+                  planned.push({ lockPath, outBuf });
+                }
+                for (const item of planned) fs.writeFileSync(item.lockPath, item.outBuf, { mode: 0o600 });
+                fs.writeFileSync(strippedOutPath, planned.map((p) => p.lockPath).join("\n") + "\n", { mode: 0o600 });
+              ' "$nuf_stage/lock-strips" "$nuf_stage/staged-index" "$nuf_stage" "$nuf_stage/stripped-files" || { nuf_say "failed to prepare staged lockfile for fetch"; exit 70; }
+            fi
+
+            ( umask 022 && mkdir -p -m 0755 "$nuf_store" ) || { nuf_say "pnpm-store cannot be made"; exit 70; }
+            nuf_sys_path=$(getconf PATH 2>/dev/null || true)
+            if [ -n "$nuf_sys_path" ]; then nuf_clean_path="$NUF_RT_BIN:$nuf_sys_path"; else nuf_clean_path="$NUF_RT_BIN"; fi
+
+            nuf_k=1
+            while [ "$nuf_k" -le "$nuf_idx" ]; do
+              (
+                umask 022
+                cd "$nuf_stage/work-$nuf_k" || exit 70
+                env -i \
+                  "PATH=$nuf_clean_path" \
+                  "HOME=$nuf_stage/home" \
+                  "TMPDIR=$nuf_stage/tmp" \
+                  "NPM_CONFIG_USERCONFIG=/dev/null" \
+                  "npm_config_userconfig=/dev/null" \
+                  "NPM_CONFIG_GLOBALCONFIG=/dev/null" \
+                  "npm_config_globalconfig=/dev/null" \
+                  "npm_config_registry=https://registry.npmjs.org/" \
+                  "npm_config_strict_ssl=true" \
+                  "pnpm_config_manage_package_manager_versions=false" \
+                  "$NUF_RT_BIN/pnpm" fetch --frozen-lockfile --ignore-scripts --ignore-pnpmfile --store-dir "$nuf_store"
+              ) || { nuf_say "public pnpm fetch failed"; exit 1; }
+              rm -rf "$nuf_stage/work-$nuf_k/node_modules"
+              nuf_k=$((nuf_k + 1))
+            done
+            if [ "${NUF_CACHE_MODE-}" = use ] && [ "${NUF_CACHE_WRITE-}" = true ] && [ "$nuf_pnpm_status" = miss ]; then
+              nuf_save_pnpm=true
+            fi
+          fi
+          {
+            printf 'store=%s\n' "$nuf_store"
+            printf 'status=%s\n' "$nuf_pnpm_status"
+            printf 'save=%s\n' "$nuf_save_pnpm"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: cache-pnpm-save
+        id: cache_pnpm_save
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.cache_write == 'true' && steps.fetch.outputs.pnpm_cache_on == 'true' && steps.pnpm_prep.outputs.save == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuf/pnpm-store
+          key: nuf-v1-pnpm-pub-${{ steps.fetch.outputs.cache_remote_hash }}-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pnpm${{ steps.fetch.outputs.rt_pnpm }}-${{ steps.fetch.outputs.cache_pinned_lock_sha }}
+
+      - name: cache-finalize
+        id: cache_finalize
+        if: steps.fetch.outputs.go == 'steps'
+        shell: sh {0}
+        env:
+          NUF_CACHE_MODE: ${{ steps.fetch.outputs.cache_mode }}
+          NUF_RT_STATUS: ${{ steps.runtime.outputs.status }}
+          NUF_PW_STATUS: ${{ steps.browser.outputs.status }}
+          NUF_PNPM_STATUS: ${{ steps.pnpm_prep.outputs.status }}
+        run: |
+          set -u
+          umask 022
+          nuf_say() {
+            printf 'nuf launcher: %s\n' "$1" >&2
+            if [ -n "${RUNNER_TEMP-}" ] && [ -d "$RUNNER_TEMP/nuf/job/log" ] && [ ! -L "$RUNNER_TEMP/nuf/job/log" ]; then
+              nuf_ll=$RUNNER_TEMP/nuf/job/log/0-launcher
+              if [ ! -L "$nuf_ll" ] && { [ ! -e "$nuf_ll" ] || [ -f "$nuf_ll" ]; }; then
+                ( umask 022 && printf 'nuf launcher: %s\n' "$1" >>"$nuf_ll" ) 2>/dev/null || true
+              fi
+            fi
+          }
+          nuf_sha256() {
+            if command -v sha256sum >/dev/null 2>&1; then nuf_h=$(sha256sum <"$1") || return 1
+            elif command -v shasum >/dev/null 2>&1; then nuf_h=$(shasum -a 256 <"$1") || return 1
+            else return 1; fi
+            printf '%s\n' "${nuf_h%% *}"
+          }
+          nuf=${RUNNER_TEMP:?}/nuf
+          if [ -d "$nuf/pnpm-cache-enc" ] && [ ! -L "$nuf/pnpm-cache-enc" ]; then
+            find "$nuf/pnpm-cache-enc" -type f -links 1 -exec sh -c 'for f do : >"$f" 2>/dev/null || true; done' _ {} + 2>/dev/null || true
+            rm -rf "$nuf/pnpm-cache-enc" || exit 70
+          fi
+          if [ -d "$nuf/runtime" ] && [ ! -L "$nuf/runtime" ]; then
+            chmod -R a-w,a+rX "$nuf/runtime" || exit 70
+          fi
+          if [ -d "$nuf/ms-playwright" ] && [ ! -L "$nuf/ms-playwright" ]; then
+            chmod -R a-w,a+rX "$nuf/ms-playwright" || exit 70
+          fi
+          nuf_cs_file= nuf_cs_digest=
+          if [ -n "${NUF_CACHE_MODE-}" ]; then
+            nuf_cs_path=$nuf/cache-status
+            rm -f "$nuf_cs_path"
+            {
+              case ${NUF_RT_STATUS-} in hit | miss | bypass) printf 'runtime=%s\n' "$NUF_RT_STATUS" ;; esac
+              case ${NUF_PW_STATUS-} in hit | miss | bypass) printf 'browser=%s\n' "$NUF_PW_STATUS" ;; esac
+              case ${NUF_PNPM_STATUS-} in hit | miss | base-fallback | bypass) printf 'pnpm_store=%s\n' "$NUF_PNPM_STATUS" ;; esac
+            } >"$nuf_cs_path" || { nuf_say "cannot write cache status"; exit 70; }
+            chmod 0444 "$nuf_cs_path" || exit 70
+            nuf_cs_digest=$(nuf_sha256 "$nuf_cs_path") || { nuf_say "no sha256 tool"; exit 70; }
+            nuf_cs_file=$nuf_cs_path
+          fi
+          {
+            printf 'status_file=%s\n' "$nuf_cs_file"
+            printf 'status_digest=%s\n' "$nuf_cs_digest"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: steps
+        id: steps
+        if: steps.fetch.outputs.go == 'steps'
+        shell: sh {0}
+        env:
+          NUF_RUN_DIGEST: ${{ inputs.run_script_digest }}
+          NUF_LINES_DIGEST: ${{ steps.fetch.outputs.lines }}
+          NUF_RUNTIME_BIN: ${{ steps.runtime.outputs.bin }}
+          NUF_PLAYWRIGHT_BROWSERS_PATH: ${{ steps.browser.outputs.path }}
+          NUF_PNPM_STORE: ${{ steps.pnpm_prep.outputs.store }}
+          NUF_CACHE_STATUS_FILE: ${{ steps.cache_finalize.outputs.status_file }}
+          NUF_CACHE_STATUS_DIGEST: ${{ steps.cache_finalize.outputs.status_digest }}
+        run: |
+          set -u
+          nuf_say() { printf 'nuf launcher: %s\n' "$1" >&2; }
+          nuf_sha256() {
+            if command -v sha256sum >/dev/null 2>&1; then nuf_h=$(sha256sum <"$1") || return 1
+            elif command -v shasum >/dev/null 2>&1; then nuf_h=$(shasum -a 256 <"$1") || return 1
+            else return 1; fi
+            printf '%s\n' "${nuf_h%% *}"
+          }
+          nuf=${RUNNER_TEMP:?}/nuf
+          nuf_held() {
+            [ "$(nuf_sha256 "$nuf/run")" = "$NUF_RUN_DIGEST" ] && [ "$(nuf_sha256 "$nuf/plan-lines")" = "$NUF_LINES_DIGEST" ] || return 1
+            if [ -n "${NUF_CACHE_STATUS_FILE-}" ]; then
+              [ "$(nuf_sha256 "$NUF_CACHE_STATUS_FILE")" = "${NUF_CACHE_STATUS_DIGEST-}" ] || return 1
+            fi
+            return 0
+          }
+          [ ! -e "$nuf/pnpm-cache-enc" ] && [ ! -e "$nuf/pkg-stage" ] && [ ! -e "$nuf/pnpm-stage" ] || { nuf_say "staging directory still present before steps"; exit 70; }
+          nuf_held || { nuf_say "the run script or the line form changed after the fetch: a job fault"; exit 70; }
+          sh "$nuf/run" steps "$nuf/job" "$nuf/plan-lines"
+          nuf_s=$?
+          if [ "$nuf_s" -ne 0 ]; then
+            nuf_say "the steps call exited $nuf_s: a job fault, and no result is read"
+            exit "$nuf_s"
+          fi
+          nuf_held || { nuf_say "the run script or the line form changed during the steps: a job fault"; exit 70; }
+          sh "$nuf/run" result "$nuf/job" "$nuf/plan-lines"
+          nuf_s=$?
+          case $nuf_s in
+            0 | 1) exit 0 ;;
+            *) nuf_say "the result call exited $nuf_s: a job fault"; exit "$nuf_s" ;;
+          esac
+
+      - name: pack
+        if: always()
+        shell: sh {0}
+        env:
+          NUF_WITH_RESULT: ${{ steps.fetch.outputs.go == 'ended' || steps.steps.outcome == 'success' }}
+        run: |
+          set -u
+          nuf=${RUNNER_TEMP:?}/nuf
+          [ -d "$nuf/job" ] && [ ! -L "$nuf/job" ] || exit 0
+          rm -rf "$nuf/up" && mkdir "$nuf/up" || exit 70
+          for nuf_d in out log; do
+            if [ -d "$nuf/job/$nuf_d" ] && [ ! -L "$nuf/job/$nuf_d" ]; then mv "$nuf/job/$nuf_d" "$nuf/up/$nuf_d" || exit 70; fi
+          done
+          if [ "$NUF_WITH_RESULT" = true ] && [ -d "$nuf/job/result" ] && [ ! -L "$nuf/job/result" ]; then
+            mv "$nuf/job/result" "$nuf/up/result" || exit 70
+          fi
+
+      - name: upload
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ inputs.tag }}
+          path: ${{ runner.temp }}/nuf/up
+          retention-days: 1
+          if-no-files-found: ignore
