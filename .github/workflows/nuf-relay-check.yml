@@ -31,7 +31,7 @@ jobs:
       - name: check
         shell: sh {0}
         env:
-          NUF_EXPECT_PIN: 011f350937a1fce2423fb74c385d03e2e89bc4a6
+          NUF_EXPECT_PIN: af6bf98b74462bcccab85fd08ca724f88efe760a
           NUF_RELAY_KIND: public
           GH_TOKEN: ${{ github.token }}
           NUF_BASE: ${{ github.event.pull_request.base.sha }}

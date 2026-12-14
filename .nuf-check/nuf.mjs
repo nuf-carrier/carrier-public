@@ -39102,7 +39102,7 @@ jobs:
 
             nuf_k=1
             while [ "$nuf_k" -le "$nuf_idx" ]; do
-              (
+              if ! (
                 umask 022
                 cd "$nuf_stage/work-$nuf_k" || exit 70
                 env -i \\
@@ -39117,9 +39117,61 @@ jobs:
                   "npm_config_strict_ssl=true" \\
                   "pnpm_config_manage_package_manager_versions=false" \\
                   "$NUF_RT_BIN/pnpm" fetch --frozen-lockfile --ignore-scripts --ignore-pnpmfile --store-dir "$nuf_store"
-              ) || { nuf_say "public pnpm fetch failed"; exit 1; }
+              ) >"$nuf_stage/fetch.out" 2>&1; then
+                nuf_say "public pnpm fetch failed"
+                nuf_diag=$("$NUF_RT_BIN/node" -e '
+                  const fs = require("node:fs");
+                  const p = process.argv[1];
+                  const st = fs.statSync(p);
+                  const n = Math.min(st.size, 65536);
+                  const offset = st.size - n;
+                  const b = Buffer.alloc(n);
+                  const fd = fs.openSync(p, "r");
+                  let tail = "";
+                  try {
+                    if (n > 0) fs.readSync(fd, b, 0, n, offset);
+                    tail = b.toString("utf8");
+                  } finally {
+                    fs.closeSync(fd);
+                    b.fill(0);
+                  }
+                  if (offset > 0) {
+                    const nl = tail.search(/[\\r\\n]/);
+                    tail = nl === -1 ? "" : tail.slice(nl + 1);
+                  }
+                  const clean = tail.replace(/\\0/g, "").replace(/\\x1b\\[[0-9;?]*[ -/]*[@-~]|\\x1b\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)/g, "");
+                  const lines = clean.split(/[\\r\\n]+/)
+                    .map((l) => l.replace(/\\s+$/, ""))
+                    .filter((l) => l.length > 0 && !l.trimStart().startsWith("Progress:"))
+                    .map((l) => l
+                      .replace(/_authToken=[^\\s"\\x27]+/g, "_authToken=[REDACTED]")
+                      .replace(/Authorization:\\s*[^\\r\\n]+/gi, "Authorization: [REDACTED]")
+                      .replace(/Bearer\\s+[^\\s"\\x27]+/gi, "Bearer [REDACTED]")
+                      .replace(/Basic\\s+[A-Za-z0-9+/=]+/gi, "Basic [REDACTED]")
+                      .replace(/:\\/\\/[^/@\\s]+@/g, "://[REDACTED]@")
+                      .replace(/gh[pousr]_[A-Za-z0-9_]+/g, "[REDACTED]")
+                      .replace(/github_pat_[A-Za-z0-9_]+/g, "[REDACTED]")
+                      .slice(0, 240));
+                  process.stdout.write(lines.slice(-15).join("\\n") + (lines.length ? "\\n" : ""));
+                ' "$nuf_stage/fetch.out" 2>/dev/null || true)
+                : >"$nuf_stage/fetch.out" 2>/dev/null || true
+                rm -f "$nuf_stage/fetch.out"
+                if [ -n "$nuf_diag" ]; then
+                  printf '%s\\n' "$nuf_diag" | while IFS= read -r nuf_dl; do
+                    [ -z "$nuf_dl" ] || nuf_say "pnpm: $nuf_dl"
+                  done
+                fi
+                exit 1
+              fi
+              : >"$nuf_stage/fetch.out" 2>/dev/null || true
+              rm -f "$nuf_stage/fetch.out"
               rm -rf "$nuf_stage/work-$nuf_k/node_modules"
               nuf_k=$((nuf_k + 1))
+            done
+            for nuf_vp in "$nuf_store"/v*/projects; do
+              if [ -d "$nuf_vp" ] && [ ! -L "$nuf_vp" ]; then
+                rm -rf "$nuf_vp"
+              fi
             done
             if [ "\${NUF_CACHE_MODE-}" = use ] && [ "\${NUF_CACHE_WRITE-}" = true ] && [ "$nuf_pnpm_status" = miss ]; then
               nuf_save_pnpm=true
@@ -40551,7 +40603,7 @@ jobs:
 
             nuf_k=1
             while [ "$nuf_k" -le "$nuf_idx" ]; do
-              (
+              if ! (
                 umask 022
                 cd "$nuf_stage/work-$nuf_k" || exit 70
                 env -i \\
@@ -40565,9 +40617,82 @@ jobs:
                   "npm_config_strict_ssl=true" \\
                   "pnpm_config_manage_package_manager_versions=false" \\
                   "$NUF_RT_BIN/pnpm" fetch --frozen-lockfile --ignore-scripts --ignore-pnpmfile --store-dir "$nuf_store"
-              ) || { nuf_say "pnpm fetch failed"; exit 1; }
+              ) >"$nuf_stage/fetch.out" 2>&1; then
+                nuf_say "pnpm fetch failed"
+                nuf_diag=$(printf '%s' "$nuf_pkg_tok" | "$NUF_RT_BIN/node" -e '
+                  const fs = require("node:fs");
+                  const rawTok = fs.readFileSync(0);
+                  let cands = [];
+                  try {
+                    const raw = rawTok.toString("utf8");
+                    const trimmed = raw.trim();
+                    const set = new Set();
+                    for (const t of [raw, trimmed]) {
+                      if (!t || t.length < 4) continue;
+                      set.add(t);
+                      try { set.add(encodeURIComponent(t)); } catch {}
+                      set.add(Buffer.from(t, "utf8").toString("base64"));
+                      set.add(Buffer.from("x-access-token:" + t, "utf8").toString("base64"));
+                    }
+                    cands = [...set].filter((s) => s.length >= 4).sort((a, b) => b.length - a.length);
+                  } finally {
+                    rawTok.fill(0);
+                  }
+                  const p = process.argv[1];
+                  const st = fs.statSync(p);
+                  const n = Math.min(st.size, 65536);
+                  const offset = st.size - n;
+                  const b = Buffer.alloc(n);
+                  const fd = fs.openSync(p, "r");
+                  let tail = "";
+                  try {
+                    if (n > 0) fs.readSync(fd, b, 0, n, offset);
+                    tail = b.toString("utf8");
+                  } finally {
+                    fs.closeSync(fd);
+                    b.fill(0);
+                  }
+                  if (offset > 0) {
+                    const nl = tail.search(/[\\r\\n]/);
+                    tail = nl === -1 ? "" : tail.slice(nl + 1);
+                  }
+                  const clean = tail.replace(/\\0/g, "").replace(/\\x1b\\[[0-9;?]*[ -/]*[@-~]|\\x1b\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)/g, "");
+                  const lines = clean.split(/[\\r\\n]+/)
+                    .map((l) => l.replace(/\\s+$/, ""))
+                    .filter((l) => l.length > 0 && !l.trimStart().startsWith("Progress:"))
+                    .map((l) => {
+                      let out = l;
+                      for (const c of cands) out = out.split(c).join("[REDACTED]");
+                      return out
+                        .replace(/_authToken=[^\\s"\\x27]+/g, "_authToken=[REDACTED]")
+                        .replace(/Authorization:\\s*[^\\r\\n]+/gi, "Authorization: [REDACTED]")
+                        .replace(/Bearer\\s+[^\\s"\\x27]+/gi, "Bearer [REDACTED]")
+                        .replace(/Basic\\s+[A-Za-z0-9+/=]+/gi, "Basic [REDACTED]")
+                        .replace(/:\\/\\/[^/@\\s]+@/g, "://[REDACTED]@")
+                        .replace(/gh[pousr]_[A-Za-z0-9_]+/g, "[REDACTED]")
+                        .replace(/github_pat_[A-Za-z0-9_]+/g, "[REDACTED]")
+                        .slice(0, 240);
+                    });
+                  process.stdout.write(lines.slice(-15).join("\\n") + (lines.length ? "\\n" : ""));
+                ' "$nuf_stage/fetch.out" 2>/dev/null || true)
+                : >"$nuf_stage/fetch.out" 2>/dev/null || true
+                rm -f "$nuf_stage/fetch.out"
+                if [ -n "$nuf_diag" ]; then
+                  printf '%s\\n' "$nuf_diag" | while IFS= read -r nuf_dl; do
+                    [ -z "$nuf_dl" ] || nuf_say "pnpm: $nuf_dl"
+                  done
+                fi
+                exit 1
+              fi
+              : >"$nuf_stage/fetch.out" 2>/dev/null || true
+              rm -f "$nuf_stage/fetch.out"
               rm -rf "$nuf_stage/work-$nuf_k/node_modules"
               nuf_k=$((nuf_k + 1))
+            done
+            for nuf_vp in "$nuf_store"/v*/projects; do
+              if [ -d "$nuf_vp" ] && [ ! -L "$nuf_vp" ]; then
+                rm -rf "$nuf_vp"
+              fi
             done
             : >"$nuf_npmrc" 2>/dev/null || true
             rm -f "$nuf_npmrc"
@@ -41893,7 +42018,7 @@ jobs:
 
             nuf_k=1
             while [ "$nuf_k" -le "$nuf_idx" ]; do
-              (
+              if ! (
                 umask 022
                 cd "$nuf_stage/work-$nuf_k" || exit 70
                 env -i \\
@@ -41908,9 +42033,61 @@ jobs:
                   "npm_config_strict_ssl=true" \\
                   "pnpm_config_manage_package_manager_versions=false" \\
                   "$NUF_RT_BIN/pnpm" fetch --frozen-lockfile --ignore-scripts --ignore-pnpmfile --store-dir "$nuf_store"
-              ) || { nuf_say "public pnpm fetch failed"; exit 1; }
+              ) >"$nuf_stage/fetch.out" 2>&1; then
+                nuf_say "public pnpm fetch failed"
+                nuf_diag=$("$NUF_RT_BIN/node" -e '
+                  const fs = require("node:fs");
+                  const p = process.argv[1];
+                  const st = fs.statSync(p);
+                  const n = Math.min(st.size, 65536);
+                  const offset = st.size - n;
+                  const b = Buffer.alloc(n);
+                  const fd = fs.openSync(p, "r");
+                  let tail = "";
+                  try {
+                    if (n > 0) fs.readSync(fd, b, 0, n, offset);
+                    tail = b.toString("utf8");
+                  } finally {
+                    fs.closeSync(fd);
+                    b.fill(0);
+                  }
+                  if (offset > 0) {
+                    const nl = tail.search(/[\\r\\n]/);
+                    tail = nl === -1 ? "" : tail.slice(nl + 1);
+                  }
+                  const clean = tail.replace(/\\0/g, "").replace(/\\x1b\\[[0-9;?]*[ -/]*[@-~]|\\x1b\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)/g, "");
+                  const lines = clean.split(/[\\r\\n]+/)
+                    .map((l) => l.replace(/\\s+$/, ""))
+                    .filter((l) => l.length > 0 && !l.trimStart().startsWith("Progress:"))
+                    .map((l) => l
+                      .replace(/_authToken=[^\\s"\\x27]+/g, "_authToken=[REDACTED]")
+                      .replace(/Authorization:\\s*[^\\r\\n]+/gi, "Authorization: [REDACTED]")
+                      .replace(/Bearer\\s+[^\\s"\\x27]+/gi, "Bearer [REDACTED]")
+                      .replace(/Basic\\s+[A-Za-z0-9+/=]+/gi, "Basic [REDACTED]")
+                      .replace(/:\\/\\/[^/@\\s]+@/g, "://[REDACTED]@")
+                      .replace(/gh[pousr]_[A-Za-z0-9_]+/g, "[REDACTED]")
+                      .replace(/github_pat_[A-Za-z0-9_]+/g, "[REDACTED]")
+                      .slice(0, 240));
+                  process.stdout.write(lines.slice(-15).join("\\n") + (lines.length ? "\\n" : ""));
+                ' "$nuf_stage/fetch.out" 2>/dev/null || true)
+                : >"$nuf_stage/fetch.out" 2>/dev/null || true
+                rm -f "$nuf_stage/fetch.out"
+                if [ -n "$nuf_diag" ]; then
+                  printf '%s\\n' "$nuf_diag" | while IFS= read -r nuf_dl; do
+                    [ -z "$nuf_dl" ] || nuf_say "pnpm: $nuf_dl"
+                  done
+                fi
+                exit 1
+              fi
+              : >"$nuf_stage/fetch.out" 2>/dev/null || true
+              rm -f "$nuf_stage/fetch.out"
               rm -rf "$nuf_stage/work-$nuf_k/node_modules"
               nuf_k=$((nuf_k + 1))
+            done
+            for nuf_vp in "$nuf_store"/v*/projects; do
+              if [ -d "$nuf_vp" ] && [ ! -L "$nuf_vp" ]; then
+                rm -rf "$nuf_vp"
+              fi
             done
             if [ "\${NUF_CACHE_MODE-}" = use ] && [ "\${NUF_CACHE_WRITE-}" = true ] && [ "$nuf_pnpm_status" = miss ]; then
               nuf_save_pnpm=true
@@ -59175,7 +59352,7 @@ async function runCli(whole2, io) {
 
 // src/cli.ts
 var tag = true ? "0.1.0" : "dev";
-var commit = true ? "000543f2" : "dev";
+var commit = true ? "d526c241" : "dev";
 var real3 = (path) => {
   try {
     return realpathSync9.native(path());
