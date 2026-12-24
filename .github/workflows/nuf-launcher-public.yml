@@ -5,7 +5,7 @@
 
 # Started by dispatch only, with seven required inputs plus optional `gate_number` (no `pkg_auth` input, no `run-pkg` job, zero
 # secret references anywhere).
-# Single job `run` on `PUBLIC_RELAY_PROFILE` (`ghpub2`, `ubuntu-24.04`, 4 slots, 30m ceiling), `concurrency.group`
+# Single job `run` on `PUBLIC_RELAY_PROFILE` (`ghpub2`, `ubuntu-24.04`, 18 slots, 30m ceiling), `concurrency.group`
 # (`nuf-ghpub2-<slot>`), and `queue: max`. Runs `start check` against the shared `-gate` repository (`nuf_base=${GITHUB_REPOSITORY%-public}`),
 # cross-checks `plan.json` / `plan-lines` to refuse `gh-pkg` and `cache_private_store` fail-closed in `fetch`, performs strictly
 # pre-`steps` SHA-pinned `actions/cache/restore` and `actions/cache/save` for public immutable stores, seals read-only dirs and
@@ -51,12 +51,12 @@ permissions:
   contents: read
 jobs:
   run:
-    name: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+    name: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
     if: ${{ (fromJSON('{"ubuntu-24.04":true}')[format('{0}', inputs.runs_on)] || false) }}
     runs-on: ${{ fromJSON('{"ubuntu-24.04":"ubuntu-24.04"}')[format('{0}', inputs.runs_on)] || 'ubuntu-24.04' }}
     timeout-minutes: ${{ fromJSON('{"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"11":11,"12":12,"13":13,"14":14,"15":15,"16":16,"17":17,"18":18,"19":19,"20":20,"21":21,"22":22,"23":23,"24":24,"25":25,"26":26,"27":27,"28":28,"29":29,"30":30}')[format('{0}', inputs.limit_min)] || 30 }}
     concurrency:
-      group: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+      group: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
       queue: max
     steps:
       - name: start check
