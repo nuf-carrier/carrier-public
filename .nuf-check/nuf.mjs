@@ -7806,6 +7806,9 @@ function no(why2) {
 function cannot(why2) {
   return { kind: "cannot", why: why2 };
 }
+function assertNever(value) {
+  throw new Error(`unreachable: ${JSON.stringify(value)}`);
+}
 
 // src/core/jobs.ts
 var JOB_KINDS = ["check", "verification"];
@@ -7847,6 +7850,7 @@ var isId = (v) => typeof v === "string" && v.length <= 128 && SAFE_NAME.test(v);
 var ACTOR_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 var isActor = (v) => typeof v === "string" && ACTOR_RE.test(v);
 var isNat = (v) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+var isReportSteps = (v) => Array.isArray(v) && v.every((s) => isPlainObject(s) && Object.keys(s).length === 3 && isId(s["name"]) && (s["exit"] === null || isNat(s["exit"])) && isNat(s["time_s"]));
 var isNonNegative = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
 var isGitObjectId = (v) => typeof v === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(v);
 var isHex64 = (v) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
@@ -10267,6 +10271,416 @@ function validate(schema, value) {
   return errors;
 }
 
+// src/core/placement/decide.ts
+function platformOf(image) {
+  const m = /^([a-z][a-z0-9]*)-[0-9][0-9.]*-([a-z0-9_]+)$/.exec(image);
+  return m === null ? null : `${m[1]}-${m[2]}`;
+}
+var cannotJudge = (origin, why2) => ({ kind: "cannot", why: why2, origin });
+var isSetupFault = (c) => c.origin === "setup";
+function usualMinutes(job, pool, m) {
+  const found = m.usual_minutes.find((u) => u.app === job.app && u.workload === job.workload && u.work === job.work && u.pool === pool);
+  return found === void 0 ? null : found.minutes;
+}
+var vendorMinutes = (job) => Math.ceil((Math.round(job.limit_min * 60) + job.margin_s) / 60);
+function estimate(job, pool) {
+  const minutes2 = vendorMinutes(job) * job.needs.machines;
+  const worst = minutes2 * pool.usd_per_min;
+  return { minutes: minutes2, usd: isUsd(worst) ? usdOf(ceilMicros(worst)) : Number.NaN };
+}
+function minuteMillionths(minutes2, up) {
+  const x = minutes2 * 1e6;
+  const near = Math.round(x);
+  return !up || Math.abs(x - near) <= 1e-9 * Math.max(1, Math.abs(x)) ? near : Math.ceil(x);
+}
+var freeNeeded = (job, pool) => job.limit_min * job.needs.machines * (pool.free_rate ?? 0);
+function freeLeft(m, provider) {
+  const listed = (m.free_left ?? []).filter((f) => f.provider === provider);
+  if (listed.length !== 1) return null;
+  const minutes2 = listed[0].minutes;
+  return Number.isFinite(minutes2) && minutes2 >= 0 ? minutes2 : null;
+}
+function freeCovers(job, pool, m, provider) {
+  if (provider?.billing_mode === "unlimited_free" && isFree(pool)) return true;
+  if (pool.free_rate === void 0 || !(Number.isFinite(pool.free_rate) && pool.free_rate > 0)) return false;
+  const left = freeLeft(m, pool.provider);
+  if (left === null) return false;
+  return minuteMillionths(left, false) >= minuteMillionths(freeNeeded(job, pool), true);
+}
+function spendOf(m, provider) {
+  const id2 = typeof provider === "string" ? provider : provider.id;
+  const legacy = typeof provider === "string" ? void 0 : provider.legacy_ids;
+  const rows2 = m.spend.filter((s) => s.provider === id2 || legacy !== void 0 && legacy.includes(s.provider));
+  if (rows2.length === 0) return void 0;
+  if (rows2.length === 1) return rows2[0];
+  const zero = microsOf(0);
+  const sum2 = (list2) => list2.some((x) => !isUsd(x.spent_usd) || !isUsd(x.reserved_usd)) ? { spent_usd: Number.NaN, reserved_usd: Number.NaN } : {
+    spent_usd: usdOf(list2.reduce((acc, x) => addMicros(acc, microsOf(x.spent_usd)), zero)),
+    reserved_usd: usdOf(list2.reduce((acc, x) => addMicros(acc, microsOf(x.reserved_usd)), zero))
+  };
+  return {
+    provider: id2,
+    month: sum2(rows2.map((r) => r.month)),
+    today: sum2(rows2.map((r) => r.today))
+  };
+}
+function leftUsd(m, provider) {
+  const listed = (m.left_usd ?? []).filter((f) => f.provider === provider);
+  if (listed.length === 0) return null;
+  const usd4 = listed[0].usd;
+  return listed.length === 1 && Number.isFinite(usd4) && usd4 >= 0 ? usd4 : 0;
+}
+function meterVerdict(left, month, estimateUsd) {
+  if (left === null) return null;
+  const said = `the vendor's meter reads ${left} USD left with ${month.reserved_usd} USD reserved in flight, and this job may cost ${estimateUsd} USD`;
+  if (!isUsd(left) || !isUsd(month.reserved_usd) || !isUsd(estimateUsd)) return said;
+  if (!(estimateUsd > 0)) return null;
+  const room = subMicros(floorMicros(left), ceilMicros(month.reserved_usd));
+  return above(ceilMicros(estimateUsd), room) ? said : null;
+}
+var isFree = (pool) => pool.usd_per_min === 0;
+var FREE_ONLY = "free-only";
+var requiresFree = (requires) => requires?.caps?.includes(FREE_ONLY) === true;
+var unlimitedFree = (pool, provider) => provider?.billing_mode === "unlimited_free" && pool.clearance === "public" && isFree(pool);
+var hasPrice = (pool) => Number.isFinite(pool.usd_per_min) && pool.usd_per_min >= 0;
+var isCap = (cap) => cap === void 0 || isUsd(cap) && cap >= 0;
+var isMinutes = (n3) => n3 === void 0 || Number.isFinite(n3) && n3 >= 0;
+var isCount = (n3) => Number.isInteger(n3) && n3 > 0;
+var isWord = (s) => typeof s === "string" && s !== "";
+function jobGaps(job) {
+  return gapsOf(job).map((g) => g.why);
+}
+function gapsOf(job) {
+  const gaps = [];
+  if (!(Number.isFinite(job.limit_min) && job.limit_min > 0)) gaps.push({ origin: "job", why: `the job's limit (${job.limit_min}) is not a positive number of minutes` });
+  if (!(typeof job.margin_s === "number" && Number.isSafeInteger(job.margin_s) && job.margin_s >= 0)) {
+    gaps.push({ origin: "setup", why: `the job's margin (${job.margin_s}) is not a whole number of seconds from 0 up` });
+  }
+  return [...gaps, ...ownGaps(job).map((why2) => ({ origin: "job", why: why2 }))];
+}
+function ownGaps(job) {
+  const gaps = [];
+  if (job.owner !== void 0 && !isWord(job.owner)) gaps.push(`the job's owner (${JSON.stringify(job.owner)}) is not a name`);
+  const needs2 = job.needs;
+  if (needs2 === void 0 || needs2 === null) gaps.push("the job names no needs");
+  else {
+    if (!(typeof needs2.cpus === "number" && isCount(needs2.cpus))) gaps.push(`the job's needed processors (${needs2.cpus}) are not a whole number above 0`);
+    if (!isWord(needs2.image)) gaps.push(`the job's image (${JSON.stringify(needs2.image)}) is not a name`);
+    if (!(typeof needs2.machines === "number" && isCount(needs2.machines))) gaps.push(`the job's machines (${needs2.machines}) are not a whole number above 0`);
+    if (needs2.caps !== void 0 && !(Array.isArray(needs2.caps) && needs2.caps.every(isWord))) gaps.push("the capabilities the job needs are not a list of names");
+    if (needs2.lease_s !== void 0 && !(typeof needs2.lease_s === "number" && isCount(needs2.lease_s))) gaps.push(`the job's lease (${JSON.stringify(needs2.lease_s)}) is not a whole number of seconds above 0`);
+  }
+  if (!Array.isArray(job.tried) || !job.tried.every(isWord)) gaps.push("the pools the job has tried are not a list of pool ids");
+  gaps.push(...wantsGaps("requires", job.requires), ...wantsGaps("prefers", job.prefers));
+  if (job.prefers?.pools !== void 0 && !(Array.isArray(job.prefers.pools) && job.prefers.pools.every(isWord))) gaps.push("the pools the request prefers are not a list of pool ids");
+  return gaps;
+}
+function wantsGaps(field, wants) {
+  if (wants === void 0) return [];
+  if (typeof wants !== "object" || wants === null) return [`the request's ${field} is not an object`];
+  const gaps = [];
+  if (wants.cpus !== void 0 && !(typeof wants.cpus === "number" && isCount(wants.cpus))) gaps.push(`the processors the request ${field} (${JSON.stringify(wants.cpus)}) are not a whole number above 0`);
+  if (wants.image !== void 0 && !isWord(wants.image)) gaps.push(`the image the request ${field} (${JSON.stringify(wants.image)}) is not a name`);
+  if (wants.caps !== void 0 && !(Array.isArray(wants.caps) && wants.caps.every(isWord))) gaps.push(`the capabilities the request ${field} are not a list of names`);
+  return gaps;
+}
+function capVerdict(period, capUsd, money2, estimateUsd) {
+  if (capUsd === void 0) return null;
+  if (!isUsd(capUsd) || !isUsd(money2.spent_usd) || !isUsd(money2.reserved_usd) || !isUsd(estimateUsd)) {
+    return `the ${period} cap of ${capUsd} USD cannot be weighed: ${money2.spent_usd} spent, ${money2.reserved_usd} reserved, ${estimateUsd} for this job`;
+  }
+  const used = addMicros(microsOf(money2.spent_usd), microsOf(money2.reserved_usd));
+  const cap = microsOf(capUsd);
+  if (reaches(used, cap)) return `the ${period} cap of ${capUsd} USD is used up (${usdOf(used)} spent and reserved)`;
+  if (above(addMicros(used, microsOf(estimateUsd)), cap)) return `${usdOf(used)} USD spent and reserved plus ${estimateUsd} USD for this job passes the ${period} cap of ${capUsd} USD`;
+  return null;
+}
+var FILTERS = [
+  {
+    name: "clearance",
+    why: ({ job, pool }) => pool.clearance === "public" && job.most_private === "private" ? `${pool.id} is cleared for public repos only, this job requires private clearance` : null
+  },
+  {
+    name: "switched-off",
+    why: ({ pool, provider }) => !pool.on ? "the pool is switched off" : provider !== void 0 && !provider.on ? `its provider ${provider.id} is switched off` : null
+  },
+  {
+    name: "budget",
+    why: ({ job, measurements, pool, provider }) => {
+      if (provider === void 0 || provider.billing_mode === "unlimited_free") return null;
+      const spend = spendOf(measurements, provider);
+      const left = leftUsd(measurements, provider.id);
+      if (spend === void 0) return left === null || isFree(pool) ? null : `the meter of ${provider.id} reads ${left} USD left, and the money reserved in flight is not counted`;
+      if (!isCount(job.needs?.machines)) return null;
+      if (!hasPrice(pool) || !isCap(provider.cap_usd_month) || !isCap(provider.cap_usd_day)) return null;
+      const usd4 = estimate(job, pool).usd;
+      const own2 = capVerdict("month", provider.cap_usd_month, spend.month, usd4) ?? capVerdict("day", provider.cap_usd_day, spend.today, usd4);
+      if (own2 !== null) return own2;
+      return meterVerdict(left, spend.month, usd4);
+    }
+  },
+  {
+    // a meter not read in this decision takes its own account's pools out, and no other (the meter ruling, question 2a): no job is
+    // placed on that account on the own count instead
+    name: "meter-unreadable",
+    why: ({ measurements, pool, provider }) => {
+      if (provider !== void 0 && provider.billing_mode === "unlimited_free") return null;
+      const failed3 = (measurements.meter_failed ?? []).find((f) => f.provider === pool.provider);
+      return failed3 === void 0 ? null : `the meter of ${pool.provider} could not be read: ${failed3.why}`;
+    }
+  },
+  {
+    name: "cannot-judge",
+    why: ({ job, measurements, pool, provider }) => {
+      if (provider === void 0) return `provider ${pool.provider} is not in the policy`;
+      const gaps = jobGaps(job);
+      if (provider.owner !== void 0 && !isWord(provider.owner)) gaps.push(`${provider.id} names no owner it bills (${JSON.stringify(provider.owner)})`);
+      if (pool.owner !== void 0 && !isWord(pool.owner)) gaps.push(`${pool.id} names no owner (${JSON.stringify(pool.owner)})`);
+      if (pool.clearance !== "public" && pool.clearance !== "private" && pool.clearance !== "everything") {
+        gaps.push(`the pool's clearance (${JSON.stringify(pool.clearance)}) is not public, private or everything`);
+      }
+      if (provider.billing_mode !== void 0 && provider.billing_mode !== "unlimited_free" && provider.billing_mode !== "metered") {
+        gaps.push(`the billing mode of ${provider.id} (${JSON.stringify(provider.billing_mode)}) is not unlimited_free or metered`);
+      }
+      if (!(typeof pool.cpus === "number" && isCount(pool.cpus))) gaps.push(`the pool's processors (${pool.cpus}) are not a whole number above 0`);
+      if (!isWord(pool.image)) gaps.push(`the pool's image (${JSON.stringify(pool.image)}) is not a name`);
+      if (!isWord(pool.platform)) gaps.push("the pool's platform is not known");
+      if (!(Array.isArray(pool.caps) && pool.caps.every(isWord))) gaps.push("the pool's capabilities are not a list of names");
+      if (!isMinutes(pool.free_rate)) gaps.push(`the pool's free rate (${pool.free_rate}) is not a number from 0 up`);
+      if (pool.max_at_once !== void 0 && !(typeof pool.max_at_once === "number" && Number.isInteger(pool.max_at_once) && pool.max_at_once >= 0)) {
+        gaps.push(`the pool's jobs at once (${JSON.stringify(pool.max_at_once)}) is not a whole number from 0 up`);
+      }
+      if (!isCap(provider.cap_usd_month)) gaps.push(`the monthly cap of ${provider.id} (${provider.cap_usd_month}) is not a number of dollars`);
+      if (!isCap(provider.cap_usd_day)) gaps.push(`the daily cap of ${provider.id} (${provider.cap_usd_day}) is not a number of dollars`);
+      if (!hasPrice(pool)) gaps.push("no price");
+      else if (provider.billing_mode === "unlimited_free") {
+        if (pool.clearance !== "public") {
+          gaps.push(`unlimited_free billing system ${provider.id} requires public clearance on ${pool.id}, not ${JSON.stringify(pool.clearance)}`);
+        }
+        if (provider.free_minutes_month !== void 0) gaps.push(`unlimited_free billing system ${provider.id} cannot set free_minutes_month`);
+        if (provider.delivery_floor_min !== void 0) gaps.push(`unlimited_free billing system ${provider.id} cannot set delivery_floor_min`);
+        if (pool.free_rate !== void 0) gaps.push(`unlimited_free billing system ${provider.id} cannot set free_rate on ${pool.id}`);
+        if (!isFree(pool)) gaps.push(`unlimited_free billing system ${provider.id} cannot price ${pool.id} above 0`);
+        if (provider.cap_usd_month !== void 0 || provider.cap_usd_day !== void 0) {
+          gaps.push(`unlimited_free billing system ${provider.id} cannot set a dollar cap`);
+        }
+      } else {
+        if (!isFree(pool) && provider.cap_usd_month === void 0) gaps.push("a paid pool with no monthly cap");
+        if ((provider.cap_usd_month !== void 0 || provider.cap_usd_day !== void 0) && spendOf(measurements, provider) === void 0) {
+          gaps.push(`no spend measured for the capped provider ${provider.id}`);
+        }
+      }
+      return gaps.length === 0 ? null : gaps.join("; ");
+    }
+  },
+  // The four of C1. Each says nothing when a value it compares cannot be read: cannot judge says that, so no two filters need each
+  // other's answer.
+  // `needs` is the job type's; the request's `requires` is asked beside it, so a pool must meet both, and a request can only remove.
+  {
+    name: "size",
+    why: ({ job, pool }) => {
+      if (!isCount(pool.cpus)) return null;
+      if (isCount(job.needs?.cpus) && pool.cpus < job.needs.cpus) return `${pool.cpus} processors, the job needs ${job.needs.cpus}`;
+      const required = job.requires?.cpus;
+      return required !== void 0 && isCount(required) && pool.cpus < required ? `${pool.cpus} processors, the request requires ${required}` : null;
+    }
+  },
+  {
+    name: "image",
+    why: ({ job, pool }) => {
+      if (!isWord(pool.image)) return null;
+      if (isWord(job.needs?.image) && pool.image !== job.needs.image) return `the image ${pool.image}, the job needs ${job.needs.image}`;
+      const required = job.requires?.image;
+      return isWord(required) && pool.image !== required ? `the image ${pool.image}, the request requires ${required}` : null;
+    }
+  },
+  {
+    // a job whose limit is past the longest the pool allows (`max_limit_min`: Policy's own, held by the job world to what the relay
+    // profile gives, which is placement-time admission): data, like size, and a never, as no wait makes the limit shorter. Judged in
+    // whole seconds, as the vendor-side limit is (`vendorMinutes`), so it refuses exactly what the start's own admission would.
+    // Nothing is said when either value cannot be read, and a pool with no longest limit of its own has none to pass
+    name: "limit",
+    why: ({ job, pool }) => {
+      const most = pool.max_limit_min;
+      if (typeof most !== "number" || !Number.isFinite(most) || !(typeof job.limit_min === "number" && Number.isFinite(job.limit_min))) return null;
+      return Math.round(job.limit_min * 60) > Math.round(most * 60) ? `the job's limit of ${job.limit_min} min is past the pool's longest, ${most} min` : null;
+    }
+  },
+  {
+    // a pool lacking a capability the run needs (needs.caps not within pool.caps) or the request requires: data, like size and image
+    name: "capability",
+    why: ({ job, pool, provider }) => {
+      if (requiresFree(job.requires) && !unlimitedFree(pool, provider)) {
+        return "free-only requires public clearance, unlimited_free billing and a zero price";
+      }
+      if (!Array.isArray(pool.caps)) return null;
+      const lacks = (wanted) => Array.isArray(wanted) ? wanted.filter((c) => !pool.caps.includes(c)) : [];
+      const needed = lacks(job.needs?.caps);
+      const required = lacks(job.requires?.caps).filter((c) => c !== FREE_ONLY && !needed.includes(c));
+      if (needed.length === 0 && required.length === 0) return null;
+      return [
+        ...needed.length === 0 ? [] : [`the pool lacks ${needed.join(", ")}, which the job needs`],
+        ...required.length === 0 ? [] : [`the pool lacks ${required.join(", ")}, which the request requires`]
+      ].join("; ");
+    }
+  },
+  {
+    // a job whose type asks for a lease (`needs.lease_s`, run-lease card rule 3) is placed only on a pool that can hold one: data, like a
+    // capability, and a never, as no wait gives a pool a lease. A job that asks for none (absent) is judged by nothing here, so no
+    // pool's lease is ever a reason against it
+    name: "no-lease",
+    why: ({ job, pool }) => {
+      const asked2 = job.needs?.lease_s;
+      if (asked2 === void 0) return null;
+      if (!isCount(asked2)) return `the job's type asks for a lease of ${typeof asked2 === "number" ? String(asked2) : JSON.stringify(asked2)}, which is no whole number of seconds above 0`;
+      if (pool.leased === true) return null;
+      return `the pool holds no lease, the job's type asks for ${asked2} s`;
+    }
+  },
+  {
+    // the pool's platform, a common field, is matched as data (architecture ruling, section 8.1): it must be its image's. The agent's
+    // and the channel's pieces, matched against it too, join with the worker track
+    name: "platform",
+    why: ({ pool }) => {
+      if (!isWord(pool.platform) || !isWord(pool.image)) return null;
+      const platform2 = platformOf(pool.image);
+      if (platform2 === null || pool.platform === platform2) return null;
+      return `its platform ${pool.platform} is not its image's ${platform2}`;
+    }
+  },
+  {
+    // the repository host's owner names are not case-sensitive: Acme and acme are one account
+    name: "another-account",
+    why: ({ job, pool, provider }) => {
+      if (!isWord(job.owner)) return null;
+      const asked2 = job.owner.toLowerCase();
+      if (provider !== void 0 && isWord(provider.owner) && provider.owner.toLowerCase() !== asked2) {
+        return `${provider.id} bills ${provider.owner}, the job is ${job.owner}'s to pay`;
+      }
+      if (isWord(pool.owner) && pool.owner.toLowerCase() !== asked2) {
+        return `${pool.id} bills ${pool.owner}, the job is ${job.owner}'s to pay`;
+      }
+      return null;
+    }
+  },
+  {
+    name: "already-tried",
+    why: ({ job, pool }) => Array.isArray(job.tried) && job.tried.includes(pool.id) ? "an earlier attempt of the job ran there" : null
+  }
+];
+function survivors(job, policy, measurements, filters = FILTERS) {
+  const kept2 = [];
+  const removed2 = [];
+  for (const pool of policy.pools) {
+    const provider = policy.providers.find((p) => p.id === pool.provider);
+    const ask3 = { job, policy, measurements, pool, provider };
+    const reasons = [];
+    for (const filter of filters) {
+      const why2 = filter.why(ask3);
+      if (why2 !== null) reasons.push({ pool: pool.id, filter: filter.name, why: why2 });
+    }
+    reasons.sort((a, b) => a.filter < b.filter ? -1 : a.filter > b.filter ? 1 : 0);
+    if (reasons.length === 0) kept2.push(pool.id);
+    else removed2.push(...reasons);
+  }
+  return { kept: kept2, removed: removed2 };
+}
+function preferencesMet(job, pool) {
+  const p = job.prefers;
+  if (p === void 0) return 0;
+  const cpus = p.cpus !== void 0 && isCount(p.cpus) && isCount(pool.cpus) && pool.cpus >= p.cpus ? 1 : 0;
+  const image = p.image !== void 0 && isWord(p.image) && pool.image === p.image ? 1 : 0;
+  const caps = [...new Set(p.caps ?? [])].filter((c) => pool.caps.includes(c)).length;
+  return cpus + image + caps;
+}
+function preferredAt(job, pool) {
+  const at3 = job.prefers?.pools?.indexOf(pool) ?? -1;
+  return at3 === -1 ? null : at3;
+}
+var rankMicros = (usd4) => isUsd(usd4) ? ceilMicros(usd4) : Number.POSITIVE_INFINITY;
+function rank(job, policy, measurements, kept2) {
+  const pools = policy.pools.filter((p) => kept2.includes(p.id));
+  const finishes = pools.map((pool) => usualMinutes(job, pool.id, measurements));
+  const unit2 = pools.length > 0 && finishes.every((f) => f !== null) ? "usd" : "usd-per-min";
+  const entries = pools.map((pool, i) => {
+    const finish3 = finishes[i];
+    const perMin = pool.usd_per_min * job.needs.machines;
+    const provider = policy.providers.find((p) => p.id === pool.provider);
+    const unlimited = provider?.billing_mode === "unlimited_free" && isFree(pool);
+    const item = {
+      pool: pool.id,
+      met: preferencesMet(job, pool),
+      listed: preferredAt(job, pool.id),
+      free: freeCovers(job, pool, measurements, provider),
+      unit: unit2,
+      value: rankMicros(unit2 === "usd" ? finish3 * perMin : perMin),
+      finish: finish3
+    };
+    return { item, unlimited };
+  });
+  entries.sort(({ item: a, unlimited: au }, { item: b, unlimited: bu }) => {
+    if (a.met !== b.met) return b.met - a.met;
+    if (a.listed !== b.listed) {
+      if (a.listed === null) return 1;
+      if (b.listed === null) return -1;
+      return a.listed - b.listed;
+    }
+    const unlim = Number(!au) - Number(!bu);
+    if (unlim !== 0) return unlim;
+    const free = Number(!a.free) - Number(!b.free);
+    if (free !== 0) return free;
+    if (a.value !== b.value) return a.value < b.value ? -1 : 1;
+    if (a.finish !== b.finish) {
+      if (a.finish === null) return 1;
+      if (b.finish === null) return -1;
+      return a.finish - b.finish;
+    }
+    return a.pool < b.pool ? -1 : a.pool > b.pool ? 1 : 0;
+  });
+  return entries.map((e2) => e2.item);
+}
+function decideWith(filters, job, policy, measurements) {
+  const gaps = gapsOf(job);
+  const setup = gaps.filter((g) => g.origin === "setup");
+  if (setup.length > 0) return cannotJudge("setup", `cannot judge: ${setup.map((g) => g.why).join("; ")}`);
+  if (gaps.length > 0) return cannotJudge("job", `cannot judge: ${gaps.map((g) => g.why).join("; ")}`);
+  const { kept: kept2, removed: removed2 } = survivors(job, policy, measurements, filters);
+  const first2 = rank(job, policy, measurements, kept2)[0];
+  if (first2 === void 0) return { kind: "no-pool", removed: removed2 };
+  const removals = removed2.length === 0 ? "" : `; removed: ${removed2.map((r) => `${r.pool}: ${r.filter} (${r.why})`).join("; ")}`;
+  const shown2 = usdOf(first2.value);
+  const money2 = first2.unit === "usd" ? `expected ${shown2} USD` : `${shown2} USD a minute`;
+  const wished = [...new Set(job.prefers?.caps ?? [])].length + (job.prefers?.cpus === void 0 ? 0 : 1) + (job.prefers?.image === void 0 ? 0 : 1);
+  const liked = wished === 0 ? "" : `, meets ${first2.met} of ${wished} preferences`;
+  const how = `${first2.free ? "free minutes cover it" : first2.value === 0 ? "no charge" : "paid"}, ${money2}, ${first2.finish === null ? "no finish measured" : `finish ${first2.finish} min`}${liked}`;
+  return { kind: "yes", pool: first2.pool, reason: `${first2.pool}: ${how}${removals}` };
+}
+function meterHeld(removed2) {
+  const pools = [...new Set(removed2.map((r) => r.pool))];
+  return pools.filter((p) => removed2.every((r) => r.pool !== p || r.filter === "meter-unreadable"));
+}
+function latchHeld(removed2, latched2, policy) {
+  const pools = [...new Set(removed2.map((r) => r.pool))];
+  return pools.filter((p) => {
+    const pool = policy.pools.find((x) => x.id === p);
+    const provider = pool === void 0 ? void 0 : policy.providers.find((x) => x.id === pool.provider);
+    if (pool === void 0 || provider === void 0 || !pool.on || !provider.on || !latched2.has(provider.id)) return false;
+    const mine = removed2.filter((r) => r.pool === p);
+    return mine.some((r) => r.filter === "switched-off") && mine.every((r) => r.filter === "switched-off" || r.filter === "meter-unreadable");
+  });
+}
+function setupHeld(removed2) {
+  const pools = [...new Set(removed2.map((r) => r.pool))];
+  return pools.filter((p) => {
+    const mine = removed2.filter((r) => r.pool === p);
+    return mine.some((r) => r.filter === "cannot-judge") && mine.every((r) => r.filter === "cannot-judge" || r.filter === "meter-unreadable");
+  });
+}
+var noPoolText = (removed2) => `did not run: no pool allowed${removed2.length === 0 ? " (the policy holds none)" : `: ${removed2.map((r) => `${r.pool}: ${r.filter} (${r.why})`).join("; ")}`}`;
+function place(job, policy, measurements) {
+  return decideWith(FILTERS, job, policy, measurements);
+}
+
 // src/core/request.ts
 var REQUEST_MAX_BYTES = 64 * 1024;
 var REQUEST_REASONS_MAX = 20;
@@ -10395,6 +10809,9 @@ function fieldReasons(r, listedNotifiers) {
   if (typeof r.work.checks !== "string") unique("$.work.checks", r.work.checks);
   if (r.requires?.capabilities !== void 0) unique("$.requires.capabilities", r.requires.capabilities);
   if (r.prefers?.capabilities !== void 0) unique("$.prefers.capabilities", r.prefers.capabilities);
+  if (r.prefers?.capabilities?.includes(FREE_ONLY)) {
+    add2("shape", "$.prefers.capabilities", "free-only is a hard requirement and belongs in requires.capabilities");
+  }
   if (r.prefers?.pools !== void 0) unique("$.prefers.pools", r.prefers.pools);
   if (r.follows !== void 0 && r.request_id === void 0) {
     add2("follows-without-request-id", "$.follows", "a request that follows a job carries a request_id, or a crash could run it twice");
@@ -12318,7 +12735,8 @@ var LEDGER_SHAPES = {
     attempt: opt("attempt"),
     separation: optOneOf(SEPARATION_CLASSES),
     privileges: optOneOf(PRIVILEGES),
-    cache: opt("cache_status")
+    cache: opt("cache_status"),
+    steps: opt("report_steps")
   }),
   // `stream` and `how`: the caller's stream and how it holds the job; an older record has neither (stream `by`, how `joined`)
   "job-joined": act({
@@ -12347,6 +12765,7 @@ var LEDGER_SHAPES = {
     limit_s: opt("nat"),
     declaration: opt("json"),
     privacy: optOneOf(["public", "private"]),
+    host_privacy: optOneOf(["public", "private"]),
     repositories: opt("json"),
     repo_env: opt("json"),
     settings: opt("json"),
@@ -12528,7 +12947,8 @@ var NAMES = {
   span: "a charge's span: intent (a time or null), optional sighting, collect and vendor-end times, and whole-second step and offset shift",
   attempts: "a list of e-stop attempts: tag, job, provider, pool, was, verdict, a reason when unconfirmed, and ends_by with seen_working_at or neither",
   orphans: "a list of e-stop orphans: provider, handle, verdict, a reason when unconfirmed, and optionally ends_by",
-  cache_status: "an object of optional runtime/browser (hit, miss, bypass) and pnpm_store (hit, miss, base-fallback, bypass)"
+  cache_status: "an object of optional runtime/browser (hit, miss, bypass) and pnpm_store (hit, miss, base-fallback, bypass)",
+  report_steps: "a list of { name, exit, time_s } step timings"
 };
 function fitsManifest(v) {
   if (!isPlainObject(v) || !Array.isArray(v["repos"])) return false;
@@ -12621,6 +13041,8 @@ function fits(field, v) {
       return isEstopOrphans(v);
     case "cache_status":
       return isCacheResultStatus(v);
+    case "report_steps":
+      return isReportSteps(v);
     case "enum":
       return typeof v === "string" && (field.of ?? []).includes(v);
   }
@@ -12992,6 +13414,9 @@ function repoEnvOf(repos, source = "base") {
 function clearanceOf(reads) {
   return reads.some(privateFor) ? "private" : "public";
 }
+function clearanceOfRepos(repos) {
+  return repos.some((r) => privateFor(r.privacy) || r.reachable === false) ? "private" : "public";
+}
 function checksNamed(settings, work) {
   if (typeof work === "string") return setOf(settings, work) ?? [];
   const all = checksOf(settings);
@@ -13142,11 +13567,13 @@ function resolved(jobs, request, repos, source) {
     }
   };
   const differs = source === "pinned" && served.some((r, p) => !sameChecks(rootChecksOf(r.pinned, work), roots[p] ?? []));
+  const hostPrivacy = clearanceOf(repos.map((r) => r.privacy));
   return {
     kind: "yes",
     type,
     declaration,
-    clearance: clearanceOf(repos.map((r) => r.privacy)),
+    clearance: clearanceOfRepos(repos),
+    host_privacy: hostPrivacy,
     repo_env: repoEnv.env,
     settings: { source, equals_base: true, notes: differs ? ["privileged-from-base"] : [] },
     ...resolvedRuntime === void 0 ? {} : { runtime: resolvedRuntime },
@@ -13155,7 +13582,7 @@ function resolved(jobs, request, repos, source) {
 }
 var isMap3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var onlyKeys = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
-var isCount = (v) => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
+var isCount2 = (v) => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 var isName = (v) => typeof v === "string" && v.length <= 256 && SAFE_NAME.test(v);
 var readRootEnv = (v) => {
   if (!isMap3(v)) return null;
@@ -13169,7 +13596,7 @@ var readRootEnv = (v) => {
 function readStep(v, repos) {
   if (!isMap3(v) || !onlyKeys(v, ["name", "repo", "args", "limit_s", "proving", "privileged", "env"])) return null;
   const { name, repo, args, limit_s, proving, privileged, env } = v;
-  if (!isName(name) || typeof repo !== "string" || !repos.includes(repo) || !isCount(limit_s) || typeof proving !== "boolean") return null;
+  if (!isName(name) || typeof repo !== "string" || !repos.includes(repo) || !isCount2(limit_s) || typeof proving !== "boolean") return null;
   if (!Array.isArray(args) || args.length === 0 || !args.every((a) => typeof a === "string" && a !== "")) return null;
   const step = { name, repo, args: [...args], limit_s, proving };
   if (privileged === void 0) return env === void 0 ? step : null;
@@ -13195,8 +13622,8 @@ function readDeclaration(value) {
   const req3 = value["requires"];
   if (!isMap3(req3) || !onlyKeys(req3, ["cpus", "image", "machines", "caps", "lease_s"])) return null;
   const { cpus, image, machines, caps, lease_s } = req3;
-  if (!isCount(cpus) || !isCount(machines) || typeof image !== "string" || !IMAGE_ID.test(image)) return null;
-  if (lease_s !== void 0 && !isCount(lease_s)) return null;
+  if (!isCount2(cpus) || !isCount2(machines) || typeof image !== "string" || !IMAGE_ID.test(image)) return null;
+  if (lease_s !== void 0 && !isCount2(lease_s)) return null;
   if (caps !== void 0 && (!Array.isArray(caps) || !caps.every((c) => CAPS.includes(c)) || new Set(caps).size !== caps.length)) return null;
   return { ...common2, place: "remote", requires: { cpus, image, machines, ...caps === void 0 ? {} : { caps: [...caps] }, ...lease_s === void 0 ? {} : { lease_s } } };
 }
@@ -13375,6 +13802,10 @@ function decodeReport(value) {
   if (cache !== void 0 && !isCacheResultStatus(cache)) {
     return bad("cache", "an object of optional runtime/browser (hit, miss, bypass) and pnpm_store (hit, miss, base-fallback, bypass), or left out");
   }
+  const steps = r["steps"];
+  if (steps !== void 0 && !isReportSteps(steps)) {
+    return bad("steps", "a list of { name, exit, time_s } step timings, or left out");
+  }
   const settings = r["settings"] === void 0 ? void 0 : readSettingsRecord(r["settings"]) ?? void 0;
   const report = {
     version: 1,
@@ -13399,7 +13830,8 @@ function decodeReport(value) {
     ...separation === void 0 ? {} : { separation },
     ...privileges === void 0 ? {} : { privileges },
     ...settings === void 0 ? {} : { settings },
-    ...cache === void 0 ? {} : { cache: normalizeCacheResultStatus(cache) }
+    ...cache === void 0 ? {} : { cache: normalizeCacheResultStatus(cache) },
+    ...steps === void 0 ? {} : { steps: steps.map((s) => ({ name: s.name, exit: s.exit, time_s: s.time_s })) }
   };
   return { kind: "yes", report };
 }
@@ -14036,6 +14468,65 @@ function verdictsChanged(before, after) {
   return JSON.stringify(mine(before ?? { attempts: [], orphans: [] })) !== JSON.stringify(mine(after));
 }
 
+// src/core/placement/estimate.ts
+function workKeyOf(steps) {
+  if (!steps || steps.length === 0) return void 0;
+  return steps.map((s) => `${s.repo}:${s.name}`).join(",");
+}
+var typeKeyOf = (app, workload, work) => work === void 0 || work === "" ? `${app}/${workload}` : `${app}/${workload}/${work}`;
+function splitType(type) {
+  const first2 = type.indexOf("/");
+  if (first2 <= 0 || first2 === type.length - 1) return null;
+  const second = type.indexOf("/", first2 + 1);
+  if (second === -1) return { app: type.slice(0, first2), workload: type.slice(first2 + 1) };
+  if (second === first2 + 1 || second === type.length - 1 || type.indexOf("/", second + 1) !== -1) return null;
+  return { app: type.slice(0, first2), workload: type.slice(first2 + 1, second), work: type.slice(second + 1) };
+}
+var UNDETERMINED = "undetermined";
+var isQuantile = (q2) => typeof q2 === "number" && Number.isFinite(q2) && q2 > 0 && q2 <= 1;
+var isRunMinutes = (n3) => typeof n3 === "number" && Number.isFinite(n3) && n3 >= 0;
+function quantileOfSorted(sorted, q2) {
+  const at3 = q2 * (sorted.length - 1);
+  const below = Math.floor(at3);
+  const lo = sorted[below];
+  const hi = sorted[Math.min(below + 1, sorted.length - 1)];
+  return Math.min(hi, Math.max(lo, lo + (hi - lo) * (at3 - below)));
+}
+function expectedMinutes(history, type, pool, quantile) {
+  if (!isQuantile(quantile)) return cannot(`estimate: the quantile (${quantile}) is not a number above 0 and up to 1`);
+  const spans = history.filter((r) => r.type === type && r.pool === pool && isRunMinutes(r.minutes)).map((r) => r.minutes);
+  if (spans.length === 0) return UNDETERMINED;
+  spans.sort((a, b) => a - b);
+  return quantileOfSorted(spans, quantile);
+}
+function expectedCost(minutes2, machines, usdPerMin) {
+  if (minutes2 === UNDETERMINED) return UNDETERMINED;
+  const cost = minutes2 * machines * usdPerMin;
+  return isUsd(cost) ? usdOf(ceilMicros(cost)) : Number.NaN;
+}
+function usualAtQuantile(history, quantile, rowOf2 = splitType) {
+  if (!isQuantile(quantile)) return cannot(`estimate: the quantile (${quantile}) is not a number above 0 and up to 1`);
+  const seen2 = /* @__PURE__ */ new Map();
+  for (const r of history) {
+    if (!isRunMinutes(r.minutes)) continue;
+    const tag2 = JSON.stringify([r.type, r.pool]);
+    if (!seen2.has(tag2)) seen2.set(tag2, { type: r.type, pool: r.pool });
+  }
+  const rows2 = [];
+  for (const [, key] of [...seen2].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+    const row = rowOf2(key.type);
+    const minutes2 = expectedMinutes(history, key.type, key.pool, quantile);
+    if (row !== null && typeof minutes2 === "number") {
+      rows2.push({ app: row.app, workload: row.workload, ...row.work === void 0 ? {} : { work: row.work }, pool: key.pool, minutes: minutes2 });
+    }
+  }
+  return rows2;
+}
+function historyMeasurements(history, quantile, base = {}) {
+  const usual = usualAtQuantile(history, quantile);
+  return Array.isArray(usual) ? { ...base, usual_minutes: usual } : usual;
+}
+
 // src/core/placement/wishes.ts
 var wantsOf = (n3) => ({
   ...n3.cpus === void 0 ? {} : { cpus: n3.cpus },
@@ -14080,7 +14571,7 @@ var NOT_NOW_RETRY_S = 5 * 60;
 var excludedPools = (e2) => [...new Set(e2.failures.map((f) => f.pool))];
 var paused = (state) => state.holds.length > 0;
 var USUAL_WINDOW = 100;
-var runKeyOf = (app, workload, pool) => JSON.stringify([app, workload, pool]);
+var runKeyOf = (app, workload, pool, work) => work === void 0 || work === "" ? JSON.stringify([app, workload, pool]) : JSON.stringify([app, workload, pool, work]);
 function pruneCarryRunWindow(list2) {
   const countKinds = () => {
     const utc = [];
@@ -14306,12 +14797,14 @@ function decodeQueuedEntry(r) {
   const packages = r.packages === void 0 ? null : readRecordedPackages(r.packages);
   const cache = r.cache === void 0 ? null : readRecordedCache(r.cache);
   const lockStrips = r.lock_strips === void 0 ? null : readPlanLockStrips(r.lock_strips, "test");
-  const unreadable = (typed2 || r.declaration !== void 0) && (declaration === null || r.privacy === void 0) || r.repo_env !== void 0 && repoEnv === null || r.runtime !== void 0 && runtime === null || r.packages !== void 0 && packages === null || r.cache !== void 0 && cache === null || r.lock_strips !== void 0 && lockStrips === null;
+  const hostPrivacy = r.host_privacy === void 0 ? null : r.host_privacy === "public" || r.host_privacy === "private" ? r.host_privacy : "bad";
+  const unreadable = (typed2 || r.declaration !== void 0) && (declaration === null || r.privacy === void 0) || hostPrivacy === "bad" || hostPrivacy === "private" && r.privacy === "public" || r.repo_env !== void 0 && repoEnv === null || r.runtime !== void 0 && runtime === null || r.packages !== void 0 && packages === null || r.cache !== void 0 && cache === null || r.lock_strips !== void 0 && lockStrips === null;
   if (asked2 === null || r.manifest === void 0 || unreadable) return null;
   const pinList = r.request?.pin;
   return {
     asked: asked2,
     declaration,
+    hostPrivacy,
     repoEnv,
     runtime,
     packages,
@@ -14409,7 +14902,7 @@ function stepJobs(c, r, index) {
           if (!jobs.has(r.job)) orphans++;
           break;
         }
-        const { asked: asked2, declaration, repoEnv, runtime, packages, cache, lockStrips, wished, checkouts, settings } = decoded;
+        const { asked: asked2, declaration, hostPrivacy, repoEnv, runtime, packages, cache, lockStrips, wished, checkouts, settings } = decoded;
         jobs.set(r.job, {
           id: r.job,
           key: r.key,
@@ -14443,6 +14936,7 @@ function stepJobs(c, r, index) {
           failures: [],
           not_taken: 0,
           answered: null,
+          ...declaration !== null && hostPrivacy !== null ? { host_privacy: hostPrivacy } : {},
           ...noWishes(wished) ? {} : { wishes: wished },
           ...repoEnv === null ? {} : { repo_env: repoEnv },
           ...checkouts === null ? {} : { checkouts },
@@ -14531,11 +15025,13 @@ function stepJobs(c, r, index) {
             at: r.at,
             run_at: r.ended_at ?? null,
             seq: c.endedSeen++,
-            ...r.cache === void 0 ? {} : { cache: r.cache }
+            ...r.cache === void 0 ? {} : { cache: r.cache },
+            ...r.steps === void 0 ? {} : { steps: r.steps }
           };
           ended_order.push(r.job);
           if ((r.outcome.kind === "green" || r.outcome.kind === "red") && e2.started_pool !== null && e2.started_at !== null) {
-            const k = runKeyOf(e2.app, e2.workload, e2.started_pool);
+            const work = e2.declaration === null ? void 0 : workKeyOf(e2.declaration.steps);
+            const k = runKeyOf(e2.app, e2.workload, e2.started_pool, work);
             const list2 = c.runs.get(k) ?? [];
             list2.push({ started_at: e2.started_at, end_at: r.ended_at ?? r.at });
             pruneCarryRunWindow(list2);
@@ -14819,10 +15315,11 @@ function activeJobFor(state, key) {
   }
   return null;
 }
-function joinableJobFor(state, key) {
+function joinableJobFor(state, key, incoming) {
   for (const id2 of state.order) {
     const e2 = state.jobs.get(id2);
     if (e2.fresh !== void 0) continue;
+    if (incoming !== void 0 && requiresFree(incoming.requires) !== requiresFree(e2.wishes?.requires)) continue;
     if (e2.key === key && e2.ended === null && e2.stop === null && e2.superseded_by === null) return e2;
   }
   return null;
@@ -16430,8 +16927,8 @@ function unquoteUnit(word, dollars2) {
   }
   return out;
 }
-function readTimerEntry(files2) {
-  const text5 = files2[0]?.text ?? "";
+function readTimerEntry(files) {
+  const text5 = files[0]?.text ?? "";
   if (text5.includes("<plist")) {
     const array = /<key>ProgramArguments<\/key>\s*<array>(.*?)<\/array>/s.exec(text5)?.[1];
     if (array === void 0) return null;
@@ -17531,7 +18028,7 @@ var job_request_schema_default = {
       }
     },
     requires: {
-      description: "only removes candidates",
+      description: "Only removes candidates. Include free-only in capabilities to require a public, zero-price unlimited_free pool on every remote attempt. Metered allowances do not qualify.",
       type: "object",
       additionalProperties: false,
       properties: {
@@ -18895,18 +19392,18 @@ function parseOne(text5, file, limits, keepSourceTokens = false) {
     return { why: `${file}:${line2(at3)}: a directive (%YAML, %TAG or another) is not allowed` };
   }
   let refused6 = null;
-  const refuse4 = (offset, what) => {
+  const refuse5 = (offset, what) => {
     refused6 = `${file}:${line2(offset ?? 0)}: ${what}`;
     return import_yaml.visit.BREAK;
   };
   (0, import_yaml.visit)(doc, {
-    Alias: (_key, node) => refuse4(node.range?.[0], "an alias is not allowed"),
+    Alias: (_key, node) => refuse5(node.range?.[0], "an alias is not allowed"),
     Node: (_key, node, path) => {
-      if (node.anchor !== void 0) return refuse4(text5.lastIndexOf(`&${node.anchor}`, node.range?.[0]), `an anchor (&${node.anchor}) is not allowed`);
-      if (node.tag !== void 0) return refuse4(node.range?.[0], `an explicit tag (${node.tag}) is not allowed`);
+      if (node.anchor !== void 0) return refuse5(text5.lastIndexOf(`&${node.anchor}`, node.range?.[0]), `an anchor (&${node.anchor}) is not allowed`);
+      if (node.tag !== void 0) return refuse5(node.range?.[0], `an explicit tag (${node.tag}) is not allowed`);
       if ((0, import_yaml.isCollection)(node)) {
         const depth = path.filter((p) => (0, import_yaml.isCollection)(p)).length + 1;
-        if (depth > limits.depth) return refuse4(node.range?.[0], `nested deeper than ${limits.depth} levels`);
+        if (depth > limits.depth) return refuse5(node.range?.[0], `nested deeper than ${limits.depth} levels`);
       }
       return void 0;
     },
@@ -18914,9 +19411,9 @@ function parseOne(text5, file, limits, keepSourceTokens = false) {
       const key = pair.key;
       if (!(0, import_yaml.isScalar)(key) || typeof key.value !== "string") {
         const at3 = (0, import_yaml.isScalar)(key) || (0, import_yaml.isCollection)(key) ? key.range?.[0] : void 0;
-        return refuse4(at3, "a key must be a plain string");
+        return refuse5(at3, "a key must be a plain string");
       }
-      if (key.value === "<<" && key.type === "PLAIN") return refuse4(key.range?.[0], "a merge key (<<) is not allowed");
+      if (key.value === "<<" && key.type === "PLAIN") return refuse5(key.range?.[0], "a merge key (<<) is not allowed");
       return void 0;
     }
   });
@@ -19353,6 +19850,28 @@ var END_CAUSE = {
   cancelled: ["stopped", "the run was cancelled"],
   limit: ["limit", "the run reached its limit"]
 };
+var ZIP_REJECT_CODES = [
+  "short-archive",
+  "no-end-record",
+  "zip64",
+  "multi-disk",
+  "bad-directory",
+  "truncated-directory",
+  "encrypted",
+  "bad-entry-name",
+  "duplicate-entry",
+  "bad-local-header",
+  "entry-outside-archive",
+  "overlapping-entries",
+  "unsupported-method",
+  "size-mismatch",
+  "bad-checksum",
+  "inflate-failed",
+  "inflate-over-size",
+  "inflate-budget",
+  "trailing-bytes",
+  "archive-error"
+];
 var METER_UNITS = ["dollars", "minutes", "bytes"];
 var SLICE_SCOPES = ["repository", "account"];
 function sliceScopeOf(m) {
@@ -21353,13 +21872,13 @@ function checkArrival(dir, expected, options) {
       if (!r.ok) throw new Error(`arrival check: ${what} failed in ${dir}: ${r.stderr.trim() || `exit ${String(r.status)}`}`);
       return r.stdout;
     };
-    const files2 = found.filter((f) => f.mode !== "120000");
+    const files = found.filter((f) => f.mode !== "120000");
     const blobs = [];
-    for (const chunk of chunks(files2.map((f) => f.path), ARGV_CHUNK_BYTES)) {
+    for (const chunk of chunks(files.map((f) => f.path), ARGV_CHUNK_BYTES)) {
       blobs.push(...step(["hash-object", "--no-filters", "--", ...chunk], "hash-object").split("\n").filter((l) => l !== ""));
     }
-    if (blobs.length !== files2.length) throw new Error(`arrival check: hash-object gave ${blobs.length} ids for ${files2.length} files in ${dir}`);
-    const ids = new Map(files2.map((f, i) => [f.path, blobs[i]]));
+    if (blobs.length !== files.length) throw new Error(`arrival check: hash-object gave ${blobs.length} ids for ${files.length} files in ${dir}`);
+    const ids = new Map(files.map((f, i) => [f.path, blobs[i]]));
     for (const link2 of found.filter((f) => f.mode === "120000")) ids.set(link2.path, step(["hash-object", "--no-filters", "--stdin"], "hash-object", readlinkSync2(join13(dir, link2.path), "utf8")).trim());
     const info = found.map((f) => `${f.mode} ${ids.get(f.path)}	${f.path}\0`).join("");
     step(["update-index", "-z", "--index-info"], "update-index", info);
@@ -22182,55 +22701,6 @@ function judgedOf(count4, seen_working) {
   }
 }
 
-// src/core/placement/estimate.ts
-var typeKeyOf = (app, workload) => `${app}/${workload}`;
-function splitType(type) {
-  const at3 = type.indexOf("/");
-  return at3 <= 0 || at3 === type.length - 1 ? null : { app: type.slice(0, at3), workload: type.slice(at3 + 1) };
-}
-var UNDETERMINED = "undetermined";
-var isQuantile = (q2) => typeof q2 === "number" && Number.isFinite(q2) && q2 > 0 && q2 <= 1;
-var isRunMinutes = (n3) => typeof n3 === "number" && Number.isFinite(n3) && n3 >= 0;
-function quantileOfSorted(sorted, q2) {
-  const at3 = q2 * (sorted.length - 1);
-  const below = Math.floor(at3);
-  const lo = sorted[below];
-  const hi = sorted[Math.min(below + 1, sorted.length - 1)];
-  return Math.min(hi, Math.max(lo, lo + (hi - lo) * (at3 - below)));
-}
-function expectedMinutes(history, type, pool, quantile) {
-  if (!isQuantile(quantile)) return cannot(`estimate: the quantile (${quantile}) is not a number above 0 and up to 1`);
-  const spans = history.filter((r) => r.type === type && r.pool === pool && isRunMinutes(r.minutes)).map((r) => r.minutes);
-  if (spans.length === 0) return UNDETERMINED;
-  spans.sort((a, b) => a - b);
-  return quantileOfSorted(spans, quantile);
-}
-function expectedCost(minutes2, machines, usdPerMin) {
-  if (minutes2 === UNDETERMINED) return UNDETERMINED;
-  const cost = minutes2 * machines * usdPerMin;
-  return isUsd(cost) ? usdOf(ceilMicros(cost)) : Number.NaN;
-}
-function usualAtQuantile(history, quantile, rowOf2 = splitType) {
-  if (!isQuantile(quantile)) return cannot(`estimate: the quantile (${quantile}) is not a number above 0 and up to 1`);
-  const seen2 = /* @__PURE__ */ new Map();
-  for (const r of history) {
-    if (!isRunMinutes(r.minutes)) continue;
-    const tag2 = JSON.stringify([r.type, r.pool]);
-    if (!seen2.has(tag2)) seen2.set(tag2, { type: r.type, pool: r.pool });
-  }
-  const rows2 = [];
-  for (const [, key] of [...seen2].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
-    const row = rowOf2(key.type);
-    const minutes2 = expectedMinutes(history, key.type, key.pool, quantile);
-    if (row !== null && typeof minutes2 === "number") rows2.push({ ...row, pool: key.pool, minutes: minutes2 });
-  }
-  return rows2;
-}
-function historyMeasurements(history, quantile, base = {}) {
-  const usual = usualAtQuantile(history, quantile);
-  return Array.isArray(usual) ? { ...base, usual_minutes: usual } : usual;
-}
-
 // src/core/runs.ts
 function runsOf(state) {
   return state.ended_order.map((id2, seq) => {
@@ -22266,20 +22736,18 @@ function flakeKeys(state) {
   }
   return [...seen2].filter(([, s]) => s.green && s.red).map(([key]) => key).sort();
 }
-function usualMinutes(state, app, workload, pool, limit_min, aliases) {
+function usualMinutes2(state, app, workload, pool, limit_min, aliases, work) {
   const canonicalPool = aliases?.get(pool) ?? pool;
-  return measuredMinutes(state, app, workload, canonicalPool, aliases) ?? limit_min;
+  return measuredMinutes(state, app, workload, canonicalPool, aliases, work) ?? limit_min;
 }
 function measuredUsual(state, aliases) {
   const rows2 = runMinutes(state, aliases);
   const grouped = /* @__PURE__ */ new Map();
   for (const r of rows2) {
-    const at3 = r.type.indexOf("/");
-    if (at3 <= 0 || at3 === r.type.length - 1) continue;
-    const app = r.type.slice(0, at3);
-    const workload = r.type.slice(at3 + 1);
-    const key = `${app}\0${workload}\0${r.pool}`;
-    const bucket = grouped.get(key) ?? { app, workload, pool: r.pool, spans: [] };
+    const parts = splitType(r.type);
+    if (parts === null) continue;
+    const key = `${parts.app}\0${parts.workload}\0${parts.work ?? ""}\0${r.pool}`;
+    const bucket = grouped.get(key) ?? { app: parts.app, workload: parts.workload, ...parts.work === void 0 ? {} : { work: parts.work }, pool: r.pool, spans: [] };
     bucket.spans.push(r.minutes);
     grouped.set(key, bucket);
   }
@@ -22288,7 +22756,7 @@ function measuredUsual(state, aliases) {
     bucket.spans.sort((a, b) => a - b);
     const mid = Math.floor(bucket.spans.length / 2);
     const minutes2 = bucket.spans.length % 2 === 1 ? bucket.spans[mid] : (bucket.spans[mid - 1] + bucket.spans[mid]) / 2;
-    out.push({ app: bucket.app, workload: bucket.workload, pool: bucket.pool, minutes: minutes2 });
+    out.push({ app: bucket.app, workload: bucket.workload, ...bucket.work === void 0 ? {} : { work: bucket.work }, pool: bucket.pool, minutes: minutes2 });
   }
   return out;
 }
@@ -22296,9 +22764,9 @@ function runMinutes(state, aliases) {
   const buckets = /* @__PURE__ */ new Map();
   let order = 0;
   for (const [k, list2] of state.runs) {
-    const [app, workload, rawPool] = JSON.parse(k);
+    const [app, workload, rawPool, work] = JSON.parse(k);
     const pool = aliases?.get(rawPool) ?? rawPool;
-    const type = typeKeyOf(app, workload);
+    const type = typeKeyOf(app, workload, work);
     const key = `${type}\0${pool}`;
     const existing = buckets.get(key);
     const targetRuns = existing ? existing.runs : [];
@@ -22320,9 +22788,9 @@ function runMinutes(state, aliases) {
   }
   return out;
 }
-function measuredMinutes(state, app, workload, pool, aliases) {
+function measuredMinutes(state, app, workload, pool, aliases, work) {
   const canonicalPool = aliases?.get(pool) ?? pool;
-  const type = typeKeyOf(app, workload);
+  const type = typeKeyOf(app, workload, work);
   const spans = runMinutes(state, aliases).filter((r) => r.type === type && r.pool === canonicalPool).map((r) => r.minutes);
   if (spans.length === 0) return null;
   spans.sort((a, b) => a - b);
@@ -22474,410 +22942,6 @@ function judgeSubmit(state, records, asked2, reruns) {
   return { kind: "take", rerun: true };
 }
 
-// src/core/placement/decide.ts
-function platformOf(image) {
-  const m = /^([a-z][a-z0-9]*)-[0-9][0-9.]*-([a-z0-9_]+)$/.exec(image);
-  return m === null ? null : `${m[1]}-${m[2]}`;
-}
-var cannotJudge = (origin, why2) => ({ kind: "cannot", why: why2, origin });
-var isSetupFault = (c) => c.origin === "setup";
-function usualMinutes2(job, pool, m) {
-  const found = m.usual_minutes.find((u) => u.app === job.app && u.workload === job.workload && u.pool === pool);
-  return found === void 0 ? null : found.minutes;
-}
-var vendorMinutes = (job) => Math.ceil((Math.round(job.limit_min * 60) + job.margin_s) / 60);
-function estimate(job, pool) {
-  const minutes2 = vendorMinutes(job) * job.needs.machines;
-  const worst = minutes2 * pool.usd_per_min;
-  return { minutes: minutes2, usd: isUsd(worst) ? usdOf(ceilMicros(worst)) : Number.NaN };
-}
-function minuteMillionths(minutes2, up) {
-  const x = minutes2 * 1e6;
-  const near = Math.round(x);
-  return !up || Math.abs(x - near) <= 1e-9 * Math.max(1, Math.abs(x)) ? near : Math.ceil(x);
-}
-var freeNeeded = (job, pool) => job.limit_min * job.needs.machines * (pool.free_rate ?? 0);
-function freeLeft(m, provider) {
-  const listed = (m.free_left ?? []).filter((f) => f.provider === provider);
-  if (listed.length !== 1) return null;
-  const minutes2 = listed[0].minutes;
-  return Number.isFinite(minutes2) && minutes2 >= 0 ? minutes2 : null;
-}
-function freeCovers(job, pool, m, provider) {
-  if (provider?.billing_mode === "unlimited_free" && isFree(pool)) return true;
-  if (pool.free_rate === void 0 || !(Number.isFinite(pool.free_rate) && pool.free_rate > 0)) return false;
-  const left = freeLeft(m, pool.provider);
-  if (left === null) return false;
-  return minuteMillionths(left, false) >= minuteMillionths(freeNeeded(job, pool), true);
-}
-function spendOf(m, provider) {
-  const id2 = typeof provider === "string" ? provider : provider.id;
-  const legacy = typeof provider === "string" ? void 0 : provider.legacy_ids;
-  const rows2 = m.spend.filter((s) => s.provider === id2 || legacy !== void 0 && legacy.includes(s.provider));
-  if (rows2.length === 0) return void 0;
-  if (rows2.length === 1) return rows2[0];
-  const zero = microsOf(0);
-  const sum2 = (list2) => list2.some((x) => !isUsd(x.spent_usd) || !isUsd(x.reserved_usd)) ? { spent_usd: Number.NaN, reserved_usd: Number.NaN } : {
-    spent_usd: usdOf(list2.reduce((acc, x) => addMicros(acc, microsOf(x.spent_usd)), zero)),
-    reserved_usd: usdOf(list2.reduce((acc, x) => addMicros(acc, microsOf(x.reserved_usd)), zero))
-  };
-  return {
-    provider: id2,
-    month: sum2(rows2.map((r) => r.month)),
-    today: sum2(rows2.map((r) => r.today))
-  };
-}
-function leftUsd(m, provider) {
-  const listed = (m.left_usd ?? []).filter((f) => f.provider === provider);
-  if (listed.length === 0) return null;
-  const usd4 = listed[0].usd;
-  return listed.length === 1 && Number.isFinite(usd4) && usd4 >= 0 ? usd4 : 0;
-}
-function meterVerdict(left, month, estimateUsd) {
-  if (left === null) return null;
-  const said = `the vendor's meter reads ${left} USD left with ${month.reserved_usd} USD reserved in flight, and this job may cost ${estimateUsd} USD`;
-  if (!isUsd(left) || !isUsd(month.reserved_usd) || !isUsd(estimateUsd)) return said;
-  if (!(estimateUsd > 0)) return null;
-  const room = subMicros(floorMicros(left), ceilMicros(month.reserved_usd));
-  return above(ceilMicros(estimateUsd), room) ? said : null;
-}
-var isFree = (pool) => pool.usd_per_min === 0;
-var hasPrice = (pool) => Number.isFinite(pool.usd_per_min) && pool.usd_per_min >= 0;
-var isCap = (cap) => cap === void 0 || isUsd(cap) && cap >= 0;
-var isMinutes = (n3) => n3 === void 0 || Number.isFinite(n3) && n3 >= 0;
-var isCount2 = (n3) => Number.isInteger(n3) && n3 > 0;
-var isWord = (s) => typeof s === "string" && s !== "";
-function jobGaps(job) {
-  return gapsOf(job).map((g) => g.why);
-}
-function gapsOf(job) {
-  const gaps = [];
-  if (!(Number.isFinite(job.limit_min) && job.limit_min > 0)) gaps.push({ origin: "job", why: `the job's limit (${job.limit_min}) is not a positive number of minutes` });
-  if (!(typeof job.margin_s === "number" && Number.isSafeInteger(job.margin_s) && job.margin_s >= 0)) {
-    gaps.push({ origin: "setup", why: `the job's margin (${job.margin_s}) is not a whole number of seconds from 0 up` });
-  }
-  return [...gaps, ...ownGaps(job).map((why2) => ({ origin: "job", why: why2 }))];
-}
-function ownGaps(job) {
-  const gaps = [];
-  if (job.owner !== void 0 && !isWord(job.owner)) gaps.push(`the job's owner (${JSON.stringify(job.owner)}) is not a name`);
-  const needs2 = job.needs;
-  if (needs2 === void 0 || needs2 === null) gaps.push("the job names no needs");
-  else {
-    if (!(typeof needs2.cpus === "number" && isCount2(needs2.cpus))) gaps.push(`the job's needed processors (${needs2.cpus}) are not a whole number above 0`);
-    if (!isWord(needs2.image)) gaps.push(`the job's image (${JSON.stringify(needs2.image)}) is not a name`);
-    if (!(typeof needs2.machines === "number" && isCount2(needs2.machines))) gaps.push(`the job's machines (${needs2.machines}) are not a whole number above 0`);
-    if (needs2.caps !== void 0 && !(Array.isArray(needs2.caps) && needs2.caps.every(isWord))) gaps.push("the capabilities the job needs are not a list of names");
-    if (needs2.lease_s !== void 0 && !(typeof needs2.lease_s === "number" && isCount2(needs2.lease_s))) gaps.push(`the job's lease (${JSON.stringify(needs2.lease_s)}) is not a whole number of seconds above 0`);
-  }
-  if (!Array.isArray(job.tried) || !job.tried.every(isWord)) gaps.push("the pools the job has tried are not a list of pool ids");
-  gaps.push(...wantsGaps("requires", job.requires), ...wantsGaps("prefers", job.prefers));
-  if (job.prefers?.pools !== void 0 && !(Array.isArray(job.prefers.pools) && job.prefers.pools.every(isWord))) gaps.push("the pools the request prefers are not a list of pool ids");
-  return gaps;
-}
-function wantsGaps(field, wants) {
-  if (wants === void 0) return [];
-  if (typeof wants !== "object" || wants === null) return [`the request's ${field} is not an object`];
-  const gaps = [];
-  if (wants.cpus !== void 0 && !(typeof wants.cpus === "number" && isCount2(wants.cpus))) gaps.push(`the processors the request ${field} (${JSON.stringify(wants.cpus)}) are not a whole number above 0`);
-  if (wants.image !== void 0 && !isWord(wants.image)) gaps.push(`the image the request ${field} (${JSON.stringify(wants.image)}) is not a name`);
-  if (wants.caps !== void 0 && !(Array.isArray(wants.caps) && wants.caps.every(isWord))) gaps.push(`the capabilities the request ${field} are not a list of names`);
-  return gaps;
-}
-function capVerdict(period, capUsd, money2, estimateUsd) {
-  if (capUsd === void 0) return null;
-  if (!isUsd(capUsd) || !isUsd(money2.spent_usd) || !isUsd(money2.reserved_usd) || !isUsd(estimateUsd)) {
-    return `the ${period} cap of ${capUsd} USD cannot be weighed: ${money2.spent_usd} spent, ${money2.reserved_usd} reserved, ${estimateUsd} for this job`;
-  }
-  const used = addMicros(microsOf(money2.spent_usd), microsOf(money2.reserved_usd));
-  const cap = microsOf(capUsd);
-  if (reaches(used, cap)) return `the ${period} cap of ${capUsd} USD is used up (${usdOf(used)} spent and reserved)`;
-  if (above(addMicros(used, microsOf(estimateUsd)), cap)) return `${usdOf(used)} USD spent and reserved plus ${estimateUsd} USD for this job passes the ${period} cap of ${capUsd} USD`;
-  return null;
-}
-var FILTERS = [
-  {
-    name: "clearance",
-    why: ({ job, pool }) => pool.clearance === "public" && job.most_private === "private" ? `${pool.id} is cleared for public repos only, the set holds a private one` : null
-  },
-  {
-    name: "switched-off",
-    why: ({ pool, provider }) => !pool.on ? "the pool is switched off" : provider !== void 0 && !provider.on ? `its provider ${provider.id} is switched off` : null
-  },
-  {
-    name: "budget",
-    why: ({ job, measurements, pool, provider }) => {
-      if (provider === void 0 || provider.billing_mode === "unlimited_free") return null;
-      const spend = spendOf(measurements, provider);
-      const left = leftUsd(measurements, provider.id);
-      if (spend === void 0) return left === null || isFree(pool) ? null : `the meter of ${provider.id} reads ${left} USD left, and the money reserved in flight is not counted`;
-      if (!isCount2(job.needs?.machines)) return null;
-      if (!hasPrice(pool) || !isCap(provider.cap_usd_month) || !isCap(provider.cap_usd_day)) return null;
-      const usd4 = estimate(job, pool).usd;
-      const own2 = capVerdict("month", provider.cap_usd_month, spend.month, usd4) ?? capVerdict("day", provider.cap_usd_day, spend.today, usd4);
-      if (own2 !== null) return own2;
-      return meterVerdict(left, spend.month, usd4);
-    }
-  },
-  {
-    // a meter not read in this decision takes its own account's pools out, and no other (the meter ruling, question 2a): no job is
-    // placed on that account on the own count instead
-    name: "meter-unreadable",
-    why: ({ measurements, pool, provider }) => {
-      if (provider !== void 0 && provider.billing_mode === "unlimited_free") return null;
-      const failed3 = (measurements.meter_failed ?? []).find((f) => f.provider === pool.provider);
-      return failed3 === void 0 ? null : `the meter of ${pool.provider} could not be read: ${failed3.why}`;
-    }
-  },
-  {
-    name: "cannot-judge",
-    why: ({ job, measurements, pool, provider }) => {
-      if (provider === void 0) return `provider ${pool.provider} is not in the policy`;
-      const gaps = jobGaps(job);
-      if (provider.owner !== void 0 && !isWord(provider.owner)) gaps.push(`${provider.id} names no owner it bills (${JSON.stringify(provider.owner)})`);
-      if (pool.owner !== void 0 && !isWord(pool.owner)) gaps.push(`${pool.id} names no owner (${JSON.stringify(pool.owner)})`);
-      if (pool.clearance !== "public" && pool.clearance !== "private" && pool.clearance !== "everything") {
-        gaps.push(`the pool's clearance (${JSON.stringify(pool.clearance)}) is not public, private or everything`);
-      }
-      if (provider.billing_mode !== void 0 && provider.billing_mode !== "unlimited_free" && provider.billing_mode !== "metered") {
-        gaps.push(`the billing mode of ${provider.id} (${JSON.stringify(provider.billing_mode)}) is not unlimited_free or metered`);
-      }
-      if (!(typeof pool.cpus === "number" && isCount2(pool.cpus))) gaps.push(`the pool's processors (${pool.cpus}) are not a whole number above 0`);
-      if (!isWord(pool.image)) gaps.push(`the pool's image (${JSON.stringify(pool.image)}) is not a name`);
-      if (!isWord(pool.platform)) gaps.push("the pool's platform is not known");
-      if (!(Array.isArray(pool.caps) && pool.caps.every(isWord))) gaps.push("the pool's capabilities are not a list of names");
-      if (!isMinutes(pool.free_rate)) gaps.push(`the pool's free rate (${pool.free_rate}) is not a number from 0 up`);
-      if (pool.max_at_once !== void 0 && !(typeof pool.max_at_once === "number" && Number.isInteger(pool.max_at_once) && pool.max_at_once >= 0)) {
-        gaps.push(`the pool's jobs at once (${JSON.stringify(pool.max_at_once)}) is not a whole number from 0 up`);
-      }
-      if (!isCap(provider.cap_usd_month)) gaps.push(`the monthly cap of ${provider.id} (${provider.cap_usd_month}) is not a number of dollars`);
-      if (!isCap(provider.cap_usd_day)) gaps.push(`the daily cap of ${provider.id} (${provider.cap_usd_day}) is not a number of dollars`);
-      if (!hasPrice(pool)) gaps.push("no price");
-      else if (provider.billing_mode === "unlimited_free") {
-        if (pool.clearance !== "public") {
-          gaps.push(`unlimited_free billing system ${provider.id} requires public clearance on ${pool.id}, not ${JSON.stringify(pool.clearance)}`);
-        }
-        if (provider.free_minutes_month !== void 0) gaps.push(`unlimited_free billing system ${provider.id} cannot set free_minutes_month`);
-        if (provider.delivery_floor_min !== void 0) gaps.push(`unlimited_free billing system ${provider.id} cannot set delivery_floor_min`);
-        if (pool.free_rate !== void 0) gaps.push(`unlimited_free billing system ${provider.id} cannot set free_rate on ${pool.id}`);
-        if (!isFree(pool)) gaps.push(`unlimited_free billing system ${provider.id} cannot price ${pool.id} above 0`);
-        if (provider.cap_usd_month !== void 0 || provider.cap_usd_day !== void 0) {
-          gaps.push(`unlimited_free billing system ${provider.id} cannot set a dollar cap`);
-        }
-      } else {
-        if (!isFree(pool) && provider.cap_usd_month === void 0) gaps.push("a paid pool with no monthly cap");
-        if ((provider.cap_usd_month !== void 0 || provider.cap_usd_day !== void 0) && spendOf(measurements, provider) === void 0) {
-          gaps.push(`no spend measured for the capped provider ${provider.id}`);
-        }
-      }
-      return gaps.length === 0 ? null : gaps.join("; ");
-    }
-  },
-  // The four of C1. Each says nothing when a value it compares cannot be read: cannot judge says that, so no two filters need each
-  // other's answer.
-  // `needs` is the job type's; the request's `requires` is asked beside it, so a pool must meet both, and a request can only remove.
-  {
-    name: "size",
-    why: ({ job, pool }) => {
-      if (!isCount2(pool.cpus)) return null;
-      if (isCount2(job.needs?.cpus) && pool.cpus < job.needs.cpus) return `${pool.cpus} processors, the job needs ${job.needs.cpus}`;
-      const required = job.requires?.cpus;
-      return required !== void 0 && isCount2(required) && pool.cpus < required ? `${pool.cpus} processors, the request requires ${required}` : null;
-    }
-  },
-  {
-    name: "image",
-    why: ({ job, pool }) => {
-      if (!isWord(pool.image)) return null;
-      if (isWord(job.needs?.image) && pool.image !== job.needs.image) return `the image ${pool.image}, the job needs ${job.needs.image}`;
-      const required = job.requires?.image;
-      return isWord(required) && pool.image !== required ? `the image ${pool.image}, the request requires ${required}` : null;
-    }
-  },
-  {
-    // a job whose limit is past the longest the pool allows (`max_limit_min`: Policy's own, held by the job world to what the relay
-    // profile gives, which is placement-time admission): data, like size, and a never, as no wait makes the limit shorter. Judged in
-    // whole seconds, as the vendor-side limit is (`vendorMinutes`), so it refuses exactly what the start's own admission would.
-    // Nothing is said when either value cannot be read, and a pool with no longest limit of its own has none to pass
-    name: "limit",
-    why: ({ job, pool }) => {
-      const most = pool.max_limit_min;
-      if (typeof most !== "number" || !Number.isFinite(most) || !(typeof job.limit_min === "number" && Number.isFinite(job.limit_min))) return null;
-      return Math.round(job.limit_min * 60) > Math.round(most * 60) ? `the job's limit of ${job.limit_min} min is past the pool's longest, ${most} min` : null;
-    }
-  },
-  {
-    // a pool lacking a capability the run needs (needs.caps not within pool.caps) or the request requires: data, like size and image
-    name: "capability",
-    why: ({ job, pool }) => {
-      if (!Array.isArray(pool.caps)) return null;
-      const lacks = (wanted) => Array.isArray(wanted) ? wanted.filter((c) => !pool.caps.includes(c)) : [];
-      const needed = lacks(job.needs?.caps);
-      const required = lacks(job.requires?.caps).filter((c) => !needed.includes(c));
-      if (needed.length === 0 && required.length === 0) return null;
-      return [
-        ...needed.length === 0 ? [] : [`the pool lacks ${needed.join(", ")}, which the job needs`],
-        ...required.length === 0 ? [] : [`the pool lacks ${required.join(", ")}, which the request requires`]
-      ].join("; ");
-    }
-  },
-  {
-    // a job whose type asks for a lease (`needs.lease_s`, run-lease card rule 3) is placed only on a pool that can hold one: data, like a
-    // capability, and a never, as no wait gives a pool a lease. A job that asks for none (absent) is judged by nothing here, so no
-    // pool's lease is ever a reason against it
-    name: "no-lease",
-    why: ({ job, pool }) => {
-      const asked2 = job.needs?.lease_s;
-      if (asked2 === void 0) return null;
-      if (!isCount2(asked2)) return `the job's type asks for a lease of ${typeof asked2 === "number" ? String(asked2) : JSON.stringify(asked2)}, which is no whole number of seconds above 0`;
-      if (pool.leased === true) return null;
-      return `the pool holds no lease, the job's type asks for ${asked2} s`;
-    }
-  },
-  {
-    // the pool's platform, a common field, is matched as data (architecture ruling, section 8.1): it must be its image's. The agent's
-    // and the channel's pieces, matched against it too, join with the worker track
-    name: "platform",
-    why: ({ pool }) => {
-      if (!isWord(pool.platform) || !isWord(pool.image)) return null;
-      const platform2 = platformOf(pool.image);
-      if (platform2 === null || pool.platform === platform2) return null;
-      return `its platform ${pool.platform} is not its image's ${platform2}`;
-    }
-  },
-  {
-    // the repository host's owner names are not case-sensitive: Acme and acme are one account
-    name: "another-account",
-    why: ({ job, pool, provider }) => {
-      if (!isWord(job.owner)) return null;
-      const asked2 = job.owner.toLowerCase();
-      if (provider !== void 0 && isWord(provider.owner) && provider.owner.toLowerCase() !== asked2) {
-        return `${provider.id} bills ${provider.owner}, the job is ${job.owner}'s to pay`;
-      }
-      if (isWord(pool.owner) && pool.owner.toLowerCase() !== asked2) {
-        return `${pool.id} bills ${pool.owner}, the job is ${job.owner}'s to pay`;
-      }
-      return null;
-    }
-  },
-  {
-    name: "already-tried",
-    why: ({ job, pool }) => Array.isArray(job.tried) && job.tried.includes(pool.id) ? "an earlier attempt of the job ran there" : null
-  }
-];
-function survivors(job, policy, measurements, filters = FILTERS) {
-  const kept2 = [];
-  const removed2 = [];
-  for (const pool of policy.pools) {
-    const provider = policy.providers.find((p) => p.id === pool.provider);
-    const ask3 = { job, policy, measurements, pool, provider };
-    const reasons = [];
-    for (const filter of filters) {
-      const why2 = filter.why(ask3);
-      if (why2 !== null) reasons.push({ pool: pool.id, filter: filter.name, why: why2 });
-    }
-    reasons.sort((a, b) => a.filter < b.filter ? -1 : a.filter > b.filter ? 1 : 0);
-    if (reasons.length === 0) kept2.push(pool.id);
-    else removed2.push(...reasons);
-  }
-  return { kept: kept2, removed: removed2 };
-}
-function preferencesMet(job, pool) {
-  const p = job.prefers;
-  if (p === void 0) return 0;
-  const cpus = p.cpus !== void 0 && isCount2(p.cpus) && isCount2(pool.cpus) && pool.cpus >= p.cpus ? 1 : 0;
-  const image = p.image !== void 0 && isWord(p.image) && pool.image === p.image ? 1 : 0;
-  const caps = [...new Set(p.caps ?? [])].filter((c) => pool.caps.includes(c)).length;
-  return cpus + image + caps;
-}
-function preferredAt(job, pool) {
-  const at3 = job.prefers?.pools?.indexOf(pool) ?? -1;
-  return at3 === -1 ? null : at3;
-}
-var rankMicros = (usd4) => isUsd(usd4) ? ceilMicros(usd4) : Number.POSITIVE_INFINITY;
-function rank(job, policy, measurements, kept2) {
-  const pools = policy.pools.filter((p) => kept2.includes(p.id));
-  const finishes = pools.map((pool) => usualMinutes2(job, pool.id, measurements));
-  const unit2 = pools.length > 0 && finishes.every((f) => f !== null) ? "usd" : "usd-per-min";
-  const entries = pools.map((pool, i) => {
-    const finish3 = finishes[i];
-    const perMin = pool.usd_per_min * job.needs.machines;
-    const provider = policy.providers.find((p) => p.id === pool.provider);
-    const unlimited = provider?.billing_mode === "unlimited_free" && isFree(pool);
-    const item = {
-      pool: pool.id,
-      met: preferencesMet(job, pool),
-      listed: preferredAt(job, pool.id),
-      free: freeCovers(job, pool, measurements, provider),
-      unit: unit2,
-      value: rankMicros(unit2 === "usd" ? finish3 * perMin : perMin),
-      finish: finish3
-    };
-    return { item, unlimited };
-  });
-  entries.sort(({ item: a, unlimited: au }, { item: b, unlimited: bu }) => {
-    if (a.met !== b.met) return b.met - a.met;
-    if (a.listed !== b.listed) {
-      if (a.listed === null) return 1;
-      if (b.listed === null) return -1;
-      return a.listed - b.listed;
-    }
-    const unlim = Number(!au) - Number(!bu);
-    if (unlim !== 0) return unlim;
-    const free = Number(!a.free) - Number(!b.free);
-    if (free !== 0) return free;
-    if (a.value !== b.value) return a.value < b.value ? -1 : 1;
-    if (a.finish !== b.finish) {
-      if (a.finish === null) return 1;
-      if (b.finish === null) return -1;
-      return a.finish - b.finish;
-    }
-    return a.pool < b.pool ? -1 : a.pool > b.pool ? 1 : 0;
-  });
-  return entries.map((e2) => e2.item);
-}
-function decideWith(filters, job, policy, measurements) {
-  const gaps = gapsOf(job);
-  const setup = gaps.filter((g) => g.origin === "setup");
-  if (setup.length > 0) return cannotJudge("setup", `cannot judge: ${setup.map((g) => g.why).join("; ")}`);
-  if (gaps.length > 0) return cannotJudge("job", `cannot judge: ${gaps.map((g) => g.why).join("; ")}`);
-  const { kept: kept2, removed: removed2 } = survivors(job, policy, measurements, filters);
-  const first2 = rank(job, policy, measurements, kept2)[0];
-  if (first2 === void 0) return { kind: "no-pool", removed: removed2 };
-  const removals = removed2.length === 0 ? "" : `; removed: ${removed2.map((r) => `${r.pool}: ${r.filter} (${r.why})`).join("; ")}`;
-  const shown2 = usdOf(first2.value);
-  const money2 = first2.unit === "usd" ? `expected ${shown2} USD` : `${shown2} USD a minute`;
-  const wished = [...new Set(job.prefers?.caps ?? [])].length + (job.prefers?.cpus === void 0 ? 0 : 1) + (job.prefers?.image === void 0 ? 0 : 1);
-  const liked = wished === 0 ? "" : `, meets ${first2.met} of ${wished} preferences`;
-  const how = `${first2.free ? "free minutes cover it" : first2.value === 0 ? "no charge" : "paid"}, ${money2}, ${first2.finish === null ? "no finish measured" : `finish ${first2.finish} min`}${liked}`;
-  return { kind: "yes", pool: first2.pool, reason: `${first2.pool}: ${how}${removals}` };
-}
-function meterHeld(removed2) {
-  const pools = [...new Set(removed2.map((r) => r.pool))];
-  return pools.filter((p) => removed2.every((r) => r.pool !== p || r.filter === "meter-unreadable"));
-}
-function latchHeld(removed2, latched2, policy) {
-  const pools = [...new Set(removed2.map((r) => r.pool))];
-  return pools.filter((p) => {
-    const pool = policy.pools.find((x) => x.id === p);
-    const provider = pool === void 0 ? void 0 : policy.providers.find((x) => x.id === pool.provider);
-    if (pool === void 0 || provider === void 0 || !pool.on || !provider.on || !latched2.has(provider.id)) return false;
-    const mine = removed2.filter((r) => r.pool === p);
-    return mine.some((r) => r.filter === "switched-off") && mine.every((r) => r.filter === "switched-off" || r.filter === "meter-unreadable");
-  });
-}
-function setupHeld(removed2) {
-  const pools = [...new Set(removed2.map((r) => r.pool))];
-  return pools.filter((p) => {
-    const mine = removed2.filter((r) => r.pool === p);
-    return mine.some((r) => r.filter === "cannot-judge") && mine.every((r) => r.filter === "cannot-judge" || r.filter === "meter-unreadable");
-  });
-}
-var noPoolText = (removed2) => `did not run: no pool allowed${removed2.length === 0 ? " (the policy holds none)" : `: ${removed2.map((r) => `${r.pool}: ${r.filter} (${r.why})`).join("; ")}`}`;
-function place(job, policy, measurements) {
-  return decideWith(FILTERS, job, policy, measurements);
-}
-
 // src/core/placement/budget-book.ts
 var calendarOf = (records, read2 = {}) => ({
   frame: read2.frame ?? frameOf(records, read2.machine ?? null),
@@ -22979,8 +23043,8 @@ function planReservation(input) {
   const removed2 = survivors(job, policy, fresh4).removed.filter((r) => r.pool === pool.id);
   if (removed2.length > 0) return cannot(`reserve: ${pool.id} is removed now: ${removed2.map((r) => `${r.filter} (${r.why})`).join("; ")}`);
   const provider = policy.providers.find((p) => p.id === pool.provider);
-  const unlimitedFree = provider?.billing_mode === "unlimited_free";
-  if (pool.usd_per_min === 0 && !unlimitedFree) return nothing(`reserve: ${pool.id} is free, so there is nothing to reserve`);
+  const unlimitedFree2 = provider?.billing_mode === "unlimited_free";
+  if (pool.usd_per_min === 0 && !unlimitedFree2) return nothing(`reserve: ${pool.id} is free, so there is nothing to reserve`);
   const est = estimate(job, pool);
   if (!Number.isFinite(est.usd) || !Number.isFinite(est.minutes) || est.usd < 0 || est.minutes < 0) return cannot(`reserve: no estimate for ${pool.id} (${est.minutes} min, ${est.usd} USD)`);
   const record7 = {
@@ -22988,7 +23052,7 @@ function planReservation(input) {
     job: job.job,
     pool: pool.id,
     provider: pool.provider,
-    usd: unlimitedFree ? 0 : est.usd,
+    usd: unlimitedFree2 ? 0 : est.usd,
     minutes: est.minutes,
     ...input.by === void 0 ? {} : { by: input.by },
     ...attemptField(input)
@@ -23025,9 +23089,9 @@ function planSpend(input) {
   const pool = policy.pools.find((p) => p.id === input.pool);
   if (pool === void 0) return cannot(`spend: ${input.pool} is not a pool of the policy`);
   const provider = policy.providers.find((p) => p.id === pool.provider);
-  const unlimitedFree = provider?.billing_mode === "unlimited_free";
+  const unlimitedFree2 = provider?.billing_mode === "unlimited_free";
   if (pool.usd_per_min === 0) {
-    if (!unlimitedFree) return nothing(`spend: ${pool.id} is free, so there is nothing to spend`);
+    if (!unlimitedFree2) return nothing(`spend: ${pool.id} is free, so there is nothing to spend`);
     const record8 = { event: "spend", job: input.job, pool: pool.id, provider: pool.provider, usd: 0, minutes: input.minutes, ...by2 };
     return { kind: "yes", record: record8, releases: null, over_reserved_usd: 0 };
   }
@@ -23248,7 +23312,7 @@ function estimateAnswer(input, history) {
   ];
   const pools = [];
   for (const pool of input.policy.pools) {
-    const minutes2 = expectedMinutes(history, typeKeyOf(request.app, request.workload), pool.id, quantile);
+    const minutes2 = expectedMinutes(history, typeKeyOf(request.app, request.workload, request.work), pool.id, quantile);
     if (typeof minutes2 === "object") return minutes2;
     pools.push({
       pool: pool.id,
@@ -23574,7 +23638,7 @@ function recordLines(now2, records) {
 }
 
 // src/core/ledger-fold.ts
-var FOLD_VERSION = 5;
+var FOLD_VERSION = 7;
 var slot2 = (job, attempt) => `${job}\0${attempt}`;
 var emptyCarry = () => ({
   position: 0,
@@ -23962,14 +24026,14 @@ function usualAt(ledgerDir2, cp) {
   return full.kind === "cannot" ? /* @__PURE__ */ new Map() : foldCarry(full.records.slice(0, cp.position.records)).jobs.runs;
 }
 function moneyAt(ledgerDir2, cp) {
-  const files2 = [];
+  const files = [];
   const walked = walkListings(ledgerDir2, cp, (listing) => {
-    files2.unshift(...listing.own.filter((f) => f.kind === "money"));
+    files.unshift(...listing.own.filter((f) => f.kind === "money"));
     return false;
   });
   if (walked) {
     const out = [];
-    if (files2.every((f) => streamSide(ledgerDir2, cp.fold, f, (e2) => out.push(e2)))) return out;
+    if (files.every((f) => streamSide(ledgerDir2, cp.fold, f, (e2) => out.push(e2)))) return out;
   }
   const full = readLedger(ledgerDir2, "counted");
   return full.kind === "cannot" ? [] : foldCarry(full.records.slice(0, cp.position.records)).money;
@@ -24122,10 +24186,10 @@ function checkpointOf(ledgerDir2, prev, added, carry, problems, base, prior) {
   const window = mergeWindows(base, carry.jobs.runs, carry.marker ?? ZERO_FRAME);
   carry.jobs.runs.clear();
   const money2 = carry.money.splice(0, carry.money.length);
-  const files2 = [];
+  const files = [];
   const side = (kind, made2) => {
     const name = sideFile(last.day, kind);
-    files2.push({ name, text: made2.text });
+    files.push({ name, text: made2.text });
     return { name, day: last.day, kind, size: Buffer.byteLength(made2.text), sum: made2.sum };
   };
   const usual = side("usual", usualText(fold, position, window));
@@ -24140,7 +24204,7 @@ function checkpointOf(ledgerDir2, prev, added, carry, problems, base, prior) {
   const list2 = side("list", { text: `${JSON.stringify({ ...body13, sum: listSum })}
 `, sum: listSum });
   const checkpoint = sealed({ nuf_checkpoint: 1, fold, position, covered, problems, carry: encodeCarry(carry), usual, own: own2, list: list2 });
-  return { checkpoint, files: files2 };
+  return { checkpoint, files };
 }
 function usualOf(ledgerDir2, cp) {
   try {
@@ -26185,8 +26249,8 @@ function planOfRun(deps, job, pool, attempt, given) {
   if (pool.platform === void 0) return cannot(`cannot judge: the pool ${pool.id} names no platform, so no plan can name its machine`);
   const shared = jobKeyOf(deps, recordedKeyInputs(job, decl));
   if ("kind" in shared) return shared;
-  const files2 = jobEnvFilesOf(deps, decl);
-  if ("kind" in files2) return files2;
+  const files = jobEnvFilesOf(deps, decl);
+  if ("kind" in files) return files;
   if (shared.key !== job.key) {
     const changed = {
       kind: "cannot",
@@ -26279,7 +26343,7 @@ function planOfRun(deps, job, pool, attempt, given) {
     work: steps,
     // the layers apart, as `jobKeyOf` merged them for the key: the plan's `env` is that merge (`shared.env`), and a root step's env is
     // its base env in the repository layer's place (card settings-source, rule 5a a); this machine's own layer never goes
-    layers: { repo: job.repo_env ?? {}, shared: files2.files.shared, platform: files2.files.platform, local: {} },
+    layers: { repo: job.repo_env ?? {}, shared: files.files.shared, platform: files.files.platform, local: {} },
     // `M`: Policy's `jobs.limits.margin`, the one margin of shared rule 2 (the reservation holds `L + M` of it, the limits card)
     limits: { time_s, margin_s: deps.data.sections.jobs.limits.margin_s },
     log_limit_bytes: PLAN_LOG_LIMIT_BYTES,
@@ -26296,6 +26360,9 @@ var modeOf = (deps) => deps.identity?.mode ?? "installed";
 function privacyOf(deps, job, repo) {
   const visibility = job.clearance ?? (Object.hasOwn(deps.data.repos.repos, repo) ? deps.data.repos.repos[repo]?.visibility : void 0);
   return visibility === "public" || visibility === "private" ? visibility : "unknown";
+}
+function hostPrivacyOf(deps, job, repo) {
+  return job.host_privacy ?? privacyOf(deps, job, repo);
 }
 function relayOfPool(deps, pool) {
   const channel = channelOf(deps.data.pools, pool.channel);
@@ -26355,7 +26422,7 @@ function stagedPlanOf(deps, job, pool, attempt, relayPrivacy) {
     pins.push({
       key,
       commit: e2.provenance.commit,
-      privacy: privacyOf(deps, job, e2.repo),
+      privacy: hostPrivacyOf(deps, job, e2.repo),
       reachable: folder !== null && world2.reachable(folder, key, e2.provenance.commit),
       base: rec?.base_branch ?? null
     });
@@ -26454,14 +26521,14 @@ async function sweepRelay(deps) {
   return { removed: removed2, unknown: unknown3, problems };
 }
 var isCannot = (v) => v.kind === "cannot";
-function relayPushes(s, files2, planRef) {
+function relayPushes(s, files, planRef) {
   const folderOf2 = (w) => s.folders.get(w.key);
   const writes3 = [];
   for (const w of s.staging.writes) {
     if (!s.folders.has(w.key)) continue;
     writes3.push(w.kind === "code" ? { kind: "code", folder: folderOf2(w), commit: w.commit, ref: w.ref } : { kind: "base", folder: folderOf2(w), ref: w.ref });
   }
-  writes3.push({ kind: "plan", files: files2, ref: planRef });
+  writes3.push({ kind: "plan", files, ref: planRef });
   return writes3;
 }
 var attemptDir = (home, job, attempt) => join26(home, "jobs", job, String(attempt));
@@ -26546,6 +26613,77 @@ function collectWant(plan) {
     }))
   ];
 }
+function fetchNoteOf(given) {
+  if (!isPlainObject(given)) return null;
+  const { kind, code } = given;
+  if (kind === "cut") {
+    switch (code) {
+      case "multiple-artifacts": {
+        const { count: count4 } = given;
+        return isNat(count4) ? { kind, code, count: count4 } : null;
+      }
+      case "artifact-over-limit": {
+        const { size, limit } = given;
+        return isNat(size) && isNat(limit) ? { kind, code, size, limit } : null;
+      }
+      case "download-over-limit": {
+        const { limit } = given;
+        return isNat(limit) ? { kind, code, limit } : null;
+      }
+      case "archive-rejected": {
+        const { zip: said } = given;
+        const zip = ZIP_REJECT_CODES.find((c) => c === said);
+        return zip === void 0 ? null : { kind, code, zip };
+      }
+      case "archive-error":
+        return { kind, code };
+      default:
+        return null;
+    }
+  }
+  if (kind !== "no-envelope") return null;
+  switch (code) {
+    case "run-failed":
+    case "no-artifact":
+    case "artifact-gone":
+    case "missing-in-archive":
+      return { kind, code };
+    default:
+      return null;
+  }
+}
+function fmtBytes(n3) {
+  if (n3 < 1024) return n3 === 1 ? "1 byte" : `${n3} bytes`;
+  const kib = Math.round(n3 / 1024 * 10) / 10;
+  return kib < 1024 ? `${kib} KiB` : `${Math.round(n3 / 1024 / 1024 * 10) / 10} MiB`;
+}
+var pastLimit2 = (size, limit) => fmtBytes(size) === fmtBytes(limit) ? [`${size} bytes`, `${limit} bytes`] : [fmtBytes(size), fmtBytes(limit)];
+function fetchNoteWhy(note) {
+  switch (note.code) {
+    case "multiple-artifacts":
+      return `multiple artifacts matched the run tag (${note.count})`;
+    case "artifact-over-limit": {
+      const [size, limit] = pastLimit2(note.size, note.limit);
+      return `artifact size (${size}) exceeded download limit (${limit})`;
+    }
+    case "download-over-limit":
+      return `artifact download exceeded limit (${fmtBytes(note.limit)})`;
+    case "archive-rejected":
+      return `archive rejected by zip verifier (${note.zip})`;
+    case "archive-error":
+      return "archive could not be read";
+    case "run-failed":
+      return "vendor workflow concluded failure (result/ not read)";
+    case "no-artifact":
+      return "vendor uploaded no artifact for this attempt";
+    case "artifact-gone":
+      return "artifact expired or vanished before download";
+    case "missing-in-archive":
+      return "result/result.json missing from artifact archive";
+    default:
+      return assertNever(note);
+  }
+}
 var QuarantineFault = class extends Error {
 };
 var faultCode = (e2) => {
@@ -26566,11 +26704,11 @@ function withoutFirstLine(bytes) {
 }
 function intoQuarantine(q2, fetched, want) {
   const given = isPlainObject(fetched) ? fetched : {};
-  const files2 = isPlainObject(given["files"]) ? given["files"] : {};
+  const files = isPlainObject(given["files"]) ? given["files"] : {};
   const cut = [];
   const cutTails = [];
   for (const w of want) {
-    const f = Object.hasOwn(files2, w.path) ? files2[w.path] : null;
+    const f = Object.hasOwn(files, w.path) ? files[w.path] : null;
     if (!isPlainObject(f) || !(f["bytes"] instanceof Uint8Array)) continue;
     const all = f["bytes"];
     const over = all.length > w.max_bytes;
@@ -26584,18 +26722,21 @@ function intoQuarantine(q2, fetched, want) {
     writeLocal(q2, w.path, bytes);
   }
   const facts = isPlainObject(given["facts"]) ? given["facts"] : { ended: "lost", billed: { kind: "unknown", why: "the driver gave no facts" } };
-  return { cut, cutTails, facts };
+  return { cut, cutTails, facts, note: fetchNoteOf(given["fetch_note"]) };
 }
-function logOf(q2, plan, cutTails) {
+function logOf(q2, plan, taken) {
   const text5 = new TextDecoder("utf-8");
-  const parts = logNames(plan).flatMap((name) => {
+  const logs = logNames(plan).flatMap((name) => {
     const bytes = q2.read(name);
-    if (bytes === null) return [];
-    const body13 = withoutTokens(text5.decode(bytes), cutTails.includes(name) ? { headCut: true } : {});
-    return [`== ${name} ==
-${body13}${body13.length > 0 && !body13.endsWith("\n") ? "\n" : ""}`];
+    return bytes === null ? [] : [{ name, bytes }];
   });
-  return parts.length === 0 ? null : parts.join("");
+  const wasCut = taken.cut.length > 0 || taken.note?.kind === "cut";
+  if (logs.length === 0 || wasCut && logs.every((l) => l.bytes.length === 0)) return null;
+  return logs.map(({ name, bytes }) => {
+    const body13 = withoutTokens(text5.decode(bytes), taken.cutTails.includes(name) ? { headCut: true } : {});
+    return `== ${name} ==
+${body13}${body13.length > 0 && !body13.endsWith("\n") ? "\n" : ""}`;
+  }).join("");
 }
 function envelopeText(bytes) {
   try {
@@ -26651,7 +26792,7 @@ async function collect(deps, d2, at3, handle2, e2, writer2) {
       repos: record7.repos,
       separation: record7.separation,
       privilege_drop: record7.privilege_drop,
-      log: (q2, cutTails) => logOf(q2, plan, cutTails),
+      log: (q2, taken) => logOf(q2, plan, taken),
       // the vendor's count is judged against what nuf saw of the attempt's run on its own clock (its sightings: the floor, and whether
       // it was ever seen working, one of the known zero's two witnesses)
       end: (outcome, arrival, facts) => remoteJobReport(writer2, { outcome, arrival }, facts, vendorTimes(facts), seenOf(sightingsOf(home, e2.id, e2.attempt))),
@@ -26677,23 +26818,26 @@ async function collectOnce(deps, home, c) {
   const fetches = 1 + Math.max(0, deps.data.sections.jobs.limits.extra_fetches);
   const q2 = local(() => openQuarantine(home, c.tag));
   try {
-    let taken = { cut: [], cutTails: [], facts: { ended: "lost", billed: { kind: "unknown", why: "nothing was fetched" } } };
+    let taken = { cut: [], cutTails: [], facts: { ended: "lost", billed: { kind: "unknown", why: "nothing was fetched" } }, note: null };
     for (let n3 = 0; n3 < fetches; n3++) {
       if (n3 > 0) local(() => q2.reset());
       taken = intoQuarantine(q2, await c.fetch(), want);
       if (taken.cut.length === 0) break;
     }
-    const log = c.log(q2, taken.cutTails);
+    const log = c.log(q2, taken);
     const end = (outcome2, arrival = { repos: [] }) => c.end(outcome2, arrival, taken.facts);
     const reject = (why2) => ({ report: end(didNotRun("report", why2)), log });
-    if (taken.cut.length > 0) return reject(`the result is not this plan's: the fetch came back cut ${fetches} ${fetches === 1 ? "time" : "times"} (${taken.cut.join(", ")})`);
+    if (taken.cut.length > 0) {
+      const because = taken.note?.kind === "cut" ? fetchNoteWhy(taken.note) : "file exceeded its byte limit or was truncated";
+      return reject(`the result is not this plan's: the fetch came back cut ${fetches} ${fetches === 1 ? "time" : "times"} (${taken.cut.join(", ")}) \u2014 ${because}`);
+    }
     const bytes = q2.read(RESULT_PATH);
     if (bytes === null) {
       if (taken.facts.ended === "gate-closed") return { report: end(didNotRun(...END_CAUSE["gate-closed"])), log };
       if (taken.facts.ended === "gate-ended") return { report: end(didNotRun(...END_CAUSE["gate-ended"])), log };
       if (taken.facts.ended === "limit") return { report: end(didNotRun(...END_CAUSE.limit)), log };
       const own2 = c.noEnvelope();
-      return own2 !== null ? { report: own2, log } : reject("the result is not this plan's: no envelope came back");
+      return own2 !== null ? { report: own2, log } : reject(`the result is not this plan's: no envelope came back${taken.note === null ? "" : ` \u2014 ${fetchNoteWhy(taken.note)}`}`);
     }
     const text5 = envelopeText(bytes);
     const ePlan = c.plan;
@@ -26705,7 +26849,8 @@ async function collectOnce(deps, home, c) {
     const report = end(outcome, arrivalOf(env, c.repos));
     const result = outcome.kind === "green" || outcome.kind === "red";
     const cache = env.cache === void 0 ? {} : { cache: normalizeCacheResultStatus(env.cache) };
-    return { report: result ? { ...report, separation: c.separation, ...privilegesOf(c.privilege_drop), ...cache } : report, log };
+    const steps = env.checks.length === 0 ? {} : { steps: env.checks.map((ck) => ({ name: ck.name, exit: ck.exit, time_s: ck.time_s })) };
+    return { report: result ? { ...report, separation: c.separation, ...privilegesOf(c.privilege_drop), ...cache, ...steps } : { ...report, ...steps }, log };
   } finally {
     try {
       q2.remove();
@@ -26728,8 +26873,8 @@ var LOCAL_WANT = [{ path: RESULT_PATH, max_bytes: ENVELOPE_MAX, keep: "head" }];
 async function collectLocal(deps, d2, ctx, handle2, e2, writer2) {
   const home = stateOf(deps.folder);
   const base = await d2.report(ctx, handle2);
-  const { separation: _separation, privileges: _privileges, cache: _cache, outcome: said, arrival: arrived, ...details } = base;
-  const own2 = () => said.kind === "did-not-run" ? { ...details, outcome: said, arrival: arrived } : null;
+  const { separation: _separation, privileges: _privileges, cache: _cache, steps: _steps, outcome: said, arrival: arrived, ...details } = base;
+  const own2 = () => said.kind === "did-not-run" ? { ...details, ...base.steps === void 0 ? {} : { steps: base.steps }, outcome: said, arrival: arrived } : null;
   const kept2 = readKeptLocalPlan(home, e2.id, e2.attempt);
   if (kept2 === null) {
     return { report: own2() ?? didNotRunReport(writer2, "report", "no local plan is kept for this run, so no green or red it gives back is believed"), log: null };
@@ -26760,10 +26905,13 @@ function remoteExec(deps, site, driver) {
   return {
     place: "remote",
     carriers: ["job-ref"],
+    // Policy already declares a channel's relay_visibility (public/private) without any network call; passing it here refuses
+    // unpushed/private code on a public relay immediately instead of looping until the launch timeout, while start() still re-reads live privacy.
     refuses: (job, attempt) => {
       const drop = dropRefusal(site.pool, driver);
       if (drop !== null) return { why: drop, cause: "start" };
-      const composed = deps.relay === void 0 ? planOfRun(deps, job, site.pool, attempt) : stagedPlanOf(deps, job, site.pool, attempt, "not-read");
+      const relayPrivacy = channelOf(deps.data.pools, site.pool.channel)?.relay_visibility ?? "not-read";
+      const composed = deps.relay === void 0 ? planOfRun(deps, job, site.pool, attempt) : stagedPlanOf(deps, job, site.pool, attempt, relayPrivacy);
       if (!isCannot(composed)) return null;
       return { why: composed.why, cause: composed.cause === "declaration" ? "declaration" : "start" };
     },
@@ -26850,9 +26998,9 @@ function remoteExec(deps, site, driver) {
       const planRef = planRefOf(plan.tag);
       let pushes = [];
       if (staged2 !== null && relay !== null) {
-        const files2 = planFiles(deps, plan, digest2);
-        if (isCannot(files2)) throw new Error(files2.why);
-        pushes = relayPushes(staged2, files2, planRef);
+        const files = planFiles(deps, plan, digest2);
+        if (isCannot(files)) throw new Error(files.why);
+        pushes = relayPushes(staged2, files, planRef);
       }
       const refs = staged2 === null || relay === null ? [] : [...stagedRefs(staged2.staging), planRef];
       await deps.checkpoint?.("before-stage");
@@ -27646,9 +27794,9 @@ async function holdGates(deps, providers, call_ms, timer = MACHINE_TIMER, o = {}
   await Promise.all(groupReachesByChannel(reaches2).map(async (group) => {
     const allGates = group.flatMap((reach2) => reach2.gates().map((g) => ({ reach: reach2, g })));
     if (allGates.length === 0) return;
-    const files2 = await holdFiles(allGates.map(({ reach: reach2, g }) => windowGateOf(deps, reach2.provider, g, limit)));
+    const files = await holdFiles(allGates.map(({ reach: reach2, g }) => windowGateOf(deps, reach2.provider, g, limit)));
     for (const { reach: reach2, g } of allGates) {
-      const file = files2.get(g.pool);
+      const file = files.get(g.pool);
       const read2 = g.gate.readGate?.bind(g.gate);
       let was = "unread";
       let why2 = null;
@@ -28125,9 +28273,9 @@ function storeReport(home, report, log) {
     return cannot(`cannot judge: cannot store the report of ${report.job}: ${e2.message}`);
   }
 }
-function deleteLogs(files2) {
+function deleteLogs(files) {
   let deleted = 0;
-  for (const file of files2) {
+  for (const file of files) {
     try {
       statSync7(file);
     } catch {
@@ -28139,7 +28287,7 @@ function deleteLogs(files2) {
   return deleted;
 }
 function oldLogs(home, nowSeconds, keepDays) {
-  const files2 = [];
+  const files = [];
   const cutoff = nowSeconds - keepDays * 86400;
   try {
     for (const shard of readdirSync11(join27(home, REPORTS_DIR), { withFileTypes: true })) {
@@ -28155,14 +28303,14 @@ function oldLogs(home, nowSeconds, keepDays) {
           } catch {
             continue;
           }
-          if (mtime < cutoff) files2.push(log);
+          if (mtime < cutoff) files.push(log);
         }
       }
     }
   } catch (e2) {
     if (e2.code !== "ENOENT") return cannot(`cannot judge: cannot prune the logs: ${e2.message}`);
   }
-  return { kind: "yes", files: files2 };
+  return { kind: "yes", files };
 }
 
 // src/acts/job-run.ts
@@ -28194,16 +28342,20 @@ function siteOf(deps, id2) {
   const pool = poolOf(deps, id2);
   return pool === null ? null : poolSite(pool);
 }
-var asked = (e2) => ({
-  id: e2.id,
-  app: e2.app,
-  workload: e2.workload,
-  tried: excludedPools(e2),
-  clearance: e2.clearance,
-  ...e2.wishes === void 0 ? {} : { wishes: e2.wishes },
-  ...e2.packages === void 0 ? {} : { packages: e2.packages },
-  ...e2.cache?.private_store === true && e2.fresh !== "suspect-machine" ? { private_cache: true } : {}
-});
+var asked = (e2) => {
+  const work = e2.declaration === null ? void 0 : workKeyOf(e2.declaration.steps);
+  return {
+    id: e2.id,
+    app: e2.app,
+    workload: e2.workload,
+    tried: excludedPools(e2),
+    clearance: e2.clearance,
+    ...work === void 0 ? {} : { work },
+    ...e2.wishes === void 0 ? {} : { wishes: e2.wishes },
+    ...e2.packages === void 0 ? {} : { packages: e2.packages },
+    ...e2.cache?.private_store === true && e2.fresh !== "suspect-machine" ? { private_cache: true } : {}
+  };
+};
 var modeOf2 = (deps) => deps.identity?.mode ?? "installed";
 function privateCacheBlockedPools(deps, job) {
   const blocked = /* @__PURE__ */ new Map();
@@ -28240,10 +28392,12 @@ function decisionInput(deps, job, decl) {
   const blockedIds = [...cacheGate.blocked.keys()];
   const priorTried = (job.tried ?? []).map((p) => resolvePoolId(deps.data.pools, p));
   const tried = extraTried.length === 0 && blockedIds.length === 0 ? priorTried : [.../* @__PURE__ */ new Set([...priorTried, ...extraTried, ...blockedIds])];
+  const work = job.work ?? (job.clearance !== void 0 && job.clearance !== null ? workKeyOf(decl.steps) : void 0);
   return {
     job: job.id,
     app: job.app,
     workload: job.workload,
+    ...work === void 0 ? {} : { work },
     most_private: visibility.visibility,
     limit_min: decl.limit_min,
     // `M` of shared rule 2, Policy's: the worst case the caps are judged on and the reservation holds is `L + M`
@@ -28603,7 +28757,9 @@ async function recordEnded(deps, home, report, count4) {
       // and whether that driver drops the steps' privileges (card settings-source rule 6)
       ...report.privileges === void 0 ? {} : { privileges: report.privileges },
       // and per-layer input cache status when recorded (Tier C, Council §5 B3)
-      ...report.cache === void 0 ? {} : { cache: report.cache }
+      ...report.cache === void 0 ? {} : { cache: report.cache },
+      // and per-step timings recorded from accepted envelope checks[]
+      ...report.steps === void 0 || report.steps.length === 0 ? {} : { steps: report.steps }
     };
     const mine = moneyOf(e2, e2.attempt);
     if (mine.spend !== null) return { record: ended, value: null };
@@ -28882,6 +29038,7 @@ var specOf = (e2, decl, limit_min) => ({
   // a typed job's recorded declaration and clearance go with the order: the run keys and runs them, never workloads.json or repos.json
   ...e2.declaration === null ? {} : { declaration: e2.declaration },
   ...e2.clearance === null ? {} : { clearance: e2.clearance },
+  ...e2.host_privacy === void 0 ? {} : { host_privacy: e2.host_privacy },
   // and its recorded repository layer (nuf.yaml env:), which the key covered and a remote plan carries (plan-env card)
   ...e2.repo_env === void 0 ? {} : { repo_env: e2.repo_env },
   // and its recorded checkouts, which a local run's slot trees are made from (local-typed card)
@@ -28896,6 +29053,10 @@ function runLimit(_deps, e2, decl) {
   return effectiveJobLimitS({ app: e2.app, workload: e2.workload, limit_s: e2.limit_s, declaration: decl }, null) / 60;
 }
 async function startRun(deps, home, e2, site, frozen) {
+  if (requiresFree(e2.wishes?.requires) && (site.place !== "remote" || !unlimitedFree(site.pool, deps.data.pools.billing_systems.find((b) => b.id === site.pool.billing_system)))) {
+    await endDidNotRun(deps, home, e2, site, "refused", "free-only requires a public, unlimited_free pool at zero price", null, null);
+    return;
+  }
   const decl = declOfJob(deps, e2);
   const reached = reach(deps, site);
   if (decl === null || "kind" in reached) {
@@ -30345,12 +30506,14 @@ function placementOfDryRun(deps, input) {
   if (rules.kind === "cannot") return rules;
   const app = request.pin[0]?.project ?? request.job_type;
   const privateCache = (input.cache?.private_store === true || input.cache === void 0 && typed2.packages !== void 0) && request.fresh !== "suspect-machine";
+  const work = workKeyOf(typed2.declaration.steps);
   const asked2 = {
     id: DRY_JOB,
     app,
     workload: request.job_type,
     clearance: typed2.clearance,
     wishes: wishesOf(request),
+    ...work === void 0 ? {} : { work },
     ...typed2.packages === void 0 ? {} : { packages: typed2.packages },
     ...privateCache ? { private_cache: true } : {}
   };
@@ -30430,6 +30593,12 @@ function buildStatusBase(home, state, e2, id2, view, lock) {
   };
   return { base, ancestors };
 }
+function elapsedMin(e2, state, now2) {
+  if (e2.started_at === null) return null;
+  const to = e2.ended === null ? readingOf(now2, clockFrame(state.frame)) : readingOf(e2.ended.at, state.frame);
+  const run3 = spanOf(readingOf(e2.started_at, state.frame), to);
+  return run3.kind === "span" ? run3.s / 60 : null;
+}
 function readLedgerProgress(folder, id2, now2, lock) {
   const read2 = lookReadFolder(folder, id2, readJobView(folder));
   if (read2.kind === "cannot") return read2;
@@ -30446,9 +30615,8 @@ function readLedgerProgress(folder, id2, now2, lock) {
     note: null,
     ...e2.ended.cache === void 0 ? {} : { cache: e2.ended.cache }
   } : e2.stop !== null ? { ...base, state: "stopping", place: null, outcome: null, note: null } : e2.handle === null ? { ...base, state: waitingState(e2, base.wait), place: null, outcome: null, note: null } : { ...base, state: "running", place: null, outcome: null, note: "Policy could not be read; live pool status was not queried" };
-  const run3 = e2.started_at === null ? null : spanOf(readingOf(e2.started_at, read2.state.frame), readingOf(now2, clockFrame(read2.state.frame)));
-  const elapsed = run3 === null ? null : run3.kind === "span" ? run3.s / 60 : null;
-  const usual = usualMinutes(read2.state, e2.app, e2.workload, e2.started_pool ?? e2.pool, 0);
+  const elapsed = elapsedMin(e2, read2.state, now2);
+  const usual = usualMinutes2(read2.state, e2.app, e2.workload, e2.started_pool ?? e2.pool, 0, void 0, e2.declaration === null ? void 0 : workKeyOf(e2.declaration.steps));
   const finish3 = e2.ended === null && e2.started_at !== null ? finishAt(e2.started_at, usual) : null;
   return { kind: "yes", progress: { status: status2, step: null, elapsed_min: elapsed, usual_min: usual, finish_at: finish3 } };
 }
@@ -30520,9 +30688,8 @@ async function jobProgress(deps, id2, adopt2 = true) {
   if (e2 === null) return cannot(`cannot judge: no job ${id2}`);
   const decl = declOfJob(deps, e2);
   const poolAliases2 = new Map(deps.data.pools.pools.flatMap((p) => (p.legacy_ids ?? []).map((old) => [old, p.id])));
-  const usual = usualMinutes(read2.state, e2.app, e2.workload, e2.started_pool ?? e2.pool, decl?.limit_min ?? 0, poolAliases2);
-  const run3 = e2.started_at === null ? null : spanOf(readingOf(e2.started_at, read2.state.frame), readingOf(deps.now(), clockFrame(read2.state.frame)));
-  const elapsed = run3 === null ? null : run3.kind === "span" ? run3.s / 60 : null;
+  const usual = usualMinutes2(read2.state, e2.app, e2.workload, e2.started_pool ?? e2.pool, decl?.limit_min ?? 0, poolAliases2, e2.declaration === null ? void 0 : workKeyOf(e2.declaration.steps));
+  const elapsed = elapsedMin(e2, read2.state, deps.now());
   let step = null;
   if (e2.ended === null && e2.handle !== null) {
     const site = siteOf(deps, e2.started_pool ?? e2.pool);
@@ -30600,6 +30767,18 @@ function namesWorkload(deps, request) {
   const reason = { code: "type-names-workload", field: "$.job_type", message: "the pin's app has a workload of this name in workloads.json, whose steps a later read could run instead" };
   return { kind: "cannot", why: `the request is not taken: ${reason.field}: ${reason.message}`, reasons: [reason] };
 }
+function removedOnlyByClearance(removed2) {
+  const byPool = /* @__PURE__ */ new Map();
+  for (const r of removed2) {
+    const filters = byPool.get(r.pool) ?? [];
+    filters.push(r.filter);
+    byPool.set(r.pool, filters);
+  }
+  for (const filters of byPool.values()) {
+    if (filters.length > 0 && filters.every((f) => f === "clearance")) return true;
+  }
+  return false;
+}
 var DID_NOT_RUN = "did not run: ";
 function placementRefusal(text5) {
   const message2 = text5.startsWith(DID_NOT_RUN) ? text5.slice(DID_NOT_RUN.length) : text5;
@@ -30610,6 +30789,9 @@ function declareTyped(deps, request, repos) {
   if (shadow !== null) return shadow;
   const typed2 = declarationOf(deps.data.sections.jobs, request, repos);
   if (typed2.kind === "cannot") return typed2;
+  if (typed2.type.place !== "remote" && requiresFree(wishesOf(request).requires)) {
+    return cannot("free-only requires a remote job type");
+  }
   if (typed2.packages !== void 0) {
     const verdict2 = judgePackagesAuth({
       repos: typed2.packages.repos,
@@ -30658,9 +30840,11 @@ async function requestTyped(deps, input) {
     follows: request.follows ?? null,
     fresh: request.fresh ?? null,
     wishes: wishesOf(request),
+    ...input.clearance_hint === void 0 ? {} : { clearance_hint: input.clearance_hint },
     typed: {
       declaration: decl,
       clearance: typed2.clearance,
+      ...typed2.host_privacy === void 0 ? {} : { host_privacy: typed2.host_privacy },
       repo_env: typed2.repo_env,
       settings: settingsRecordOf(typed2.settings, input.repos),
       ...input.recorded === void 0 ? {} : { repositories: input.recorded },
@@ -30670,6 +30854,10 @@ async function requestTyped(deps, input) {
       ...input.lock_strips === void 0 ? {} : { lock_strips: input.lock_strips }
     }
   });
+}
+function baseCopyNote(repositories) {
+  const at3 = repositories.map((r) => repositories.length === 1 ? r.base_commit.slice(0, 7) : `${r.key}@${r.base_commit.slice(0, 7)}`);
+  return `judged against the base ${at3.length === 1 ? "copy" : "copies"} at ${at3.join(", ")}, not fetched in a dry run`;
 }
 var refusedFrom = (exit, r) => ({
   kind: "refused",
@@ -30757,6 +30945,8 @@ async function submitJob(deps, input) {
       blobs: { base: read3.base.blob, pinned: asPinned?.kind === "found" ? asPinned.blob : null }
     });
   }
+  const judged = recorded.map((r, i) => ({ ...r, base_commit: baseCommits[i] }));
+  const refusedOnBase = (r) => input.dry === true ? { ...refusedFrom(1, { ...r, why: `${r.why}; ${baseCopyNote(judged)}` }), repositories: judged } : refusedFrom(1, r);
   const needsPackages = repos.some((r) => r.base?.packages !== null && r.base?.packages !== void 0);
   if (needsPackages && world2.livePrivacy === void 0) {
     return cannot("cannot judge: private package auth requires a live host privacy reader, which is not wired");
@@ -30770,8 +30960,13 @@ async function submitJob(deps, input) {
     } catch {
       privacy = "unknown";
     }
-    read2.push({ ...r, privacy });
+    const pin2 = pinnedRepos[i];
+    const reachable = deps.relay === void 0 ? void 0 : deps.relay.reachable(pin2.folder, r.key, pin2.commit);
+    read2.push({ ...r, privacy, ...reachable === void 0 ? {} : { reachable } });
   }
+  const inherentlyPrivate = read2.some((r) => privateFor(r.privacy));
+  const unreachablePublicKeys = inherentlyPrivate ? [] : read2.filter((r) => r.reachable === false).map((r) => r.key ?? r.repo);
+  const unpushedHint = unreachablePublicKeys.length === 0 ? "" : `; commit in ${unreachablePublicKeys.join(", ")} was not found on locally known remote-tracking refs (push it or refresh remote-tracking refs to use a public pool, or allow a private-relay pool)`;
   const grantedScopesByIdx = /* @__PURE__ */ new Map();
   if (needsPackages) {
     const preCheck = judgePackagesAuth({
@@ -30785,7 +30980,7 @@ async function submitJob(deps, input) {
       pool: { clearance: "private", privilege_drop: true }
     });
     if (preCheck.kind === "refused") {
-      return refusedFrom(1, {
+      return refusedOnBase({
         why: `the request is not taken: private package auth refused: ${preCheck.why}`,
         reasons: [{ code: "packages-refused", field: "$.pin", message: preCheck.why }]
       });
@@ -30801,7 +30996,7 @@ async function submitJob(deps, input) {
         const pin2 = pinnedRepos[i];
         const checked2 = verifyLockfileAt(world2.git, pin2.folder, pin2.commit, allowedScopes, r.base.packages.lockfile);
         if (!checked2.ok) {
-          return refusedFrom(1, {
+          return refusedOnBase({
             why: `the request is not taken: ${checked2.why}`,
             reasons: [{ code: "packages-refused", field: `$.pin[${i}]`, message: checked2.why }]
           });
@@ -30824,14 +31019,14 @@ async function submitJob(deps, input) {
       const lockfile = r.base.packages?.lockfile ?? PACKAGE_LOCKFILE;
       const extracted = extractBasePlaywrightAt(inStore(world2.git, store2), store2, baseCommit, lockfile);
       if (!extracted.ok) {
-        return refusedFrom(1, {
+        return refusedOnBase({
           why: `the request is not taken: ${extracted.why}`,
           reasons: [{ code: "cache-refused", field: `$.pin[${i}]`, message: extracted.why }]
         });
       }
       if (playwrightVersion !== null && playwrightVersion !== extracted.playwrightVersion) {
         const why2 = `conflicting base playwright versions across pinned repositories: ${playwrightVersion}, ${extracted.playwrightVersion}`;
-        return refusedFrom(1, {
+        return refusedOnBase({
           why: `the request is not taken: ${why2}`,
           reasons: [{ code: "cache-refused", field: `$.pin[${i}]`, message: why2 }]
         });
@@ -30857,7 +31052,7 @@ async function submitJob(deps, input) {
       } else {
         const baseRead = lockfileShaAt(inStore(world2.git, store2), store2, baseCommit, lockfile);
         if (!baseRead.ok) {
-          return refusedFrom(1, {
+          return refusedOnBase({
             why: `the request is not taken: ${baseRead.why}`,
             reasons: [{ code: "cache-refused", field: `$.pin[${i}]`, message: baseRead.why }]
           });
@@ -30870,7 +31065,7 @@ async function submitJob(deps, input) {
       }
       const pinnedRead = lockfileShaAt(world2.git, pin2.folder, pin2.commit, lockfile);
       if (!pinnedRead.ok) {
-        return refusedFrom(1, {
+        return refusedOnBase({
           why: `the request is not taken: ${pinnedRead.why}`,
           reasons: [{ code: "cache-refused", field: `$.pin[${i}]`, message: pinnedRead.why }]
         });
@@ -30882,7 +31077,7 @@ async function submitJob(deps, input) {
         const pinKey2 = repo.key ?? repo.repo;
         const stripped = stripLockfilePatchedDependencies(pinKey2, pinnedRead.text);
         if (!stripped.ok) {
-          return refusedFrom(1, {
+          return refusedOnBase({
             why: `the request is not taken: ${stripped.why}`,
             reasons: [{ code: needsPackages ? "packages-refused" : "cache-refused", field: `$.pin[${i}]`, message: stripped.why }]
           });
@@ -30892,7 +31087,7 @@ async function submitJob(deps, input) {
           if (allowedScopes !== void 0) {
             const postCheck = verifyLockfileText(stripped.strippedText, allowedScopes, lockfile);
             if (!postCheck.ok) {
-              return refusedFrom(1, {
+              return refusedOnBase({
                 why: `the request is not taken: ${postCheck.why}`,
                 reasons: [{ code: "packages-refused", field: `$.pin[${i}]`, message: postCheck.why }]
               });
@@ -30927,19 +31122,20 @@ async function submitJob(deps, input) {
   }
   if (input.dry === true) {
     const declared = declareTyped(deps, request, read2);
-    if (declared.kind === "cannot") return "reasons" in declared ? refusedFrom(1, declared) : declared;
+    if (declared.kind === "cannot") return "reasons" in declared ? refusedOnBase(declared) : declared;
     const placed = placementOfDryRun(deps, {
       request,
       by: input.by,
       typed: declared,
       ...recordedCache === void 0 ? {} : { cache: recordedCache }
     });
-    if (!("estimate" in placed)) return "reasons" in placed ? refusedFrom(1, placed) : placed;
+    if (!("estimate" in placed)) return "reasons" in placed ? refusedOnBase(placed) : placed;
+    const estimate2 = unpushedHint !== "" && placed.estimate.answer.kind === "refuse" && removedOnlyByClearance(placed.estimate.answer.removed) ? { ...placed.estimate, answer: { ...placed.estimate.answer, why: `${placed.estimate.answer.why}${unpushedHint}` } } : placed.estimate;
     const latched2 = placed.repeated === null ? latchedNow(deps) : null;
     if (latched2 !== null) return latched2;
     return {
       kind: "checked",
-      repositories: recorded.map((r, i) => ({ ...r, base_commit: baseCommits[i] })),
+      repositories: judged,
       repo_env: declared.repo_env,
       ledger_rules: "not-judged",
       ledger_rules_judged: ["stream-not-caller", ...KEYLESS_RULES],
@@ -30949,7 +31145,7 @@ async function submitJob(deps, input) {
       requires: request.requires ?? null,
       prefers: request.prefers ?? null,
       repeated: placed.repeated,
-      estimate: placed.estimate
+      estimate: estimate2
     };
   }
   const pinned = pinRequest(pinnedRepos, world2.git);
@@ -30962,7 +31158,8 @@ async function submitJob(deps, input) {
     repos: read2,
     recorded,
     ...recordedCache === void 0 ? {} : { cache: recordedCache },
-    ...lockStrips.length === 0 ? {} : { lock_strips: lockStrips }
+    ...lockStrips.length === 0 ? {} : { lock_strips: lockStrips },
+    ...unpushedHint === "" ? {} : { clearance_hint: unpushedHint }
   });
   if (asked2.kind === "cannot" && "reasons" in asked2) return refusedFrom(1, asked2);
   return asked2;
@@ -30986,12 +31183,14 @@ async function takeJob(deps, ask3) {
   let kept2 = false;
   try {
     const privateCache = (ask3.typed?.cache?.private_store === true || ask3.typed?.cache === void 0 && ask3.typed?.packages !== void 0) && ask3.fresh !== "suspect-machine";
+    const work = ask3.typed === null ? void 0 : workKeyOf(decl.steps);
     const asked2 = {
       id: id2,
       app: req3.app,
       workload: req3.workload,
       clearance: ask3.typed?.clearance ?? null,
       wishes: ask3.wishes,
+      ...work === void 0 ? {} : { work },
       ...ask3.typed?.packages === void 0 ? {} : { packages: ask3.typed.packages },
       ...privateCache ? { private_cache: true } : {}
     };
@@ -31022,7 +31221,7 @@ async function takeJob(deps, ask3) {
       const own2 = rerun || ask3.fresh !== null;
       const run3 = own2 ? null : reusableRun(state, key);
       if (run3 !== null && readReport(home, key, run3.job).kind === "yes") return { record: joined(run3.job, "reused"), value: { how: "reused", from: run3.job } };
-      const active2 = own2 ? null : joinableJobFor(state, key);
+      const active2 = own2 ? null : joinableJobFor(state, key, ask3.wishes);
       if (active2 !== null) return { record: joined(active2.id, "joined"), value: { how: "joined", job: active2.id } };
       const latched2 = gateAnswer(state.estop);
       if (latched2 !== null) return latched2;
@@ -31035,7 +31234,7 @@ async function takeJob(deps, ask3) {
       const came = meterReadOnly(readings);
       const chosen = chooseSite(deps, asked2, decl, state, { ...ctx, readings: came });
       if ("kind" in chosen && chosen.kind !== "no-capacity") {
-        return "no_pool" in chosen && ask3.typed !== null ? { record: null, value: { how: "refused", why: chosen.why } } : chosen;
+        return "no_pool" in chosen && ask3.typed !== null ? { record: null, value: { how: "refused", why: chosen.why, clearance_only: removedOnlyByClearance(chosen.removed) } } : chosen;
       }
       if (!("kind" in chosen)) {
         const reached = reach(deps, chosen.site);
@@ -31056,7 +31255,11 @@ async function takeJob(deps, ask3) {
         request: ask3.request,
         manifest,
         limit_s: ask3.limit_s,
-        ...ask3.typed === null ? {} : { declaration: ask3.typed.declaration, privacy: ask3.typed.clearance },
+        ...ask3.typed === null ? {} : {
+          declaration: ask3.typed.declaration,
+          privacy: ask3.typed.clearance,
+          ...ask3.typed.host_privacy !== void 0 && ask3.typed.host_privacy !== ask3.typed.clearance ? { host_privacy: ask3.typed.host_privacy } : {}
+        },
         ...ask3.typed === null || Object.keys(ask3.typed.repo_env).length === 0 ? {} : { repo_env: { ...ask3.typed.repo_env } },
         ...ask3.typed?.repositories === void 0 ? {} : { repositories: ask3.typed.repositories },
         // where its settings came from (card settings-source rule 11): provenance for status, the report and the board, never keyed
@@ -31073,7 +31276,9 @@ async function takeJob(deps, ask3) {
     });
     if (claim.kind === "cannot") return claim;
     const answer3 = claim.value;
-    if (answer3.how === "refused") return placementRefusal(answer3.why);
+    if (answer3.how === "refused") {
+      return placementRefusal(answer3.clearance_only && ask3.clearance_hint !== void 0 ? `${answer3.why}${ask3.clearance_hint}` : answer3.why);
+    }
     let onPause = false;
     if (answer3.how === "new") {
       kept2 = true;
@@ -33412,8 +33617,8 @@ function labPortOf(range, slot3) {
   const port = range[0] + slot3;
   return port >= range[0] && port < range[1] ? port : null;
 }
-function keyAtRun(run3, decl, files2, sha2565) {
-  const layers = { ...files2, repo: run3.repo_env ?? {} };
+function keyAtRun(run3, decl, files, sha2565) {
+  const layers = { ...files, repo: run3.repo_env ?? {} };
   return { ...jobKey({ ...recordedKeyInputs(run3, decl), files: layers }, sha2565), layers };
 }
 function writeAtomic(dir, name, text5) {
@@ -33450,22 +33655,26 @@ async function runJob(deps, args) {
   let configChanged = [];
   let labHash = null;
   let folder;
-  const report = (outcome2) => ({
-    version: 1,
-    job: run3.job,
-    key: run3.key,
-    app: run3.app,
-    workload: run3.workload,
-    kind: run3.kind,
-    outcome: outcome2,
-    pool: run3.pool,
-    nuf: deps.nuf,
-    lab_script_hash: labHash,
-    ...folder === void 0 ? {} : { folder_key: folder },
-    arrival,
-    config_changed: [...configChanged],
-    stages_ms: { ...times }
-  });
+  const report = (outcome2) => {
+    const steps = checks.map((ck) => ({ name: ck.name, exit: ck.exit, time_s: ck.time_s }));
+    return {
+      version: 1,
+      job: run3.job,
+      key: run3.key,
+      app: run3.app,
+      workload: run3.workload,
+      kind: run3.kind,
+      outcome: outcome2,
+      pool: run3.pool,
+      nuf: deps.nuf,
+      lab_script_hash: labHash,
+      ...folder === void 0 ? {} : { folder_key: folder },
+      arrival,
+      config_changed: [...configChanged],
+      stages_ms: { ...times },
+      ...steps.length > 0 && isReportSteps(steps) ? { steps } : {}
+    };
+  };
   const notRun = (cause, why2, step) => didNotRun(cause, why2, step);
   const takenCause = (step) => step === "slot" ? "slot" : step === "arrival" ? "arrival" : step === "install" ? "step" : "carry";
   const decl = run3.declaration ?? workloadOf(deps.data, run3.app, run3.workload);
@@ -35573,7 +35782,7 @@ async function initFolder(req3) {
   const policy = startPolicy(req3.assets.policy);
   if (!policy.ok) return refuse2(policy.why);
   const local2 = join38(nuf, CONFIG_DIR, LOCAL_DIR);
-  const files2 = [
+  const files = [
     [join38(nuf, LAUNCHER_NAME), req3.assets.launcher, 493, true],
     [join38(nuf, ".gitignore"), GITIGNORE, 420, true],
     [join38(nuf, "package.json"), `${JSON.stringify({ private: true, dependencies: { "@n-uf/nuf": req3.version } }, null, 2)}
@@ -35589,8 +35798,8 @@ async function initFolder(req3) {
     [join38(local2, "workloads.json"), req3.assets.workloads, 420, false],
     [join38(local2, "eyes.json"), req3.assets.eyes, 420, false]
   ];
-  const kept2 = files2.filter(([path, , , keep]) => keep && exists2(path)).map(([path]) => path);
-  const todo = files2.filter(([path]) => !kept2.includes(path));
+  const kept2 = files.filter(([path, , , keep]) => keep && exists2(path)).map(([path]) => path);
+  const todo = files.filter(([path]) => !kept2.includes(path));
   if (req3.dryRun) {
     const state = join38(nuf, STATE_DIR);
     const day = dayOf(req3.now());
@@ -36887,6 +37096,8 @@ var heapFindingText = (f) => `heap: reading the ledger holds ${f.used_mb} MB, pa
 import { mkdirSync as mkdirSync17 } from "node:fs";
 import { join as join41 } from "node:path";
 var RELAY_LIMIT_MS = 12e4;
+var JOB_PUSH_RETRIES = 2;
+var BASE_PUSH_RETRIES = 1;
 var lines3 = (text5) => text5.split("\n").map((l) => l.trim()).filter((l) => l !== "");
 function rejectedPush(stdout) {
   return stdout.split("\n").some((line2) => line2.startsWith("!	"));
@@ -36938,12 +37149,23 @@ function realRelay(c) {
     return judged ?? g;
   };
   const push = (g, address, refspecs) => g("", [...NETWORK_GUARDS, "push", "--no-verify", "--porcelain", "--no-follow-tags", "--no-signed", "--no-recurse-submodules", "--", address, ...refspecs], net);
-  const pushOnce = (g, address, refspecs, what) => {
+  const pushRetried = (g, address, refspecs, retries) => {
     let r = push(g, address, refspecs);
-    if (!r.ok && rejectedPush(r.stdout)) r = push(g, address, refspecs);
+    for (let n3 = 0; n3 < retries && !r.ok && rejectedPush(r.stdout); n3++) r = push(g, address, refspecs);
+    return r;
+  };
+  const pushRefs = (g, address, refspecs, what) => {
+    const r = pushRetried(g, address, refspecs, JOB_PUSH_RETRIES);
     if (r.ok) return null;
     const why2 = cannot(`cannot judge: ${what} could not be staged on the code relay (${gitWhy(r)})`);
     return rejectedPush(r.stdout) ? { ...why2, rejected: true } : why2;
+  };
+  const pushBase = (g, address, commit2, ref) => {
+    const r = pushRetried(g, address, [`${commit2}:${ref}`], BASE_PUSH_RETRIES);
+    if (r.ok) return true;
+    if (!rejectedPush(r.stdout)) return false;
+    const held = g("", [...NETWORK_GUARDS, "ls-remote", "--refs", "--", address, ref], net);
+    return held.ok && lines3(held.stdout).some((l) => l === `${commit2}	${ref}`);
   };
   const list2 = (address) => {
     const store2 = relayStore(c.git, c.scratch);
@@ -36996,11 +37218,11 @@ function realRelay(c) {
             refused6.push(b.ref);
             continue;
           }
-          if (!push(g, address, [`${has2.stdout.trim()}:${b.ref}`]).ok) refused6.push(b.ref);
+          if (!pushBase(g, address, has2.stdout.trim(), b.ref)) refused6.push(b.ref);
         }
         const specs = at3.code.flatMap((w) => w.kind === "code" ? [`${w.commit}:${w.ref}`] : []);
         if (specs.length === 0) continue;
-        const failed3 = pushOnce(g, address, specs, "the job's code");
+        const failed3 = pushRefs(g, address, specs, "the job's code");
         if (failed3 !== null) return failed3;
       }
       if (plans.length > 0) {
@@ -37011,7 +37233,7 @@ function realRelay(c) {
         for (const p of plans) {
           const made2 = planCommit(g, p.files);
           if (typeof made2 !== "string") return made2;
-          const failed3 = pushOnce(g, address, [`${made2}:${p.ref}`], "the job's plan");
+          const failed3 = pushRefs(g, address, [`${made2}:${p.ref}`], "the job's plan");
           if (failed3 !== null) return failed3;
         }
       }
@@ -37040,11 +37262,11 @@ var PLAN_AUTHOR = {
   GIT_COMMITTER_EMAIL: "nuf@nuf.invalid",
   GIT_COMMITTER_DATE: "1970-01-01T00:00:00Z"
 };
-function planCommit(g, files2) {
+function planCommit(g, files) {
   const entries = [];
-  for (const name of Object.keys(files2).sort()) {
+  for (const name of Object.keys(files).sort()) {
     if (!/^[A-Za-z0-9._-]+$/.test(name) || name.startsWith(".")) return cannot("cannot judge: a file of the plan commit has a name git cannot hold plainly");
-    const blob = g("", ["hash-object", "-w", "--stdin"], { input: files2[name] });
+    const blob = g("", ["hash-object", "-w", "--stdin"], { input: files[name] });
     if (!blob.ok) return cannot(`cannot judge: the plan commit could not be made (${gitWhy(blob)})`);
     entries.push(`${name === "run" ? "100755" : "100644"} blob ${blob.stdout.trim()}	${name}`);
   }
@@ -37610,7 +37832,7 @@ var RELAY_PROFILE = {
 var PUBLIC_RELAY_PROFILE = {
   ceiling_min: 30,
   pools: [
-    { key: "ghpub2", runs_on: "ubuntu-24.04", slots: 4 }
+    { key: "ghpub2", runs_on: "ubuntu-24.04", slots: 18 }
   ]
 };
 var RELAY_PROFILES = {
@@ -40860,7 +41082,7 @@ function publicLauncher() {
 
 # Started by dispatch only, with seven required inputs plus optional \`gate_number\` (no \`pkg_auth\` input, no \`run-pkg\` job, zero
 # secret references anywhere).
-# Single job \`run\` on \`PUBLIC_RELAY_PROFILE\` (\`ghpub2\`, \`ubuntu-24.04\`, 4 slots, 30m ceiling), \`concurrency.group\`
+# Single job \`run\` on \`PUBLIC_RELAY_PROFILE\` (\`ghpub2\`, \`ubuntu-24.04\`, 18 slots, 30m ceiling), \`concurrency.group\`
 # (\`nuf-ghpub2-<slot>\`), and \`queue: max\`. Runs \`start check\` against the shared \`-gate\` repository (\`nuf_base=\${GITHUB_REPOSITORY%-public}\`),
 # cross-checks \`plan.json\` / \`plan-lines\` to refuse \`gh-pkg\` and \`cache_private_store\` fail-closed in \`fetch\`, performs strictly
 # pre-\`steps\` SHA-pinned \`actions/cache/restore\` and \`actions/cache/save\` for public immutable stores, seals read-only dirs and
@@ -40906,12 +41128,12 @@ permissions:
   contents: read
 jobs:
   run:
-    name: \${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+    name: \${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
     if: \${{ (fromJSON('{"ubuntu-24.04":true}')[format('{0}', inputs.runs_on)] || false) }}
     runs-on: \${{ fromJSON('{"ubuntu-24.04":"ubuntu-24.04"}')[format('{0}', inputs.runs_on)] || 'ubuntu-24.04' }}
     timeout-minutes: \${{ fromJSON('{"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"11":11,"12":12,"13":13,"14":14,"15":15,"16":16,"17":17,"18":18,"19":19,"20":20,"21":21,"22":22,"23":23,"24":24,"25":25,"26":26,"27":27,"28":28,"29":29,"30":30}')[format('{0}', inputs.limit_min)] || 30 }}
     concurrency:
-      group: \${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+      group: \${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
       queue: max
     steps:
       - name: start check
@@ -42944,6 +43166,7 @@ function gateBranchOf(ask3, repo) {
 
 // src/adapters/drivers/actions/zip.ts
 import { crc32, createInflateRaw } from "node:zlib";
+var refuse3 = (code, why2) => ({ kind: "no", why: why2, code });
 var HELD_BUFFER_BYTES = 64 * 1024;
 var INFLATE_BUDGET_BYTES = 64 * 1024 * 1024;
 var END_SIG = 101010256;
@@ -42987,14 +43210,14 @@ async function readEntries(bytes, want, budget_bytes = INFLATE_BUDGET_BYTES) {
 async function readOne(b, e2, w, left) {
   const packed = b.subarray(e2.data, e2.data + e2.packed);
   if (e2.method === METHOD_STORED) {
-    if (e2.packed !== e2.size) return no(`${e2.name}: a stored entry whose two sizes disagree`);
-    if (crc32(packed) !== e2.crc) return no(`${e2.name}: its checksum is wrong`);
+    if (e2.packed !== e2.size) return refuse3("size-mismatch", `${e2.name}: a stored entry whose two sizes disagree`);
+    if (crc32(packed) !== e2.crc) return refuse3("bad-checksum", `${e2.name}: its checksum is wrong`);
     const cut = packed.length > w.max_bytes;
     const kept2 = !cut ? packed : w.keep === "head" ? packed.subarray(0, w.max_bytes) : packed.subarray(packed.length - w.max_bytes);
     return { bytes: Buffer.from(kept2), cut, peak: kept2.length, inflated: 0 };
   }
   if (e2.method === METHOD_DEFLATED) return inflateHeld(packed, e2, w, left);
-  return no(`${e2.name}: stored with method ${e2.method}, which is not read`);
+  return refuse3("unsupported-method", `${e2.name}: stored with method ${e2.method}, which is not read`);
 }
 function inflateHeld(packed, e2, w, left) {
   return new Promise((resolve8) => {
@@ -43016,8 +43239,8 @@ function inflateHeld(packed, e2, w, left) {
     z.on("data", (chunk) => {
       if (done) return;
       total2 += chunk.length;
-      if (total2 > e2.size) return finish3(no(`${e2.name}: it inflates past its declared size`));
-      if (total2 > left) return finish3(no(`${e2.name}: the read inflates past its budget of ${left} bytes left`));
+      if (total2 > e2.size) return finish3(refuse3("inflate-over-size", `${e2.name}: it inflates past its declared size`));
+      if (total2 > left) return finish3(refuse3("inflate-budget", `${e2.name}: the read inflates past its budget of ${left} bytes left`));
       crc = crc32(chunk, crc);
       peak = Math.max(peak, heldBytes + chunk.length);
       if (w.keep === "head") {
@@ -43045,12 +43268,12 @@ function inflateHeld(packed, e2, w, left) {
       }
     });
     z.on("end", () => {
-      if (total2 !== e2.size) return finish3(no(`${e2.name}: it inflates to a size other than the declared one`));
-      if (crc !== e2.crc) return finish3(no(`${e2.name}: its checksum is wrong`));
-      if (z.bytesWritten !== packed.length) return finish3(no(`${e2.name}: bytes follow the end of its deflated data`));
+      if (total2 !== e2.size) return finish3(refuse3("size-mismatch", `${e2.name}: it inflates to a size other than the declared one`));
+      if (crc !== e2.crc) return finish3(refuse3("bad-checksum", `${e2.name}: its checksum is wrong`));
+      if (z.bytesWritten !== packed.length) return finish3(refuse3("trailing-bytes", `${e2.name}: bytes follow the end of its deflated data`));
       finish3({ bytes: Buffer.concat(held, heldBytes), cut: total2 > w.max_bytes, peak, inflated: total2 });
     });
-    z.on("error", () => finish3(no(`${e2.name}: its bytes do not inflate, or end early`)));
+    z.on("error", () => finish3(refuse3("inflate-failed", `${e2.name}: its bytes do not inflate, or end early`)));
     z.end(packed);
   });
 }
@@ -43062,8 +43285,8 @@ function directory(b) {
   const names = /* @__PURE__ */ new Set();
   let at3 = dirStart;
   for (let i = 0; i < count4; i++) {
-    if (at3 + DIR_SIZE > dirEnd) return no("the directory is truncated");
-    if (b.readUInt32LE(at3) !== DIR_SIG) return no("the directory holds a record that is not an entry");
+    if (at3 + DIR_SIZE > dirEnd) return refuse3("truncated-directory", "the directory is truncated");
+    if (b.readUInt32LE(at3) !== DIR_SIG) return refuse3("bad-directory", "the directory holds a record that is not an entry");
     const flags = b.readUInt16LE(at3 + 8);
     const method = b.readUInt16LE(at3 + 10);
     const crc = b.readUInt32LE(at3 + 16);
@@ -43073,33 +43296,33 @@ function directory(b) {
     const next = at3 + DIR_SIZE + nameLength + b.readUInt16LE(at3 + 30) + b.readUInt16LE(at3 + 32);
     const disk = b.readUInt16LE(at3 + 34);
     const start = b.readUInt32LE(at3 + 42);
-    if (next > dirEnd) return no("the directory is truncated");
-    if (encrypted(flags, method)) return no("the archive holds an encrypted entry");
-    if (disk !== 0) return no("the archive spans more than one disk");
-    if (packed === U32_FULL || size === U32_FULL || start === U32_FULL) return no("the archive is ZIP64 or at the 32-bit limits");
+    if (next > dirEnd) return refuse3("truncated-directory", "the directory is truncated");
+    if (encrypted(flags, method)) return refuse3("encrypted", "the archive holds an encrypted entry");
+    if (disk !== 0) return refuse3("multi-disk", "the archive spans more than one disk");
+    if (packed === U32_FULL || size === U32_FULL || start === U32_FULL) return refuse3("zip64", "the archive is ZIP64 or at the 32-bit limits");
     const rawName = b.subarray(at3 + DIR_SIZE, at3 + DIR_SIZE + nameLength);
     const name = decodeName(rawName, flags);
-    if (name === null) return no("an entry name is not UTF-8");
+    if (name === null) return refuse3("bad-entry-name", "an entry name is not UTF-8");
     const bad3 = nameRefusal(name);
-    if (bad3 !== null) return no(bad3);
-    if (names.has(name)) return no("an entry name is given twice");
+    if (bad3 !== null) return refuse3("bad-entry-name", bad3);
+    if (names.has(name)) return refuse3("duplicate-entry", "an entry name is given twice");
     names.add(name);
     const local2 = localData(b, start, dirStart, rawName);
-    if (typeof local2 === "string") return no(`${name}: ${local2}`);
-    if (local2 + packed > dirStart) return no(`${name}: its bytes run past the archive's entries into the directory or outside the file`);
+    if (typeof local2 !== "number") return refuse3(local2.code, `${name}: ${local2.why}`);
+    if (local2 + packed > dirStart) return refuse3("entry-outside-archive", `${name}: its bytes run past the archive's entries into the directory or outside the file`);
     listed.push({ name, method, crc, packed, size, start, data: local2 });
     at3 = next;
   }
-  if (at3 !== dirEnd) return no("the directory's size does not match its entries");
+  if (at3 !== dirEnd) return refuse3("bad-directory", "the directory's size does not match its entries");
   const spans = [...listed].sort((x, y) => x.start - y.start);
   for (let i = 1; i < spans.length; i++) {
     const prev = spans[i - 1];
-    if (spans[i].start < prev.data + prev.packed) return no("two entries' bytes overlap");
+    if (spans[i].start < prev.data + prev.packed) return refuse3("overlapping-entries", "two entries' bytes overlap");
   }
   return listed;
 }
 function endRecord(b) {
-  if (b.length < END_SIZE) return no("the archive is too short to hold a directory");
+  if (b.length < END_SIZE) return refuse3("short-archive", "the archive is too short to hold a directory");
   const lowest2 = Math.max(0, b.length - END_SIZE - MAX_COMMENT);
   for (let at3 = b.length - END_SIZE; at3 >= lowest2; at3--) {
     if (b.readUInt32LE(at3) !== END_SIG || at3 + END_SIZE + b.readUInt16LE(at3 + 20) !== b.length) continue;
@@ -43110,22 +43333,22 @@ function endRecord(b) {
     const dirSize = b.readUInt32LE(at3 + 12);
     const dirStart = b.readUInt32LE(at3 + 16);
     if (at3 >= 20 && b.readUInt32LE(at3 - 20) === ZIP64_LOCATOR_SIG || here2 === U16_FULL || count4 === U16_FULL || dirSize === U32_FULL || dirStart === U32_FULL) {
-      return no("the archive is ZIP64 or at the 32-bit limits");
+      return refuse3("zip64", "the archive is ZIP64 or at the 32-bit limits");
     }
-    if (disk !== 0 || dirDisk !== 0 || here2 !== count4) return no("the archive spans more than one disk");
-    if (dirStart + dirSize > at3) return no("the directory points outside the archive");
+    if (disk !== 0 || dirDisk !== 0 || here2 !== count4) return refuse3("multi-disk", "the archive spans more than one disk");
+    if (dirStart + dirSize > at3) return refuse3("bad-directory", "the directory points outside the archive");
     return { count: count4, dirStart, dirEnd: dirStart + dirSize };
   }
-  return no("the archive has no end of directory record");
+  return refuse3("no-end-record", "the archive has no end of directory record");
 }
 function localData(b, start, dirStart, rawName) {
-  if (start + LOCAL_SIZE > dirStart) return "its local header is outside the archive's entries";
-  if (b.readUInt32LE(start) !== LOCAL_SIG) return "its local header is missing";
-  if (encrypted(b.readUInt16LE(start + 6), b.readUInt16LE(start + 8))) return "its local header says it is encrypted";
+  if (start + LOCAL_SIZE > dirStart) return refuse3("entry-outside-archive", "its local header is outside the archive's entries");
+  if (b.readUInt32LE(start) !== LOCAL_SIG) return refuse3("bad-local-header", "its local header is missing");
+  if (encrypted(b.readUInt16LE(start + 6), b.readUInt16LE(start + 8))) return refuse3("encrypted", "its local header says it is encrypted");
   const nameLength = b.readUInt16LE(start + 26);
   const data2 = start + LOCAL_SIZE + nameLength + b.readUInt16LE(start + 28);
-  if (data2 > dirStart) return "its local header is outside the archive's entries";
-  if (!b.subarray(start + LOCAL_SIZE, start + LOCAL_SIZE + nameLength).equals(rawName)) return "its local header names another entry";
+  if (data2 > dirStart) return refuse3("entry-outside-archive", "its local header is outside the archive's entries");
+  if (!b.subarray(start + LOCAL_SIZE, start + LOCAL_SIZE + nameLength).equals(rawName)) return refuse3("bad-local-header", "its local header names another entry");
   return data2;
 }
 var encrypted = (flags, method) => (flags & (FLAG_ENCRYPTED | FLAG_STRONG_ENCRYPTION | FLAG_DIRECTORY_ENCRYPTED)) !== 0 || method === METHOD_AES;
@@ -43161,21 +43384,27 @@ var absent = (want) => Object.fromEntries(want.map((w) => [w.path, null]));
 function cutFiles(want, readable2) {
   return Object.fromEntries(want.map((w) => [w.path, readable2 || isLog(w.path) ? { bytes: new Uint8Array(0), cut: true } : null]));
 }
-async function files(archive, want, readable2) {
+var cutRead = (want, readable2, fetch_note) => ({ files: cutFiles(want, readable2), fetch_note });
+var absentRead = (want, readable2, code) => ({
+  files: absent(want),
+  ...readable2 ? { fetch_note: { kind: "no-envelope", code } } : {}
+});
+async function readArchive(archive, want, readable2) {
   const wanted = /* @__PURE__ */ new Map();
   for (const w of want) if (readable2 || isLog(w.path)) wanted.set(w.path, { max_bytes: w.max_bytes, keep: w.keep });
   try {
     const read2 = await readEntries(archive, (name) => wanted.get(name) ?? null, inflateBudget(want));
-    if (read2.kind !== "entries") return cutFiles(want, readable2);
+    if (read2.kind !== "entries") return cutRead(want, readable2, { kind: "cut", code: "archive-rejected", zip: read2.code });
     const got = new Map(want.map((w) => [w.path, null]));
     for (const e2 of read2.entries) {
       const w = wanted.get(e2.name);
       if (w === void 0) continue;
       got.set(e2.name, { bytes: e2.bytes, cut: e2.cut || w.keep === "tail" && e2.bytes.length >= w.max_bytes });
     }
-    return Object.fromEntries(got);
+    const missing2 = readable2 && got.get(RESULT_PATH) === null;
+    return { files: Object.fromEntries(got), ...missing2 ? { fetch_note: { kind: "no-envelope", code: "missing-in-archive" } } : {} };
   } catch {
-    return cutFiles(want, readable2);
+    return cutRead(want, readable2, { kind: "cut", code: "archive-error" });
   }
 }
 function endOf(conclusion) {
@@ -43977,8 +44206,8 @@ function checkWorkflow(name, bytes, profile = RELAY_PROFILE, kind = "private") {
   }
   return out;
 }
-function checkWorkflows(files2, profile = RELAY_PROFILE, kind = "private") {
-  return [...files2].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).map((f) => ({ file: f.name, refused: checkWorkflow(f.name, f.bytes, profile, kind) }));
+function checkWorkflows(files, profile = RELAY_PROFILE, kind = "private") {
+  return [...files].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).map((f) => ({ file: f.name, refused: checkWorkflow(f.name, f.bytes, profile, kind) }));
 }
 function notGuarded(defaultBranch, branches, tags) {
   return [...new Set(branches)].filter((b) => b !== defaultBranch).sort().map((b) => `branch ${b}`).concat([...new Set(tags)].sort().map((t) => `tag ${t}`));
@@ -44029,15 +44258,15 @@ function checkRelayFolder(dir, profile = RELAY_PROFILE, kind = "private") {
   }
   return { files: byName([...checkWorkflows(read2, profile, kind), ...odd]), folder };
 }
-var byName = (files2) => [...files2].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+var byName = (files) => [...files].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
 var gitBlobId = (bytes) => createHash15("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 var PIN_REFRESH_HINT = "run the relay refresh (`nuf breaker relay-files --write --force`) into the relay's checkout and merge it";
 var phaseOf = (path) => path === RELAY_CHECK_NUF ? "bundle" : "workflows";
-function withPhaseHint(files2, launcherDiffers = false) {
-  const pin2 = files2.some((f) => f.file === RELAY_CHECK_NUF && f.refused.some((r) => r.includes(PIN_REFRESH_HINT)));
-  const bytes = files2.some((f) => f.file === RELAY_CHECK_WORKFLOW && f.refused.some((r) => r.startsWith(CHECK_BYTES_FAULT)));
-  if (!pin2 || !(bytes || launcherDiffers)) return [...files2];
-  return files2.map((f) => {
+function withPhaseHint(files, launcherDiffers = false) {
+  const pin2 = files.some((f) => f.file === RELAY_CHECK_NUF && f.refused.some((r) => r.includes(PIN_REFRESH_HINT)));
+  const bytes = files.some((f) => f.file === RELAY_CHECK_WORKFLOW && f.refused.some((r) => r.startsWith(CHECK_BYTES_FAULT)));
+  if (!pin2 || !(bytes || launcherDiffers)) return [...files];
+  return files.map((f) => {
     if (f.file === RELAY_CHECK_NUF) return { file: f.file, refused: f.refused.map((r) => r.replace(PIN_REFRESH_HINT, TWO_PHASE_HINT)) };
     if (f.file === RELAY_CHECK_WORKFLOW) return { file: f.file, refused: f.refused.map((r) => r.startsWith(CHECK_BYTES_FAULT) ? `${r}; ${TWO_PHASE_TAIL}` : r) };
     return f;
@@ -44458,7 +44687,7 @@ function actionsDriver(world2) {
     const kept2 = [];
     for (const h of holds3) {
       if (h.launcher !== launcherKey) {
-        kept2.push(h);
+        if (nowMs() < h.until_ms) kept2.push(h);
         continue;
       }
       const of = runs.filter((r) => r.title === h.tag);
@@ -44546,15 +44775,15 @@ function actionsDriver(world2) {
     const listed = artifactsOf(await okOrThrow2({ kind: "run-artifacts", repo, run: run3, tag: tag2 }), tag2, run3, asId);
     if (listed === null) throw new Error("the vendor answered a listing of a run's artifacts with no artifacts");
     const [one2, ...more] = listed;
-    if (one2 === void 0) return absent(want);
-    if (more.length > 0) return cutFiles(want, readable2);
+    if (one2 === void 0) return absentRead(want, readable2, "no-artifact");
+    if (more.length > 0) return cutRead(want, readable2, { kind: "cut", code: "multiple-artifacts", count: listed.length });
     const limit = downloadLimit(want);
-    if (one2.size !== null && one2.size > limit) return cutFiles(want, readable2);
+    if (one2.size !== null && one2.size > limit) return cutRead(want, readable2, { kind: "cut", code: "artifact-over-limit", size: one2.size, limit });
     const got = await download(world2.program, { kind: "download", repo, artifact: one2.id }, limit);
-    if (got.kind === "over") return cutFiles(want, readable2);
-    if (got.kind === "not-found") return absent(want);
+    if (got.kind === "over") return cutRead(want, readable2, { kind: "cut", code: "download-over-limit", limit });
+    if (got.kind === "not-found") return absentRead(want, readable2, "artifact-gone");
     if (got.kind !== "bytes") throw fail2(got);
-    return files(got.bytes, want, readable2);
+    return readArchive(got.bytes, want, readable2);
   };
   const start = async (ctx, plan, pins) => {
     const read2 = readPlan(plan);
@@ -44714,7 +44943,13 @@ function actionsDriver(world2) {
       const billed = await billedOf2(repo, run3.id, ctx.profile.platform);
       const jobs = await jobsOf2(repo, run3.id);
       const noMachine = run3.conclusion === "cancelled" && jobs.noMachine;
-      return { files: await artifactFiles(repo, run3.id, d2.tag, want, readable2), facts: factsOf2(run3, billed, noMachine, jobs.times, jobs.skipped, jobs.checkEnded) };
+      const read2 = await artifactFiles(repo, run3.id, d2.tag, want, readable2);
+      const note = read2.fetch_note ?? (!readable2 && run3.conclusion === "failure" ? { kind: "no-envelope", code: "run-failed" } : void 0);
+      return {
+        files: read2.files,
+        facts: factsOf2(run3, billed, noMachine, jobs.times, jobs.skipped, jobs.checkEnded),
+        ...note === void 0 ? {} : { fetch_note: note }
+      };
     },
     async cancel(ctx, h) {
       const d2 = handleData(h);
@@ -44852,12 +45087,12 @@ function actionsDriver(world2) {
       const placed = read2.find((f) => f.name === workflow);
       const launcherDiffers = placed !== void 0 && digestOf2(placed.bytes) !== expectedLauncher.digest;
       const previousHint = previousLauncherHint(placed?.bytes ?? null, workflow, prevLaunchers);
-      const files2 = withPhaseHint([...checkWorkflows(read2, activeProfile, kind), ...odd].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0), launcherDiffers);
+      const files = withPhaseHint([...checkWorkflows(read2, activeProfile, kind), ...odd].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0), launcherDiffers);
       const gate = await gateFindings(ctx, repo, gateSeen, placed !== void 0 && !prevLaunchers.includes(digestOf2(placed.bytes)));
       const hints = [hint2, previousHint].filter((h) => h !== null);
       return {
         default_branch: branch,
-        files: files2,
+        files,
         not_guarded: notGuarded(branch, await names("branches"), await names("tags")),
         missing: missing2,
         ...hints.length === 0 ? {} : { hints },
@@ -44995,17 +45230,16 @@ function actionsHost(program) {
 }
 
 // src/adapters/drivers/actions/slot-book.ts
-import { mkdirSync as mkdirSync19, readFileSync as readFileSync18, renameSync as renameSync15, writeFileSync as writeFileSync16 } from "node:fs";
+import { closeSync as closeSync7, fsyncSync as fsyncSync3, mkdirSync as mkdirSync19, openSync as openSync7, readdirSync as readdirSync19, readFileSync as readFileSync18, renameSync as renameSync15, unlinkSync as unlinkSync9, writeFileSync as writeFileSync16 } from "node:fs";
 import { join as join44 } from "node:path";
 var SLOT_BOOK_FILE = "actions-slots.json";
 var SLOT_BOOK_LOCK = "actions-slots.lock";
+var SLOT_BOOK_VERSION = 1;
 var LAUNCHER = /^[^/\s]+\/[^/\s]+\/[^/\s]+$/;
 var POOL = /^[a-z][a-z0-9]{0,15}$/;
 function holdOf(v) {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
-  const r = v;
-  const { launcher: launcher3, tag: tag2, pool, slot: slot3, until_ms, seen: seen2 } = r;
-  if (Object.keys(r).length !== 6) return null;
+  const { launcher: launcher3, tag: tag2, pool, slot: slot3, until_ms, seen: seen2 } = v;
   if (typeof launcher3 !== "string" || !LAUNCHER.test(launcher3) || typeof tag2 !== "string" || !isTag(tag2) || typeof pool !== "string" || !POOL.test(pool)) return null;
   if (!Number.isSafeInteger(slot3) || slot3 < 1 || !Number.isSafeInteger(until_ms) || typeof seen2 !== "boolean") return null;
   return { launcher: launcher3, tag: tag2, pool, slot: slot3, until_ms, seen: seen2 };
@@ -45024,13 +45258,42 @@ function readSlotBook(file) {
   } catch {
     throw new Error(`the Actions slot book ${file} is not JSON: remove it once no nuf start runs, and the vendor's listing is read alone`);
   }
-  const listed = body13?.holds;
+  const { version, holds: listed } = body13 ?? {};
+  if (version !== void 0 && version !== SLOT_BOOK_VERSION) {
+    throw new Error(`the Actions slot book ${file} is not of version ${SLOT_BOOK_VERSION}, the one this nuf reads: a newer nuf wrote it, so start with that one`);
+  }
   if (!Array.isArray(listed)) throw new Error(`the Actions slot book ${file} holds no list of holds`);
   const holds3 = listed.map(holdOf);
   if (holds3.some((h) => h === null)) throw new Error(`the Actions slot book ${file} has a hold off its form`);
   return holds3;
 }
 var written = 0;
+function discard(path) {
+  try {
+    unlinkSync9(path);
+  } catch {
+  }
+}
+function sweepHalfMade(dir) {
+  for (const name of readdirSync19(dir)) if (name.startsWith(`${SLOT_BOOK_FILE}.`) && name.endsWith(".tmp")) discard(join44(dir, name));
+}
+function writeSlotBook(file, holds3) {
+  const tmp = `${file}.${process.pid}.${++written}.tmp`;
+  try {
+    const fd = openSync7(tmp, "w", 384);
+    try {
+      writeFileSync16(fd, `${JSON.stringify({ version: SLOT_BOOK_VERSION, holds: holds3 })}
+`);
+      fsyncSync3(fd);
+    } finally {
+      closeSync7(fd);
+    }
+    renameSync15(tmp, file);
+  } catch (e2) {
+    discard(tmp);
+    throw e2;
+  }
+}
 function fileSlotBook(dir, locked) {
   const file = join44(dir, SLOT_BOOK_FILE);
   let last = Promise.resolve();
@@ -45038,13 +45301,10 @@ function fileSlotBook(dir, locked) {
     const mine = last.then(async () => {
       mkdirSync19(dir, { recursive: true });
       const got = await locked(join44(dir, SLOT_BOOK_LOCK), async () => {
+        sweepHalfMade(dir);
         const holds3 = readSlotBook(file);
         const answer3 = await f(holds3);
-        if (answer3.holds === holds3) return answer3.value;
-        const tmp = `${file}.${process.pid}.${++written}.tmp`;
-        writeFileSync16(tmp, `${JSON.stringify({ holds: answer3.holds })}
-`, { mode: 384 });
-        renameSync15(tmp, file);
+        if (answer3.holds !== holds3) writeSlotBook(file, answer3.holds);
         return answer3.value;
       });
       if (!got.ok) throw new SlotBookBusy(`the Actions slot book's lock was not taken: ${got.why}`);
@@ -45077,7 +45337,7 @@ function installActions(env, slots) {
 
 // src/adapters/drivers/actions/merge-host.ts
 import { execFile as execFile2 } from "node:child_process";
-import { accessSync as accessSync4, closeSync as closeSync7, constants as constants7, openSync as openSync7, readSync as readSync3, statSync as statSync10 } from "node:fs";
+import { accessSync as accessSync4, closeSync as closeSync8, constants as constants7, openSync as openSync8, readSync as readSync3, statSync as statSync10 } from "node:fs";
 import { delimiter, isAbsolute as isAbsolute7, join as join45 } from "node:path";
 var SHIM_MARKER = "# nuf-path-shim: gh";
 var NOT_HANDED2 = /* @__PURE__ */ new Set(["GH_REPO", "GH_HOST"]);
@@ -45092,13 +45352,13 @@ function isShimFile(filePath) {
     if (!st.isFile()) return false;
     accessSync4(filePath, constants7.X_OK);
     if (st.size > SHIM_MAX_BYTES) return false;
-    const fd = openSync7(filePath, "r");
+    const fd = openSync8(filePath, "r");
     try {
       const buf = Buffer.alloc(256);
       const n3 = readSync3(fd, buf, 0, buf.length, 0);
       return buf.subarray(0, n3).toString("utf8").includes(SHIM_MARKER);
     } finally {
-      closeSync7(fd);
+      closeSync8(fd);
     }
   } catch {
     return false;
@@ -47565,14 +47825,14 @@ function boatDriver(world2) {
     try {
       if (type === null) throw new OperatorWait2("vendor-setup-missing", "the pool names no machine size the driver starts");
       const k = await keyOf4(ctx);
-      const files2 = [
+      const files = [
         [MACHINE_FILES.plan, text5],
         [MACHINE_FILES.lines, lines6.text],
         [MACHINE_FILES.run, run3.text],
         [MACHINE_FILES.launcher, launcher3.text]
       ].map(([name, content]) => ({ path: `${NUF_DIR}/${name}`, content }));
-      const bytes = files2.reduce((n3, f) => n3 + Buffer.byteLength(f.content, "utf8"), 0);
-      if (files2.length > CREATE_FILES_MAX || bytes > CREATE_BYTES_MAX) throw new Error(`the machine's files are ${bytes} bytes, past the create's ${CREATE_BYTES_MAX}`);
+      const bytes = files.reduce((n3, f) => n3 + Buffer.byteLength(f.content, "utf8"), 0);
+      if (files.length > CREATE_FILES_MAX || bytes > CREATE_BYTES_MAX) throw new Error(`the machine's files are ${bytes} bytes, past the create's ${CREATE_BYTES_MAX}`);
       const limits = await ask3(ctx, k, { kind: "limits" });
       if (limits.kind === "unreachable") throw new OperatorWait2("vendor-unreachable", limits.why);
       if (limits.kind !== "ok") throw fail3(limits);
@@ -47584,7 +47844,7 @@ function boatDriver(world2) {
       const created = await ask3(ctx, k, {
         kind: "create",
         tag: tag2,
-        body: { type, ttlSeconds: ttl, labels: { [TAG_LABEL]: tag2, [RUN_LABEL]: RUN_LABEL_VALUE }, environment: k.environment, failFast: true, files: files2 }
+        body: { type, ttlSeconds: ttl, labels: { [TAG_LABEL]: tag2, [RUN_LABEL]: RUN_LABEL_VALUE }, environment: k.environment, failFast: true, files }
       });
       if (created.kind !== "ok") {
         const definite = created.kind === "sign-in" || created.kind === "rate-limited" || created.kind === "failed" && [400, 402, 422, 503].includes(created.status ?? 0) || created.kind === "conflict" && created.code === "account_not_ready";
@@ -47688,15 +47948,15 @@ function boatDriver(world2) {
       const copy = m.copy ?? (m.snapshotAvailable === false ? null : await latestSnapshot(ctx, k, m.id));
       const state = await copyState(ctx, k, copy);
       const readable2 = state?.phase === "end" && state.exit === 0;
-      const files2 = {};
+      const files = {};
       for (const w of want) {
         const isLog2 = w.path.startsWith("log/");
         if (copy === null || !readable2 && !isLog2 || w.path.split("/").some((s) => s === "" || s === "." || s === "..")) {
-          files2[w.path] = null;
+          files[w.path] = null;
           continue;
         }
         const got = await readSnapshotFile(ctx, k, copy, `${UP_DIR}/${w.path}`, readLimit(w));
-        files2[w.path] = got === null ? null : heldTo(got.bytes, got.cut, w);
+        files[w.path] = got === null ? null : heldTo(got.bytes, got.cut, w);
       }
       const deadline = timeOf2(m.deadline);
       const createdMs = m.created === null ? NaN : Date.parse(m.created);
@@ -47706,7 +47966,7 @@ function boatDriver(world2) {
       const ended_at = timeOf2(completed);
       const billed = { kind: "unknown", why: "the vendor's usage figure is not documented as final after a stop (design section 9, question 13): the charge is the bound" };
       return {
-        files: files2,
+        files,
         facts: {
           ended,
           billed,
@@ -48026,7 +48286,7 @@ function programRunner(opts = {}) {
 }
 
 // src/adapters/drivers/anvil/tool.ts
-import { chmodSync as chmodSync4, existsSync as existsSync4, lstatSync as lstatSync22, mkdtempSync as mkdtempSync3, readdirSync as readdirSync19, rmSync as rmSync14 } from "node:fs";
+import { chmodSync as chmodSync4, existsSync as existsSync4, lstatSync as lstatSync22, mkdtempSync as mkdtempSync3, readdirSync as readdirSync20, rmSync as rmSync14 } from "node:fs";
 import { join as join46 } from "node:path";
 var isUtcSecond = (t) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(t);
 var BREAKDOWNS = "runner_type,repo,day";
@@ -48125,7 +48385,7 @@ function sweepStaleFolders(root, now2, uid) {
   if (uid === void 0) return;
   let names;
   try {
-    names = readdirSync19(root);
+    names = readdirSync20(root);
   } catch {
     return;
   }
@@ -48312,7 +48572,7 @@ function installAnvilUsage(parameters, stop) {
 }
 
 // src/adapters/secrets/infisical.ts
-import { chmodSync as chmodSync5, closeSync as closeSync8, constants as constants8, fstatSync as fstatSync3, lstatSync as lstatSync23, mkdtempSync as mkdtempSync4, openSync as openSync8, readFileSync as readFileSync20, rmSync as rmSync15 } from "node:fs";
+import { chmodSync as chmodSync5, closeSync as closeSync9, constants as constants8, fstatSync as fstatSync3, lstatSync as lstatSync23, mkdtempSync as mkdtempSync4, openSync as openSync9, readFileSync as readFileSync20, rmSync as rmSync15 } from "node:fs";
 import { tmpdir as tmpdir3, userInfo as userInfo4 } from "node:os";
 import { join as join47 } from "node:path";
 
@@ -48322,21 +48582,21 @@ function programStore(table2, argsOf3, run3) {
   const inFlight2 = /* @__PURE__ */ new Map();
   const generation = /* @__PURE__ */ new Map();
   const genOf = (ref) => generation.get(ref) ?? 0;
-  const refuse4 = (item, c) => ({ ok: false, why: "secret-unavailable", item, case: c });
+  const refuse5 = (item, c) => ({ ok: false, why: "secret-unavailable", item, case: c });
   const read2 = async (ref, place2, program, shape) => {
     const started = genOf(ref);
     let out;
     try {
       out = await run3(program, argsOf3(place2));
     } catch {
-      return refuse4(place2.item, "program-missing");
+      return refuse5(place2.item, "program-missing");
     }
-    if (out.kind === "missing") return refuse4(place2.item, "program-missing");
-    if (out.kind === "timeout") return refuse4(place2.item, "timeout");
-    if (out.kind === "too-long") return refuse4(place2.item, "too-long");
-    if (out.kind === "auth-unavailable") return refuse4(place2.item, "auth-unavailable");
+    if (out.kind === "missing") return refuse5(place2.item, "program-missing");
+    if (out.kind === "timeout") return refuse5(place2.item, "timeout");
+    if (out.kind === "too-long") return refuse5(place2.item, "too-long");
+    if (out.kind === "auth-unavailable") return refuse5(place2.item, "auth-unavailable");
     const judged = judgeStoreOutput(out.code, out.stdout, shape);
-    if (!judged.ok) return refuse4(place2.item, judged.case);
+    if (!judged.ok) return refuse5(place2.item, judged.case);
     const secret = new Secret(place2.item, judged.value);
     if (genOf(ref) === started) kept2.set(ref, secret);
     return { ok: true, secret };
@@ -48344,12 +48604,12 @@ function programStore(table2, argsOf3, run3) {
   return {
     async get(ref, shape) {
       const place2 = Object.hasOwn(table2.references, ref) ? table2.references[ref] : void 0;
-      if (place2 === void 0) return refuse4(ref, "no-reference");
-      if (table2.program === null) return refuse4(place2.item, "program-missing");
-      if (table2.scope_lock !== void 0 && !scopeMatches(place2, table2.scope_lock)) return refuse4(place2.item, "scope-locked");
+      if (place2 === void 0) return refuse5(ref, "no-reference");
+      if (table2.program === null) return refuse5(place2.item, "program-missing");
+      if (table2.scope_lock !== void 0 && !scopeMatches(place2, table2.scope_lock)) return refuse5(place2.item, "scope-locked");
       const have = kept2.get(ref);
       if (have !== void 0) {
-        return fitsShape(have.reveal(), shape) ? { ok: true, secret: have } : refuse4(place2.item, "wrong-shape");
+        return fitsShape(have.reveal(), shape) ? { ok: true, secret: have } : refuse5(place2.item, "wrong-shape");
       }
       let pending = inFlight2.get(ref);
       if (pending === void 0) {
@@ -48361,7 +48621,7 @@ function programStore(table2, argsOf3, run3) {
         inFlight2.set(ref, mine);
       }
       const answer3 = await pending;
-      if (answer3.ok && !fitsShape(answer3.secret.reveal(), shape)) return refuse4(place2.item, "wrong-shape");
+      if (answer3.ok && !fitsShape(answer3.secret.reveal(), shape)) return refuse5(place2.item, "wrong-shape");
       return answer3;
     },
     forget(ref) {
@@ -48447,7 +48707,7 @@ function readLocalIdentityFile(homedir2, uid = process.getuid?.(), defaultHome =
     if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return null;
     if (uid !== void 0 && dirStat.uid !== uid) return null;
     if ((dirStat.mode & 63) !== 0) return null;
-    fd = openSync8(file, constants8.O_RDONLY | constants8.O_NOFOLLOW);
+    fd = openSync9(file, constants8.O_RDONLY | constants8.O_NOFOLLOW);
     const fileStat = fstatSync3(fd);
     if (!fileStat.isFile()) return null;
     if (uid !== void 0 && fileStat.uid !== uid) return null;
@@ -48459,7 +48719,7 @@ function readLocalIdentityFile(homedir2, uid = process.getuid?.(), defaultHome =
   } finally {
     if (fd !== void 0) {
       try {
-        closeSync8(fd);
+        closeSync9(fd);
       } catch {
       }
     }
@@ -48585,14 +48845,14 @@ function infisicalStore(table2, run3 = programRunner({ env: infisicalEnv() }), o
 var installedStore = (table2, keychain) => infisicalStore(table2, void 0, { keychain });
 
 // src/adapters/job-env.ts
-import { closeSync as closeSync9, constants as constants9, fstatSync as fstatSync4, lstatSync as lstatSync24, openSync as openSync9, readFileSync as readFileSync21 } from "node:fs";
+import { closeSync as closeSync10, constants as constants9, fstatSync as fstatSync4, lstatSync as lstatSync24, openSync as openSync10, readFileSync as readFileSync21 } from "node:fs";
 import { dirname as dirname10, join as join48 } from "node:path";
 var ENV_FILE = "config/env.yaml";
 var ENV_LOCAL_FILE = "config/local/env.yaml";
-function layersFor(files2, at3) {
+function layersFor(files, at3) {
   const section = at3.place === "local" ? thisPlatformSection : imagePlatformSection(at3.image);
-  const env = section !== null && Object.hasOwn(files2.platforms, section) ? files2.platforms[section] : {};
-  return { repo: files2.repo, shared: files2.shared, platform: { section, env }, local: files2.local };
+  const env = section !== null && Object.hasOwn(files.platforms, section) ? files.platforms[section] : {};
+  return { repo: files.repo, shared: files.shared, platform: { section, env }, local: files.local };
 }
 var isMap8 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var onlyComments2 = (text5) => text5.split("\n").every((line2) => /^\s*(#.*)?$/.test(line2));
@@ -48637,7 +48897,7 @@ function readEnvFile(nuf, file, local2) {
   } else if (!st.isFile() && !st.isSymbolicLink()) return cannot(`cannot judge: ${path} is not a plain file`);
   let text5;
   try {
-    const fd = openSync9(path, local2 ? constants9.O_RDONLY | constants9.O_NOFOLLOW : constants9.O_RDONLY);
+    const fd = openSync10(path, local2 ? constants9.O_RDONLY | constants9.O_NOFOLLOW : constants9.O_RDONLY);
     try {
       const opened = fstatSync4(fd);
       if (!opened.isFile()) return cannot(`cannot judge: ${path} is not a plain file`);
@@ -48649,7 +48909,7 @@ function readEnvFile(nuf, file, local2) {
       if (opened.size > YAML_LIMITS.bytes) return cannot(`cannot judge: ${path}: larger than ${YAML_LIMITS.bytes} bytes`);
       text5 = readFileSync21(fd, "utf8");
     } finally {
-      closeSync9(fd);
+      closeSync10(fd);
     }
   } catch (e2) {
     return cannot(why2(e2));
@@ -48688,22 +48948,22 @@ function readJobEnvFiles(nuf, repo = {}) {
   };
 }
 function jobEnvView(nuf) {
-  const files2 = readJobEnvFiles(nuf);
-  if ("kind" in files2) return files2;
-  const shared = { ...files2, local: {} };
+  const files = readJobEnvFiles(nuf);
+  if ("kind" in files) return files;
+  const shared = { ...files, local: {} };
   return {
     kind: "yes",
     filesFor: (w) => {
       const layers = layersFor(shared, w.place === "remote" ? { place: "remote", image: w.requires.image } : { place: "local" });
       return { shared: layers.shared, platform: layers.platform };
     },
-    localNames: Object.keys(files2.local)
+    localNames: Object.keys(files.local)
   };
 }
 
 // src/adapters/drivers/local/driver.ts
 import { spawn as spawn5, spawnSync as spawnSync8 } from "node:child_process";
-import { closeSync as closeSync10, lstatSync as lstatSync25, mkdirSync as mkdirSync20, openSync as openSync10, readdirSync as readdirSync20, renameSync as renameSync16, writeFileSync as writeFileSync18 } from "node:fs";
+import { closeSync as closeSync11, lstatSync as lstatSync25, mkdirSync as mkdirSync20, openSync as openSync11, readdirSync as readdirSync21, renameSync as renameSync16, writeFileSync as writeFileSync18 } from "node:fs";
 import { dirname as dirname11, join as join50, resolve as resolve4, sep as sep5 } from "node:path";
 
 // src/core/proc-tag.ts
@@ -48723,7 +48983,7 @@ function parseProcTag(text5) {
 
 // src/adapters/proc-tag.ts
 import { randomBytes as randomBytes2 } from "node:crypto";
-import { linkSync as linkSync6, readFileSync as readFileSync22, unlinkSync as unlinkSync9, writeFileSync as writeFileSync17 } from "node:fs";
+import { linkSync as linkSync6, readFileSync as readFileSync22, unlinkSync as unlinkSync10, writeFileSync as writeFileSync17 } from "node:fs";
 import { join as join49 } from "node:path";
 var FOLDER_ID_FILE = "folder-id";
 function readFolderId(state) {
@@ -48751,7 +49011,7 @@ function folderIdOf(state, random = () => randomBytes2(8).toString("hex")) {
   } catch {
   } finally {
     try {
-      unlinkSync9(tmp);
+      unlinkSync10(tmp);
     } catch {
     }
   }
@@ -48961,7 +49221,7 @@ function makeMacDriver(config) {
       writeJson(dir, RUN_FILES.launch, { job: job.id, pgid: null, started: null, launched_ms });
       const tag2 = (config.procTag ?? ((role) => procTagOf(dirname11(root), role)))("step-runner");
       const env = { ...jobEnv(config.env, config.jobEnvExtra ?? []), NUF_JOB: job.id, ...tag2 === null ? {} : { [PROC_VARIABLE]: tag2 } };
-      const fd = openSync10(join50(dir, RUN_FILES.heavy), "a");
+      const fd = openSync11(join50(dir, RUN_FILES.heavy), "a");
       const named3 = config.installed === true ? [] : ["--folder", config.folder];
       const tagged = tag2 === null ? [] : [PROC_FLAG, tag2];
       const runJob2 = [...config.nuf, ...tagged, "run-job", ...named3, "--manifest", join50(dir, RUN_FILES.job), "--workload", job.workload, "--out", dir];
@@ -48980,7 +49240,7 @@ function makeMacDriver(config) {
           child.once("error", (e2) => fail3(e2));
         });
       } finally {
-        closeSync10(fd);
+        closeSync11(fd);
       }
       child.unref();
       const pgid = child.pid;
@@ -49019,10 +49279,10 @@ function makeMacDriver(config) {
     async fetch(_ctx, handle2, want) {
       const h = own2(decodeMacHandle(handle2));
       if (h === null) throw new Error("the local driver: no such run");
-      const files2 = {};
-      for (const w of want) files2[w.path] = readHeld(h.dir, w.path, w.max_bytes, w.keep);
+      const files = {};
+      for (const w of want) files[w.path] = readHeld(h.dir, w.path, w.max_bytes, w.keep);
       const ended = endedAtOf(h.dir);
-      return { files: files2, facts: { ended: "finished", billed: { kind: "unknown", why: "the local machine is never charged" }, ...ended === null ? {} : { ended_at: ended } } };
+      return { files, facts: { ended: "finished", billed: { kind: "unknown", why: "the local machine is never charged" }, ...ended === null ? {} : { ended_at: ended } } };
     },
     async report(_ctx, handle2) {
       const h = own2(decodeMacHandle(handle2));
@@ -49045,7 +49305,7 @@ function makeMacDriver(config) {
       const problems = [];
       let names = [];
       try {
-        names = readdirSync20(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name).sort();
+        names = readdirSync21(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name).sort();
       } catch {
       }
       const known = scan();
@@ -49084,7 +49344,7 @@ function makeMacDriver(config) {
     async list(_ctx) {
       let names = [];
       try {
-        names = readdirSync20(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name).sort();
+        names = readdirSync21(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name).sort();
       } catch (e2) {
         if (e2.code !== "ENOENT") throw new Error(`the local driver cannot read its runs folder: ${withoutTokens(e2 instanceof Error ? e2.message : String(e2))}`);
       }
@@ -49205,7 +49465,7 @@ function queueTextOf(heavyPath, env) {
 import { join as join52 } from "node:path";
 
 // src/adapters/own-slots.ts
-import { linkSync as linkSync7, mkdirSync as mkdirSync21, readdirSync as readdirSync21, readFileSync as readFileSync23, statSync as statSync11, unlinkSync as unlinkSync10, writeFileSync as writeFileSync19 } from "node:fs";
+import { linkSync as linkSync7, mkdirSync as mkdirSync21, readdirSync as readdirSync22, readFileSync as readFileSync23, statSync as statSync11, unlinkSync as unlinkSync11, writeFileSync as writeFileSync19 } from "node:fs";
 import { join as join51 } from "node:path";
 var slotFile = (dir, slot3) => join51(dir, `slot-${slot3}.json`);
 function holderOf(file) {
@@ -49233,17 +49493,17 @@ function link(dir, slot3, me) {
     throw e2;
   } finally {
     try {
-      unlinkSync10(tmp);
+      unlinkSync11(tmp);
     } catch {
     }
   }
 }
 var TEMPORARY_LEFT_MS = 6e4;
 function sweepTemporaries(dir, now2 = Date.now()) {
-  for (const name of readdirSync21(dir)) {
+  for (const name of readdirSync22(dir)) {
     if (!/^\.slot-\d+\..*\.tmp$/.test(name)) continue;
     try {
-      if (now2 - statSync11(join51(dir, name)).mtimeMs > TEMPORARY_LEFT_MS) unlinkSync10(join51(dir, name));
+      if (now2 - statSync11(join51(dir, name)).mtimeMs > TEMPORARY_LEFT_MS) unlinkSync11(join51(dir, name));
     } catch {
     }
   }
@@ -49270,7 +49530,7 @@ async function tryOwnSlot(dir, count4, me, tools) {
       }
       if (h === "unread" || h !== null && tools.alive(h)) continue;
       try {
-        unlinkSync10(slotFile(dir, slot3));
+        unlinkSync11(slotFile(dir, slot3));
       } catch (e2) {
         if (e2.code !== "ENOENT") continue;
       }
@@ -49285,7 +49545,7 @@ function releaseOwnSlot(dir, slot3, me) {
   const h = holderOf(slotFile(dir, slot3));
   if (h === null || h === "none" || h === "unread" || h.pid !== me.pid || h.started !== me.started || h.job !== me.job) return;
   try {
-    unlinkSync10(slotFile(dir, slot3));
+    unlinkSync11(slotFile(dir, slot3));
   } catch {
   }
 }
@@ -51067,6 +51327,9 @@ var STATUS_FIELDS = {
   note: strOrNull
 };
 var status = obj3({ ...STATUS_FIELDS, settings: settingsRecord, followed_unverified: bool }, Object.keys(STATUS_FIELDS));
+var reportStep = obj3({ name: str4, exit: { type: ["integer", "null"] }, time_s: int });
+var stagesMs = obj3(Object.fromEntries(STAGES.map((stage) => [stage, { type: ["integer", "null"] }])));
+var judgedRepository = obj3({ repo: str4, key: str4, remote: str4, project: str4, type: str4, path: str4, folder: str4, base_branch: str4, base_commit: str4 });
 var unclaimedRow = obj3({
   job: str4,
   stream: str4,
@@ -51250,7 +51513,8 @@ var COMMANDS = [
       cls: "follow-up",
       summary: "submit a job request and move on: answers the job id and the exact command that follows it, which the caller runs in the background (--dry-run is the estimate: each pool's expected cost, or undetermined, the placement the job would get and why each other pool was filtered out; it starts and writes nothing, and exits as a submit would for that placement)",
       // a taken request answers `job`, `how`, `status` and `follow`; one refused before a job exists answers its `state` and `reasons`;
-      // a dry run answers `dry_run` with what it checked and `estimate` (the pools and the placement)
+      // a dry run answers `dry_run` with what it checked and `estimate` (the pools and the placement). `repositories` is on a dry run's
+      // answer, and on its refusal once the base copies were read: each with `base_commit`, the copy it was judged against (n-uf/nuf#295)
       result: obj3({
         job: str4,
         how: { type: "string", enum: ["new", "held", "joined", "reused"] },
@@ -51259,7 +51523,7 @@ var COMMANDS = [
         state: { type: "string", enum: ["did-not-run"] },
         reasons: list(obj3({ code: str4, field: str4, message: str4 })),
         dry_run: bool,
-        repositories: list(open),
+        repositories: list(judgedRepository),
         repo_env: open,
         ledger_rules: { type: "string", enum: ["not-judged"] },
         ledger_rules_judged: strs2,
@@ -51371,7 +51635,10 @@ var COMMANDS = [
           source: { type: "string", enum: ["driver", "cache", "own-count"] },
           age_s: int,
           reading: { type: "object" }
-        }))
+        })),
+        // once the job's report is stored: the time per stage, and the steps' exits and times (left out when it names none)
+        stages_ms: stagesMs,
+        steps: list(reportStep)
       }, ["status", "orphaned", "step", "elapsed_s", "usual_s", "finish_at", "bridge", "cost", "vendor_runs", "refs", "readings"])
     },
     { args: [JOB_ID], hot: true, examples: ["job show j-20261125-101500-a1b2c3"] }
@@ -51393,7 +51660,8 @@ var COMMANDS = [
       cls: "read",
       summary: "every job with its state and pool, whether the controller is paused (each open hold: its id, who opened it, why and since when), and the job labs the runs in flight keep",
       result: obj3({
-        jobs: list(open),
+        // a job that ended with step timings recorded has its `steps`; the rest of a row is as `status` and the pool fields give it
+        jobs: list(obj3({ steps: list(reportStep) }, [])),
         holds: list(obj3({ id: str4, by: str4, why: str4, at: str4 })),
         notes: strs2,
         job_labs: list(obj3({ job: str4, port: int, pgid: int, state: { type: "string", enum: ["up", "gone", "changed"] } })),
@@ -52646,10 +52914,10 @@ var count3 = (call3, name) => {
 };
 var has = (call3, name) => call3.flags.get(name) === true;
 var ok = (result, more = {}) => ({ exit: 0, result, ...more });
-var refuse3 = (exit, code, message2, more = {}) => ({ exit, why: { code, message: message2 }, ...more });
-var usage = (message2, hint2 = null) => refuse3(64, "usage", message2, { hint: hint2 });
-var unknownName = (message2, hint2 = null) => refuse3(64, "unknown-name", message2, { hint: hint2 });
-var cannotJudge2 = (message2, more = {}) => refuse3(2, "cannot-judge", message2, more);
+var refuse4 = (exit, code, message2, more = {}) => ({ exit, why: { code, message: message2 }, ...more });
+var usage = (message2, hint2 = null) => refuse4(64, "usage", message2, { hint: hint2 });
+var unknownName = (message2, hint2 = null) => refuse4(64, "unknown-name", message2, { hint: hint2 });
+var cannotJudge2 = (message2, more = {}) => refuse4(2, "cannot-judge", message2, more);
 function fromOutcome(outcome, stdout, more = {}) {
   const lines6 = (stdout ?? "").split("\n").filter((l, i, all) => !(l === "" && i === all.length - 1));
   if (outcome.kind === "yes") return ok({ lines: lines6 }, more);
@@ -52657,20 +52925,20 @@ function fromOutcome(outcome, stdout, more = {}) {
   return { exit: outcome.kind === "no" ? 1 : 2, result: { lines: lines6 }, why: { code, message: outcome.why }, ...more };
 }
 var asCannot = (c, more = {}) => isLatched(c) ? latchedReply(c, more) : isProposed(c) ? proposedReply(c, more) : cannotJudge2(c.why, more);
-var proposedReply = (c, more = {}) => refuse3(3, "held", c.why, { hint: hint("policy", null), ...more });
+var proposedReply = (c, more = {}) => refuse4(3, "held", c.why, { hint: hint("policy", null), ...more });
 function latchedReply(c, more = {}) {
   const { latch } = c.estop;
   const shown2 = find("estop", null)?.status === "built" ? hint("estop", null) : null;
-  return refuse3(3, "estop-latched", refusalText(latch, localTime(latch.at)), { hint: shown2, ...more });
+  return refuse4(3, "estop-latched", refusalText(latch, localTime(latch.at)), { hint: shown2, ...more });
 }
 
 // src/cli/env.ts
 var LOCAL_SHOWN = `(set in ${ENV_LOCAL_FILE})`;
 var ENV = async (call3) => {
   const folder = here(call3);
-  const files2 = readJobEnvFiles(folder.nuf);
-  if ("kind" in files2) return asCannot(files2);
-  const layers = layersFor(files2, { place: "local" });
+  const files = readJobEnvFiles(folder.nuf);
+  if ("kind" in files) return asCannot(files);
+  const layers = layersFor(files, { place: "local" });
   const data2 = loadStageBData(folder);
   const notes = [REPO_ENV_NOTE];
   if (data2.kind === "cannot") notes.push(`the names passed through from the caller are not known: ${data2.why}`);
@@ -52690,11 +52958,11 @@ var ENV_RUN = async (call3) => {
   const argv = call3.raw.slice(stop + 1);
   if (argv.length === 0) return usage("env run needs a command after --");
   if (call3.args.length !== argv.length) return usage("env run takes nothing before -- but its flags: put the command after --");
-  const files2 = readJobEnvFiles(folder.nuf);
-  if ("kind" in files2) return asCannot(files2);
+  const files = readJobEnvFiles(folder.nuf);
+  if ("kind" in files) return asCannot(files);
   const env = {};
   for (const [k, v] of Object.entries(call3.env)) if (v !== void 0) env[k] = v;
-  const merged = envRunEnv(env, layersFor(files2, { place: "local" }));
+  const merged = envRunEnv(env, layersFor(files, { place: "local" }));
   const end = await (call3.io.runCommand ?? runCommand)(argv, { env: merged.value, cwd: call3.io.cwd });
   if ("error" in end) return cannotJudge2(`${end.error}; nothing ran`);
   return { exit: 0, passthrough: end.code };
@@ -52963,9 +53231,9 @@ var POLICY_CHANGE = async (call3) => {
     const short3 = hash.slice(0, SHORT);
     const typed2 = call3.io.terminal === void 0 ? null : await call3.io.terminal(adoptPrompt(short3, last === null ? null : last.hash.slice(0, SHORT), by2, roots.entries, previousRoots, warnings));
     if (typed2 === null) {
-      return refuse3(1, "not-confirmed", `standard input is not a terminal: an adoption is typed in the operator's own terminal, with the Policy's hash typed back; nothing was adopted, and ${WAITS_ON_OPERATOR}`, { hint: hint("policy", null) });
+      return refuse4(1, "not-confirmed", `standard input is not a terminal: an adoption is typed in the operator's own terminal, with the Policy's hash typed back; nothing was adopted, and ${WAITS_ON_OPERATOR}`, { hint: hint("policy", null) });
     }
-    if (typed2.trim() !== short3) return refuse3(1, "not-confirmed", `the hash typed back is not the Policy's (${short3}): nothing was adopted`, { hint: hint("policy", null) });
+    if (typed2.trim() !== short3) return refuse4(1, "not-confirmed", `the hash typed back is not the Policy's (${short3}): nothing was adopted`, { hint: hint("policy", null) });
   }
   const seen2 = last === null ? null : last.hash;
   const seenAct = last === null ? null : actIdOf(last);
@@ -53235,7 +53503,7 @@ function boundedStop(deps, installed) {
 }
 
 // src/adapters/breaker-files.ts
-import { chmodSync as chmodSync6, closeSync as closeSync11, linkSync as linkSync8, lstatSync as lstatSync26, mkdirSync as mkdirSync22, openSync as openSync11, renameSync as renameSync17, unlinkSync as unlinkSync11, utimesSync, writeFileSync as writeFileSync20, writeSync as writeSync2 } from "node:fs";
+import { chmodSync as chmodSync6, closeSync as closeSync12, linkSync as linkSync8, lstatSync as lstatSync26, mkdirSync as mkdirSync22, openSync as openSync12, renameSync as renameSync17, unlinkSync as unlinkSync12, utimesSync, writeFileSync as writeFileSync20, writeSync as writeSync2 } from "node:fs";
 import { join as join59 } from "node:path";
 var BREAKER_DIR = "cache";
 var BREAKER_CACHE_FILE = "breaker.json";
@@ -53330,7 +53598,7 @@ function writeCacheFile(folder, name, text5, what) {
     if (isLink4(dir) || isLink4(file)) return `${dir} holds a link`;
     mkdirSync22(dir, { recursive: true, mode: 448 });
     try {
-      unlinkSync11(tmp);
+      unlinkSync12(tmp);
     } catch {
     }
     writeFileSync20(tmp, text5, { flag: "wx", mode: 384 });
@@ -53338,7 +53606,7 @@ function writeCacheFile(folder, name, text5, what) {
     return null;
   } catch (e2) {
     try {
-      unlinkSync11(tmp);
+      unlinkSync12(tmp);
     } catch {
     }
     const code = e2.code;
@@ -53353,11 +53621,11 @@ function relayOf2(v) {
   if (v === null) return null;
   if (!isPlainObject(v)) return void 0;
   if (text4(v["unread"])) return { unread: v["unread"] };
-  const files2 = v["files"];
+  const files = v["files"];
   const missing2 = v["missing"] ?? [];
-  if (!text4(v["default_branch"]) || !texts(v["not_guarded"]) || !texts(missing2) || !Array.isArray(files2)) return void 0;
+  if (!text4(v["default_branch"]) || !texts(v["not_guarded"]) || !texts(missing2) || !Array.isArray(files)) return void 0;
   const fs = [];
-  for (const f of files2) {
+  for (const f of files) {
     if (!isPlainObject(f) || !text4(f["file"]) || !texts(f["refused"])) return void 0;
     fs.push({ file: f["file"], refused: f["refused"] });
   }
@@ -53433,9 +53701,9 @@ function writeRelayFindings(folder, findings) {
   }
   return writeCacheFile(folder, RELAY_CACHE_FILE, out, "the relay findings");
 }
-function planOf2(dir, files2) {
+function planOf2(dir, files) {
   const plan = [];
-  for (const f of files2) {
+  for (const f of files) {
     const file = join59(dir, f.path);
     if (isLink4(file)) return { cannot: `${file} is a link, which is never written through` };
     const there = readBounded(file, f.bytes.length + 1);
@@ -53444,18 +53712,18 @@ function planOf2(dir, files2) {
   }
   return plan;
 }
-function planRelayFiles(dir, files2) {
+function planRelayFiles(dir, files) {
   try {
-    const plan = planOf2(dir, files2);
+    const plan = planOf2(dir, files);
     return "cannot" in plan ? plan : plan.map((p) => ({ path: p.path, outcome: p.outcome }));
   } catch (e2) {
     const code = e2.code;
     return { cannot: `the files under ${dir} could not be read${typeof code === "string" ? ` (${code})` : ""}` };
   }
 }
-function writeRelayFiles(dir, files2, force) {
+function writeRelayFiles(dir, files, force) {
   try {
-    const plan = planOf2(dir, files2);
+    const plan = planOf2(dir, files);
     if ("cannot" in plan) return plan;
     if (!force && plan.some((p) => p.outcome === "differs")) return plan.filter((p) => p.outcome === "differs").map((p) => ({ path: p.path, outcome: "differs" }));
     for (const p of plan) {
@@ -53513,7 +53781,7 @@ function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms =
   const make = () => {
     let fd;
     try {
-      fd = openSync11(file, "wx", 384);
+      fd = openSync12(file, "wx", 384);
     } catch (e2) {
       if (e2.code === "EEXIST") return null;
       return { kind: "cannot", why: `the breaker's lock could not be made: ${e2.code ?? "an error"}` };
@@ -53522,7 +53790,7 @@ function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms =
       writeSync2(fd, `${JSON.stringify({ pid })}
 `);
     } finally {
-      closeSync11(fd);
+      closeSync12(fd);
     }
     let released = false;
     return {
@@ -53541,7 +53809,7 @@ function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms =
         released = true;
         if (holderOf2(file) !== pid) return;
         try {
-          unlinkSync11(file);
+          unlinkSync12(file);
         } catch {
         }
       }
@@ -53571,13 +53839,13 @@ function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms =
     } catch {
     }
     try {
-      unlinkSync11(aside);
+      unlinkSync12(aside);
     } catch {
     }
     return { kind: "busy", why: `${moved}, so this one exits at once` };
   }
   try {
-    unlinkSync11(aside);
+    unlinkSync12(aside);
   } catch {
   }
   return make() ?? { kind: "busy", why: "another breaker check took the lock just now, so this one exits at once" };
@@ -54180,6 +54448,9 @@ function buildShowBody(call3, state, records, id2, g, policy) {
   const recordedPool = preserveRecordedPool(normalizedPool, rawPools, true);
   const recordedProvider = curMoney?.spend?.provider ?? curMoney?.reservation?.provider ?? rawPools?.provider ?? (run3 === void 0 ? null : state.recorded_providers?.get(run3.id) ?? null);
   const identity = resolveJobIdentity(policy, { pool: recordedPool, provider: recordedProvider }, INSTALLED_DRIVERS);
+  const stored = run3 !== void 0 && run3.ended !== null ? readReport(stateOf(here(call3)), run3.key, run3.id) : null;
+  const report = stored !== null && stored.kind === "yes" ? stored.report : null;
+  const steps = report?.steps ?? run3?.ended?.steps;
   return displayOf(call3, state.frame).show({
     status: status2,
     recorded_pool: identity.recorded_pool,
@@ -54194,6 +54465,8 @@ function buildShowBody(call3, state, records, id2, g, policy) {
     elapsed_s: g.elapsed_min === null ? null : Math.round(g.elapsed_min * 60),
     usual_s: Math.round(g.usual_min * 60),
     finish_at: g.finish_at,
+    ...report === null ? {} : { stages_ms: report.stages_ms },
+    ...steps === void 0 || steps.length === 0 ? {} : { steps },
     // what the old tool said to the check bridge about this job (a refusal as it said it): the acts that name it
     bridge: records.flatMap((r) => r.event === "bridge-guard" && r.job === id2 ? [{ job: r.job, item: r.item, sha: r.sha, checks: r.checks, result: r.result, reply: r.reply, by: r.by ?? null, at: r.at }] : [])
   }, { finish_at: "rec", bridge: [{ at: "rec" }] });
@@ -54208,7 +54481,8 @@ function buildListBody(call3, state, records, policy, includeBreaker) {
     const recordedPool = preserveRecordedPool(normalizedPool, rawEntry, true);
     const recordedProvider = curMoney?.spend?.provider ?? curMoney?.reservation?.provider ?? rawEntry?.provider ?? (entry === void 0 ? null : state.recorded_providers?.get(entry.id) ?? null);
     const identity = resolveJobIdentity(policy, { pool: recordedPool, provider: recordedProvider }, INSTALLED_DRIVERS);
-    return { ...r, recorded_pool: identity.recorded_pool, recorded_provider: identity.recorded_provider, identity };
+    const steps = entry?.ended?.steps;
+    return { ...r, recorded_pool: identity.recorded_pool, recorded_provider: identity.recorded_provider, identity, ...steps === void 0 || steps.length === 0 ? {} : { steps } };
   });
   const notes = [
     ...(policy === null ? state.overspends : uncleared(state, policy.billing_systems)).map(
@@ -54268,7 +54542,7 @@ var LIST = async (call3) => {
 function refusedFor(deps, by2, what, requester) {
   if (mayStopOthers(deps, by2) || requester !== null && by2 === requester) return null;
   const who = requester === null ? `only the jobs desk (${deps.data.desk}) may ${what}` : `${what} is ${requester}'s; only the requester or the jobs desk (${deps.data.desk}) may`;
-  return refuse3(1, "refused", `${by2} is refused: ${who}`);
+  return refuse4(1, "refused", `${by2} is refused: ${who}`);
 }
 var stopEvents = (state, id2) => {
   const e2 = currentOf(state, id2);
@@ -54493,7 +54767,7 @@ ${open2}${rows(b["ended"]).map((s) => statusLine(s)).join("")}${(b["problems"] ?
 
 // src/adapters/usage-reads.ts
 import { createHash as createHash22 } from "node:crypto";
-import { linkSync as linkSync9, lstatSync as lstatSync27, mkdirSync as mkdirSync23, readFileSync as readFileSync28, renameSync as renameSync18, unlinkSync as unlinkSync12, writeFileSync as writeFileSync21 } from "node:fs";
+import { linkSync as linkSync9, lstatSync as lstatSync27, mkdirSync as mkdirSync23, readFileSync as readFileSync28, renameSync as renameSync18, unlinkSync as unlinkSync13, writeFileSync as writeFileSync21 } from "node:fs";
 import { join as join60 } from "node:path";
 
 // src/adapters/usage-stops.ts
@@ -54666,14 +54940,14 @@ function writeUsageCache(state, providers, stops, canCommit) {
     const tmp = join60(dir, `${USAGE_CACHE_FILE}.${process.pid}.${++cacheTmpSeq}.tmp`);
     try {
       try {
-        unlinkSync12(tmp);
+        unlinkSync13(tmp);
       } catch {
       }
       writeFileSync21(tmp, `${JSON.stringify({ version: VERSION, providers, ...stops.length === 0 ? {} : { stops } }, null, 2)}
 `, { flag: "wx", mode: 384 });
       if (canCommit !== void 0 && !canCommit()) {
         try {
-          unlinkSync12(tmp);
+          unlinkSync13(tmp);
         } catch {
         }
         return false;
@@ -54681,7 +54955,7 @@ function writeUsageCache(state, providers, stops, canCommit) {
       renameSync18(tmp, file);
     } catch (error) {
       try {
-        unlinkSync12(tmp);
+        unlinkSync13(tmp);
       } catch {
       }
       throw error;
@@ -54724,7 +54998,7 @@ function modifyUsageCacheSync(state, mutator) {
           linked = true;
         } finally {
           try {
-            unlinkSync12(tmpLock);
+            unlinkSync13(tmpLock);
           } catch {
           }
         }
@@ -54772,7 +55046,7 @@ function modifyUsageCacheSync(state, mutator) {
             const aside = join60(dir, `.stale-usage-lock.${process.pid}.${++lockTmpSeq}.tmp`);
             try {
               renameSync18(lockFile, aside);
-              unlinkSync12(aside);
+              unlinkSync13(aside);
             } catch {
             }
           }
@@ -54810,7 +55084,7 @@ function modifyUsageCacheSync(state, mutator) {
   } finally {
     if (ownsLock()) {
       try {
-        unlinkSync12(lockFile);
+        unlinkSync13(lockFile);
       } catch {
       }
     }
@@ -55924,7 +56198,7 @@ var FOLLOW = async (call3) => {
     held: `${s.job} is paused and its time is up; nothing is wrong, and it goes on when the hold ends`,
     "waits-on-operator": `${s.job} waits for the operator: ${s.wait?.reason ?? "?"}; nothing is wrong, and it goes on once that is fixed`
   }[answer3.why];
-  return refuse3(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", s.job) });
+  return refuse4(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", s.job) });
 };
 var FOLLOW_HANDLERS = { "job follow": FOLLOW };
 var EVENT_TIMES = { events: [{ at: "rec" }] };
@@ -55994,7 +56268,7 @@ var CLAIM = async (call3) => {
   const refused6 = judgements.find((j) => j.judge === "not-holder" || j.judge === "not-done");
   if (refused6 !== void 0) {
     const message2 = refused6.judge === "not-holder" ? `${by2} does not hold ${refused6.id}: only a stream that holds the job may claim its result` : `${refused6.id} is not done yet: only a done job's result can be claimed`;
-    return refuse3(1, "refused", message2, { hint: hint("job", "show", refused6.id) });
+    return refuse4(1, "refused", message2, { hint: hint("job", "show", refused6.id) });
   }
   const existingAct = (id2) => {
     const run3 = currentOf(l.state, id2);
@@ -56020,7 +56294,7 @@ var CLAIM = async (call3) => {
     if (r.claim === "unknown") return unknownName(`no job ${id2} in the ledger`, hint("job", "list"));
     if (r.claim === "not-holder" || r.claim === "not-done") {
       const message2 = r.claim === "not-holder" ? `${by2} does not hold ${id2}: only a stream that holds the job may claim its result` : `${id2} is not done yet: only a done job's result can be claimed`;
-      return refuse3(1, "refused", message2, { hint: hint("job", "show", id2) });
+      return refuse4(1, "refused", message2, { hint: hint("job", "show", id2) });
     }
     claims.push({ job: id2, status: r.claim });
     if (r.claim === "already") {
@@ -56148,7 +56422,7 @@ var RECONCILE_RENDERERS = {
 };
 
 // src/adapters/request-source.ts
-import { closeSync as closeSync12, constants as constants11, fstatSync as fstatSync5, openSync as openSync12, readSync as readSync4 } from "node:fs";
+import { closeSync as closeSync13, constants as constants11, fstatSync as fstatSync5, openSync as openSync13, readSync as readSync4 } from "node:fs";
 import { resolve as resolve6 } from "node:path";
 var STANDARD_INPUT = "-";
 var CHUNK = 16 * 1024;
@@ -56191,7 +56465,7 @@ function readRequestText(source, cwd, max, stdin = 0) {
   const path = resolve6(cwd, source);
   let fd;
   try {
-    fd = openSync12(path, constants11.O_RDONLY | constants11.O_NONBLOCK);
+    fd = openSync13(path, constants11.O_RDONLY | constants11.O_NONBLOCK);
   } catch (error) {
     const code = error.code;
     return code === "ENOENT" || code === "ENOTDIR" || code === "EISDIR" ? { kind: "missing", why: "no such request file" } : { kind: "cannot", why: `cannot judge: the request file could not be opened (${typeof code === "string" ? code : "error"})` };
@@ -56202,7 +56476,7 @@ function readRequestText(source, cwd, max, stdin = 0) {
   } catch (error) {
     return { kind: "cannot", why: `cannot judge: the request file could not be read (${error.code ?? "error"})` };
   } finally {
-    closeSync12(fd);
+    closeSync13(fd);
   }
 }
 
@@ -56215,11 +56489,11 @@ function followCommand(job, by2) {
   return [COMMAND, row.noun, row.verb, shellWord2(job), "--by", shellWord2(by2)].join(" ");
 }
 function refused5(r) {
-  const result = { state: "did-not-run", reasons: r.reasons };
+  const result = { state: r.state, reasons: r.reasons, ...r.repositories === void 0 ? {} : { repositories: r.repositories } };
   if (r.exit === 64 && r.reasons.length > 0 && r.reasons.every((x) => x.code === "removed-spelling")) {
-    return refuse3(64, "removed-spelling", r.why, { result, hint: r.reasons.map((x) => x.message).join("; ") });
+    return refuse4(64, "removed-spelling", r.why, { result, hint: r.reasons.map((x) => x.message).join("; ") });
   }
-  return r.exit === 64 ? refuse3(64, "usage", r.why, { result, hint: helpHint("job", "submit") }) : refuse3(1, "refused", r.why, { result });
+  return r.exit === 64 ? refuse4(64, "usage", r.why, { result, hint: helpHint("job", "submit") }) : refuse4(1, "refused", r.why, { result });
 }
 var SUBMIT = async (call3) => {
   const by2 = flag(call3, "--by");
@@ -56241,7 +56515,7 @@ var SUBMIT = async (call3) => {
       const result_ = { dry_run: true, ...result };
       if (answer3.why === null) return { exit: 0, result: result_ };
       const text5 = r.estimate.answer.kind === "refuse" ? r.estimate.answer.why : r.estimate.answer.kind === "wait" ? r.estimate.answer.why : "";
-      return refuse3(answer3.exit, answer3.why, `a submit would ${answer3.why === "refused" ? "be refused" : "wait for the operator"}: ${text5}; nothing was written or started`, { result: result_ });
+      return refuse4(answer3.exit, answer3.why, `a submit would ${answer3.why === "refused" ? "be refused" : "wait for the operator"}: ${text5}; ${baseCopyNote(r.repositories)}; nothing was written or started`, { result: result_ });
     }
     case "refused":
       return refused5(r);
@@ -56251,20 +56525,25 @@ var SUBMIT = async (call3) => {
       const result = { job: r.job, how: r.how, status: r.status, follow: followCommand(r.job, by2) };
       if (answer3.exit === 0 || answer3.why === null) return { exit: 0, result };
       const message2 = answer3.why === "refused" ? `${r.job} was refused: ${r.status.outcome?.kind === "did-not-run" ? r.status.outcome.why : "a rule said no"}` : `${r.job} waits for the operator: ${r.status.wait?.reason ?? "?"}; nothing is wrong, and it goes on once that is fixed`;
-      return refuse3(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", r.job) });
+      return refuse4(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", r.job) });
     }
   }
 };
 var SUBMIT_HANDLERS = { "job submit": SUBMIT };
-var refusedLines = (b) => (b["reasons"] ?? []).map((x) => `${oneLine(`refused  ${x.code}  ${x.field}: ${x.message}`)}
-`).join("");
+function baseLine(b) {
+  const repositories = b["repositories"] ?? [];
+  return repositories.length === 0 ? "" : `${oneLine(baseCopyNote(repositories))}
+`;
+}
+var refusedLines = (b) => `${(b["reasons"] ?? []).map((x) => `${oneLine(`refused  ${x.code}  ${x.field}: ${x.message}`)}
+`).join("")}${baseLine(b)}`;
 function dryLines(b) {
   const estimate2 = b["estimate"];
   const pools = estimate2.pools.map((p) => `${oneLine(`pool ${p.pool}  expected ${String(p.minutes)} min, ${String(p.usd)} USD  worst case ${p.worst_usd} USD${p.removed.length === 0 ? "" : `  removed by ${p.removed.map((r) => r.filter).join(", ")}`}`)}
 `);
   const a = estimate2.answer;
   const would = a.kind === "placed" ? a.place === "local" ? "placed on the local machine" : `placed on ${String(a.pool)}: ${String(a.reason)}` : `${a.kind}${a.cause === void 0 ? "" : ` ${a.cause}`}: ${String(a.why ?? "")}`;
-  return `${refusedLines(b)}${pools.join("")}${oneLine(`would be ${would}`)}
+  return `${baseLine(b)}${pools.join("")}${oneLine(`would be ${would}`)}
 `;
 }
 var SUBMIT_RENDERERS = {
@@ -56433,7 +56712,7 @@ function forecastOf(input) {
   for (const p of policy.pools) for (const lid of p.legacy_ids ?? []) poolAliases2.set(lid, p.id);
   const price = new Map(policy.pools.filter((p) => p.billing_system === provider && p.usd_per_min > 0).map((p) => [p.id, p.usd_per_min]));
   const inWindow = inWindowOf(now2, days, state.frame);
-  const usual = new Map(measuredUsual(state, poolAliases2).map((u) => [`${u.app}\0${u.workload}\0${u.pool}`, u.minutes]));
+  const usual = new Map(measuredUsual(state, poolAliases2).map((u) => [`${u.app}\0${u.workload}\0${u.work ?? ""}\0${u.pool}`, u.minutes]));
   let runs = 0;
   let usd4 = 0;
   for (const id2 of state.order) {
@@ -56442,7 +56721,8 @@ function forecastOf(input) {
     const startedPool = poolAliases2.get(e2.started_pool) ?? e2.started_pool;
     const rate = price.get(startedPool);
     if (rate === void 0) continue;
-    const minutes2 = usual.get(`${e2.app}\0${e2.workload}\0${startedPool}`) ?? e2.reservation?.minutes ?? null;
+    const work = e2.declaration === null ? "" : workKeyOf(e2.declaration.steps) ?? "";
+    const minutes2 = usual.get(`${e2.app}\0${e2.workload}\0${work}\0${startedPool}`) ?? e2.reservation?.minutes ?? null;
     if (minutes2 === null) continue;
     runs++;
     usd4 += minutes2 * rate;
@@ -56922,7 +57202,7 @@ function poolFacts(policy, records, now2, machine = null, offset_s = 0, bounds =
       ...p.max_at_once === void 0 ? {} : { max_at_once: p.max_at_once },
       ...bounds.has(p.id) ? { controller_absent: bounds.get(p.id) } : {},
       in_flight: flying.filter((e2) => e2.started_pool !== null && known.has(e2.started_pool)).length,
-      usual_minutes: usual.filter((u) => u.pool === p.id).map((u) => ({ app: u.app, workload: u.workload, minutes: u.minutes })).sort((a, b) => a.app.localeCompare(b.app) || a.workload.localeCompare(b.workload))
+      usual_minutes: usual.filter((u) => u.pool === p.id).map((u) => ({ app: u.app, workload: u.workload, ...u.work === void 0 ? {} : { work: u.work }, minutes: u.minutes })).sort((a, b) => a.app.localeCompare(b.app) || a.workload.localeCompare(b.workload) || (a.work ?? "").localeCompare(b.work ?? ""))
     };
   });
   const overspent = uncleared(state, policy.billing_systems);
@@ -57294,7 +57574,7 @@ var cents = (a, b) => isUsd(a) && isUsd(b) ? String(roundCents(usdOf(addMicros(m
 function poolDetail(p) {
   const usual = p.usual_minutes ?? [];
   const bound = p.controller_absent === void 0 ? [] : [`  ${oneLine(p.controller_absent.line)}`];
-  const running2 = !(p.in_flight > 0) && usual.length === 0 ? [] : [`  ${p.in_flight ?? 0} in flight${usual.length === 0 ? "" : `; usual minutes: ${usual.map((u) => `${u.app}/${u.workload} ${nice(u.minutes)}`).join(", ")}`}`];
+  const running2 = !(p.in_flight > 0) && usual.length === 0 ? [] : [`  ${p.in_flight ?? 0} in flight${usual.length === 0 ? "" : `; usual minutes: ${usual.map((u) => `${u.app}/${u.workload}${u.work === void 0 ? "" : ` (${u.work})`} ${nice(u.minutes)}`).join(", ")}`}`];
   return [...running2, ...bound].join("\n");
 }
 function providerLine(p) {
@@ -57421,12 +57701,12 @@ import { readFileSync as readFileSync31 } from "node:fs";
 import { dirname as dirname13, isAbsolute as isAbsolute9, join as join65 } from "node:path";
 
 // src/adapters/heavy-slot.ts
-import { readFileSync as readFileSync30, readdirSync as readdirSync22 } from "node:fs";
+import { readFileSync as readFileSync30, readdirSync as readdirSync23 } from "node:fs";
 import { join as join64 } from "node:path";
 function heavySlotOf(heavyDir, pid) {
   let names;
   try {
-    names = readdirSync22(heavyDir);
+    names = readdirSync23(heavyDir);
   } catch {
     return null;
   }
@@ -57444,7 +57724,7 @@ function heavySlotOf(heavyDir, pid) {
 
 // src/adapters/step-run.ts
 import { spawn as spawn7 } from "node:child_process";
-import { closeSync as closeSync13, openSync as openSync13 } from "node:fs";
+import { closeSync as closeSync14, openSync as openSync14 } from "node:fs";
 function runStep(run3) {
   return new Promise((resolve8) => {
     const [program, ...args] = run3.argv;
@@ -57453,7 +57733,7 @@ function runStep(run3) {
       return;
     }
     const began = Date.now();
-    const fd = openSync13(run3.log, "a");
+    const fd = openSync14(run3.log, "a");
     let limit = null;
     let aborted = false;
     let ended = false;
@@ -57486,7 +57766,7 @@ function runStep(run3) {
       if (killTimer !== null) clearTimeout(killTimer);
       run3.signal.removeEventListener("abort", onAbort);
       if (pgid !== null) signalGroup(pgid, "SIGKILL");
-      closeSync13(fd);
+      closeSync14(fd);
       resolve8({ exit, signal, ms: Date.now() - began, limit, error, aborted });
     };
     child.on("error", (e2) => finish3(null, null, e2.message));
@@ -58009,7 +58289,7 @@ function relayCheck(call3, dir) {
   if (a.files.length === 0) return cannotJudge2(`cannot judge: nothing was checked: no workflow file in ${folder}`, { result: { ...none, relay: null, ...pin2 } });
   const refused6 = a.files.filter((f) => f.refused.length > 0);
   const result = { ...none, relay: { dir: folder, files: a.files }, ...pin2 };
-  if (refused6.length > 0) return refuse3(1, "relay-refused", `the relay check refuses ${refused6.map((f) => `${f.file} (${f.refused.join("; ")})`).join(", ")}`, { result });
+  if (refused6.length > 0) return refuse4(1, "relay-refused", `the relay check refuses ${refused6.map((f) => `${f.file} (${f.refused.join("; ")})`).join(", ")}`, { result });
   return ok(result);
 }
 var CHECK = async (call3) => {
@@ -58100,8 +58380,8 @@ var CHECK = async (call3) => {
   const more = call3.dryRun ? { plan: [...priorPlan, ...a.plan] } : {};
   const anyTrip = mergedTrips.some((t) => t.answer?.latched === true) || a.latched.length > 0;
   const effectiveExit = a.exit === 1 || anyTrip ? 1 : busyWhy !== null ? 2 : a.exit;
-  if (effectiveExit === 1) return refuse3(1, "breaker-tripped", a.exit === 1 ? a.text ?? "tripped" : "tripped", { result, ...more });
-  if (effectiveExit === 2) return refuse3(2, "cannot-judge", busyWhy ?? a.text ?? "cannot judge", { result, ...more });
+  if (effectiveExit === 1) return refuse4(1, "breaker-tripped", a.exit === 1 ? a.text ?? "tripped" : "tripped", { result, ...more });
+  if (effectiveExit === 2) return refuse4(2, "cannot-judge", busyWhy ?? a.text ?? "cannot judge", { result, ...more });
   return ok(result, more);
 };
 var READ = async (call3) => {
@@ -58237,8 +58517,8 @@ var TIMER = async (call3) => {
   return check2.pass ? ok({ ...entry, check: check2 }) : cannotJudge2(`the entry does not run: ${check2.line}`, { result: { ...entry, check: check2 } });
 };
 var TRY_TIMEOUT_MS = 6e4;
-function tryEntry(files2, env) {
-  const read2 = readTimerEntry(files2);
+function tryEntry(files, env) {
+  const read2 = readTimerEntry(files);
   if (read2 === null) return { pass: false, exit: null, line: "the printed entry could not be read back: it names no program", gh: null };
   const given = read2.path === null ? {} : { PATH: read2.path };
   for (const name of ["HOME", "USER"]) {
@@ -58275,29 +58555,29 @@ var RELAY_FILES = async (call3) => {
   if (phase !== null && typeof flag(call3, "--write") !== "string") return usage("--phase goes with --write: it says which of the files the write puts in place");
   const made2 = call3.io.relayFiles;
   if (made2 === void 0) return cannotJudge2("cannot judge: no relay files are given here", { result: { files: [], dir: null, phase: null, phases: null } });
-  const files2 = made2(call3.io.install, kind);
-  const listed = files2.map((f) => ({ name: f.name, path: f.path, digest: f.digest, text: f.text, missing: f.missing }));
+  const files = made2(call3.io.install, kind);
+  const listed = files.map((f) => ({ name: f.name, path: f.path, digest: f.digest, text: f.text, missing: f.missing }));
   const dir = flag(call3, "--write");
   if (typeof dir !== "string") return ok({ files: listed, dir: null, phase: null, phases: null });
   const at3 = isAbsolute10(dir) ? dir : resolvePath(call3.io.cwd, dir);
-  const chosen = phase === null ? files2 : files2.filter((f) => f.phase === phase);
+  const chosen = phase === null ? files : files.filter((f) => f.phase === phase);
   const absent3 = chosen.filter((f) => f.bytes === null);
   if (absent3.length > 0) return cannotJudge2(`cannot judge: ${absent3.map((f) => `${f.path}: ${f.missing ?? "not here"}`).join("; ")}; nothing was written`, { result: { files: listed, dir: at3, phase, phases: null } });
   const wanted = chosen.map((f) => ({ path: f.path, bytes: f.bytes }));
   let phases = null;
   if (phase === null) {
     const plan = planRelayFiles(at3, wanted);
-    const phaseOf2 = new Map(files2.map((f) => [f.path, f.phase]));
+    const phaseOf2 = new Map(files.map((f) => [f.path, f.phase]));
     const differing = "cannot" in plan ? [] : plan.filter((p) => p.outcome === "differs").flatMap((p) => phaseOf2.get(p.path) ?? []);
     if (needsTwoPhases(differing)) phases = RELAY_PHASES;
   }
   const wrote = writeRelayFiles(at3, wanted, has(call3, "--force"));
   if ("cannot" in wrote) return cannotJudge2(`cannot judge: ${wrote.cannot}`, { result: { files: listed, dir: at3, phase, phases } });
   const outcome = new Map(wrote.map((w) => [w.path, w.outcome]));
-  const result = { files: files2.map((f, i) => ({ ...listed[i], written: outcome.get(f.path) ?? (chosen.includes(f) ? "unchanged" : "skipped") })), dir: at3, phase, phases };
+  const result = { files: files.map((f, i) => ({ ...listed[i], written: outcome.get(f.path) ?? (chosen.includes(f) ? "unchanged" : "skipped") })), dir: at3, phase, phases };
   const differs = wrote.filter((w) => w.outcome === "differs");
   if (differs.length > 0) {
-    return refuse3(2, "relay-file-differs", `${differs.map((w) => w.path).join(", ")} in ${at3} differ from the package's bytes: nothing was written (--force replaces them)`, { result, ...phases === null ? {} : { hint: TWO_PHASE_NOTE } });
+    return refuse4(2, "relay-file-differs", `${differs.map((w) => w.path).join(", ")} in ${at3} differ from the package's bytes: nothing was written (--force replaces them)`, { result, ...phases === null ? {} : { hint: TWO_PHASE_NOTE } });
   }
   return ok(result);
 };
@@ -58450,17 +58730,17 @@ ${e2.dry_run ? wouldWrite(e2) : ""}`;
 };
 var RELAY_FILES_TEXT = (e2) => {
   const b = body10(e2);
-  const files2 = b["files"] ?? [];
+  const files = b["files"] ?? [];
   const digest2 = (f) => f.digest === null ? `not here: ${f.missing ?? ""}` : `sha256 ${f.digest}`;
   if (typeof b["dir"] === "string") {
     const out2 = [oneLine(`relay files under ${b["dir"]}:`)];
-    for (const f of files2) out2.push(oneLine(`  ${f.written ?? "unchanged"} ${f.path}  ${digest2(f)}`));
+    for (const f of files) out2.push(oneLine(`  ${f.written ?? "unchanged"} ${f.path}  ${digest2(f)}`));
     if (b["phases"] !== null && b["phases"] !== void 0) out2.push(oneLine(TWO_PHASE_NOTE));
     return `${out2.join("\n")}
 `;
   }
   const out = [];
-  for (const f of files2) {
+  for (const f of files) {
     if (f.text === null) out.push(oneLine(`# ${f.path}  ${digest2(f)}  (the bundle itself: placed with --write, not printed)`), "");
     else out.push(oneLine(`# ${f.path}  ${digest2(f)}`), f.text.replace(/\n$/, ""), oneLine(`# end of ${f.path}`), "");
   }
@@ -58577,14 +58857,14 @@ var SET = async (call3) => {
   );
   const already = r.repeat && r.latch !== null ? [r.latch.act] : [];
   if (!r.latched) {
-    return refuse3(2, "estop-not-latched", `the latch could not be written (${r.not_latched ?? "the ledger could not be judged"}); the cancels still went out to everything the ledger and the listings name`, { result, hint: readHint() });
+    return refuse4(2, "estop-not-latched", `the latch could not be written (${r.not_latched ?? "the ledger could not be judged"}); the cancels still went out to everything the ledger and the listings name`, { result, hint: readHint() });
   }
   if (!allStopped(pass)) {
     const n3 = r.attempts.filter((a) => a.verdict === "unconfirmed").length + r.orphans.filter((o) => o.verdict === "unconfirmed").length;
-    return refuse3(2, "estop-unconfirmed", `the latch is set, and ${n3 === 1 ? "one attempt or orphan is" : `${n3} attempts and orphans are`} not shown stopped; run ${COMMAND} estop set again to retry them`, { result, already, hint: readHint() });
+    return refuse4(2, "estop-unconfirmed", `the latch is set, and ${n3 === 1 ? "one attempt or orphan is" : `${n3} attempts and orphans are`} not shown stopped; run ${COMMAND} estop set again to retry them`, { result, already, hint: readHint() });
   }
   if (!r.recorded) {
-    return refuse3(2, "estop-unconfirmed", `the latch is set and every stop was shown, but the pass could not be recorded, so \`${COMMAND} estop\` does not show it; run ${COMMAND} estop set again to record one`, { result, already, hint: readHint() });
+    return refuse4(2, "estop-unconfirmed", `the latch is set and every stop was shown, but the pass could not be recorded, so \`${COMMAND} estop\` does not show it; run ${COMMAND} estop set again to record one`, { result, already, hint: readHint() });
   }
   return ok(result, { already });
 };
@@ -58595,8 +58875,8 @@ var RELEASE = async (call3) => {
   const by2 = flag(call3, "--by");
   const why2 = flag(call3, "--why");
   const desk = w.deps.data.desk;
-  const notControl = () => refuse3(1, "not-control", `${by2} is not the control session (${desk ?? "none"}), which alone releases a latch`);
-  const noSuch = () => refuse3(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
+  const notControl = () => refuse4(1, "not-control", `${by2} is not the control session (${desk ?? "none"}), which alone releases a latch`);
+  const noSuch = () => refuse4(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
   const read2 = readJobState(w.deps.folder);
   if (read2.kind === "cannot") return asCannot(read2);
   const display = displayOf(call3, read2.state.frame);
@@ -58612,9 +58892,9 @@ var RELEASE = async (call3) => {
   if (asked2.kind === "ends") {
     const typed2 = call3.io.terminal === void 0 ? null : await call3.io.terminal(releasePrompt(set, asked2.latch));
     if (typed2 === null) {
-      return refuse3(1, "not-confirmed", `standard input is not a terminal: a release is typed in the operator's own terminal, with the latch's id typed back; nothing was released, and ${WAITS_ON_OPERATOR}`, { hint: readHint() });
+      return refuse4(1, "not-confirmed", `standard input is not a terminal: a release is typed in the operator's own terminal, with the latch's id typed back; nothing was released, and ${WAITS_ON_OPERATOR}`, { hint: readHint() });
     }
-    if (typed2.trim() !== set) return refuse3(1, "not-confirmed", `the id typed back is not the latch's (${set}): nothing was released`, { hint: readHint() });
+    if (typed2.trim() !== set) return refuse4(1, "not-confirmed", `the id typed back is not the latch's (${set}): nothing was released`, { hint: readHint() });
   }
   const ew = estopWorldOf(call3);
   const reached = ew.world !== null && ew.connected;
@@ -58622,7 +58902,7 @@ var RELEASE = async (call3) => {
   const r = await estopRelease(w.deps, desk, set, by2, why2, capCheckOf(call3), stop);
   if (r.kind === "cannot" && isOverCap(r) && (r.over_cap.code === "still-over-cap" || r.over_cap.code === "vendor-above")) {
     const o = r.over_cap;
-    return refuse3(1, o.code, r.why, {
+    return refuse4(1, o.code, r.why, {
       result: {
         set,
         released: false,
@@ -58646,7 +58926,7 @@ var RELEASE = async (call3) => {
     const more = already.length === 0 ? {} : { already: [...already] };
     if (unreached === null && shut.length === 0) return ok(result, more);
     const what = unreached !== null ? unreached : `the gate${shut.length === 1 ? "" : "s"} of ${shut.join(", ")} could not be opened`;
-    return refuse3(2, "gate-not-opened", `the latch is released, but ${what}; its jobs are skipped until the gate opens, which the same release opens again: ${WAITS_ON_OPERATOR}`, { result, ...more, hint: readHint() });
+    return refuse4(2, "gate-not-opened", `the latch is released, but ${what}; its jobs are skipped until the gate opens, which the same release opens again: ${WAITS_ON_OPERATOR}`, { result, ...more, hint: readHint() });
   };
   if (r.kind === "already") return done(display.show({ set, released: false, release: r.release.act, latch: null, gates: r.gates, gates_unreached: unreached }, RELEASE_TIMES), [r.release.act]);
   const after = readJobState(w.deps.folder);
@@ -58664,7 +58944,7 @@ function endedReply(call3, r, set, unreachedNote) {
   const shut = r.gates.filter((g) => !g.opened).map((g) => g.pool);
   if (r.gates_unreached === null && shut.length === 0) return ok(result, already);
   const what = r.gates_unreached !== null ? `${r.gates_unreached}${unreachedNote}` : `the gate${shut.length === 1 ? "" : "s"} of ${shut.join(", ")} could not be opened`;
-  return refuse3(2, "gate-not-opened", `the latch is ended, but ${what}; its jobs are skipped until the gate opens, which the same command opens again`, { result, ...already, hint: readHint() });
+  return refuse4(2, "gate-not-opened", `the latch is ended, but ${what}; its jobs are skipped until the gate opens, which the same command opens again`, { result, ...already, hint: readHint() });
 }
 var END_DRILL = async (call3) => {
   const set = call3.args[0];
@@ -58674,16 +58954,16 @@ var END_DRILL = async (call3) => {
   if (read2.kind === "cannot") return asCannot(read2);
   if (call3.dryRun) {
     const a = drillEndAnswer(read2.state.estop, set);
-    if (a.kind === "no-such-latch") return refuse3(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
-    if (a.kind === "not-drill") return refuse3(1, "not-drill", notDrillText(set, a.latch), { hint: readHint() });
+    if (a.kind === "no-such-latch") return refuse4(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
+    if (a.kind === "not-drill") return refuse4(1, "not-drill", notDrillText(set, a.latch), { hint: readHint() });
     return a.kind === "already" ? ok(null, { plan: [], already: [a.release.act] }) : ok(null, { plan: ["estop-released"] });
   }
   const ew = estopWorldOf(call3);
   const reached = ew.world !== null && ew.connected;
   const r = await estopEndDrill(ew.append, set, by2, why2, reached ? ew.world?.stop ?? null : null);
   if (r.kind === "cannot") return asCannot(r);
-  if (r.kind === "no-such-latch") return refuse3(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
-  if (r.kind === "not-drill") return refuse3(1, "not-drill", notDrillText(set, r.latch), { hint: readHint() });
+  if (r.kind === "no-such-latch") return refuse4(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
+  if (r.kind === "not-drill") return refuse4(1, "not-drill", notDrillText(set, r.latch), { hint: readHint() });
   return endedReply(call3, r, set, ew.notes.length === 0 ? "" : `: ${ew.notes.join("; ")}`);
 };
 var notDrillText = (set, latch) => isProviderLatch(latch) ? `the latch ${set} is the spend breaker's trip of ${latch.provider}, not a drill: nothing was ended, and ${latch.cap_source === "hold" ? "a trip against a cap hold is ended with `estop end-trip`" : WAITS_ON_OPERATOR}` : `the latch ${set} holds a set made without the drill mark, so it is not a drill's: nothing was ended, and ${WAITS_ON_OPERATOR}`;
@@ -58735,21 +59015,21 @@ var END_TRIP = async (call3) => {
 function tripRefusal(r, set) {
   switch (r.kind) {
     case "no-such-latch":
-      return refuse3(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
+      return refuse4(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
     case "not-hold-trip":
-      return refuse3(1, "not-hold-trip", notHoldTripText(set, r.latch), { hint: readHint() });
+      return refuse4(1, "not-hold-trip", notHoldTripText(set, r.latch), { hint: readHint() });
     case "hold-open":
-      return refuse3(1, "hold-open", `the trip of ${r.latch.provider} ends only once no cap hold on it is open; open: ${r.holds.map((h) => `${h.act} (${h.cap_usd} USD, by ${h.by})`).join(", ")}; nothing was ended`, {
+      return refuse4(1, "hold-open", `the trip of ${r.latch.provider} ends only once no cap hold on it is open; open: ${r.holds.map((h) => `${h.act} (${h.cap_usd} USD, by ${h.by})`).join(", ")}; nothing was ended`, {
         result: { set, released: false, release: null, latch: null, provider: r.latch.provider, holds: r.holds.map((h) => h.act) },
         hint: hint("cap", null)
       });
     case "still-over-cap":
-      return refuse3(1, "still-over-cap", `${r.latch.provider} is still above its adopted cap: ${r.figure_usd} USD of ${r.adopted_cap_usd} USD; nothing was ended, and ${STILL_OVER_CAP_HINT}`, {
+      return refuse4(1, "still-over-cap", `${r.latch.provider} is still above its adopted cap: ${r.figure_usd} USD of ${r.adopted_cap_usd} USD; nothing was ended, and ${STILL_OVER_CAP_HINT}`, {
         result: { set, released: false, release: null, latch: null, provider: r.latch.provider, figure_usd: r.figure_usd, cap_usd: r.adopted_cap_usd },
         hint: hint("breaker", null)
       });
     case "vendor-above":
-      return refuse3(1, "vendor-above", `${r.latch.provider} has a vendor usage discrepancy: vendor reports ${r.figure_usd} USD above the ledger's ${r.own_usd} USD (adopted cap ${r.adopted_cap_usd} USD); nothing was ended, and ${VENDOR_ABOVE_HINT}`, {
+      return refuse4(1, "vendor-above", `${r.latch.provider} has a vendor usage discrepancy: vendor reports ${r.figure_usd} USD above the ledger's ${r.own_usd} USD (adopted cap ${r.adopted_cap_usd} USD); nothing was ended, and ${VENDOR_ABOVE_HINT}`, {
         result: { set, released: false, release: null, latch: null, provider: r.latch.provider, figure_usd: r.figure_usd, own_usd: r.own_usd, cap_usd: r.adopted_cap_usd },
         hint: hint("breaker", null)
       });
@@ -58963,7 +59243,7 @@ var HOLD = async (call3) => {
   if (capped2.kind === "cannot") return cannotJudge2(capped2.why);
   const adopted = capped2.caps.get(provider);
   if (adopted === void 0) {
-    return refuse3(1, "no-cap-to-hold", `${provider} has no monthly cap in the adopted Policy, so a hold on it would narrow nothing; nothing was written`, { hint: hint("cap", null) });
+    return refuse4(1, "no-cap-to-hold", `${provider} has no monthly cap in the adopted Policy, so a hold on it would narrow nothing; nothing was written`, { hint: hint("cap", null) });
   }
   if (call3.dryRun) return ok(null, { plan: ["cap-hold-set"] });
   const r = await capHoldSet({ folder: here(call3), env: call3.env, now: call3.io.now }, provider, usd4, by2, why2, capped2.policyHash);
@@ -58984,7 +59264,7 @@ var END = async (call3) => {
   const hold = call3.args[0];
   const by2 = flag(call3, "--by");
   const why2 = flag(call3, "--why");
-  const noSuch = () => refuse3(1, "no-such-hold", `no cap-hold-set has the act ${hold}`, { hint: hint("cap", null) });
+  const noSuch = () => refuse4(1, "no-such-hold", `no cap-hold-set has the act ${hold}`, { hint: hint("cap", null) });
   if (call3.dryRun) {
     const read2 = readJobState(here(call3));
     if (read2.kind === "cannot") return asCannot(read2);
@@ -59352,7 +59632,7 @@ async function runCli(whole2, io) {
 
 // src/cli.ts
 var tag = true ? "0.1.0" : "dev";
-var commit = true ? "042d0eee" : "dev";
+var commit = true ? "971b90da" : "dev";
 var real3 = (path) => {
   try {
     return realpathSync9.native(path());
