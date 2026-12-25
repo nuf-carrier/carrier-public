@@ -4018,10 +4018,10 @@ var require_resolve_block_map = __commonJS({
       let offset = bm.offset;
       let commentEnd = null;
       for (const collItem of bm.items) {
-        const { start, key, sep: sep6, value } = collItem;
+        const { start, key, sep: sep7, value } = collItem;
         const keyProps = resolveProps.resolveProps(start, {
           indicator: "explicit-key-ind",
-          next: key ?? sep6?.[0],
+          next: key ?? sep7?.[0],
           offset,
           onError,
           parentIndent: bm.indent,
@@ -4035,7 +4035,7 @@ var require_resolve_block_map = __commonJS({
             else if ("indent" in key && key.indent !== bm.indent)
               onError(offset, "BAD_INDENT", startColMsg);
           }
-          if (!keyProps.anchor && !keyProps.tag && !sep6) {
+          if (!keyProps.anchor && !keyProps.tag && !sep7) {
             commentEnd = keyProps.end;
             if (keyProps.comment) {
               if (map2.comment)
@@ -4059,7 +4059,7 @@ var require_resolve_block_map = __commonJS({
         ctx.atKey = false;
         if (utilMapIncludes.mapIncludes(ctx, map2.items, keyNode))
           onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
-        const valueProps = resolveProps.resolveProps(sep6 ?? [], {
+        const valueProps = resolveProps.resolveProps(sep7 ?? [], {
           indicator: "map-value-ind",
           next: value,
           offset: keyNode.range[2],
@@ -4075,7 +4075,7 @@ var require_resolve_block_map = __commonJS({
             if (ctx.options.strict && keyProps.start < valueProps.found.offset - 1024)
               onError(keyNode.range, "KEY_OVER_1024_CHARS", "The : indicator must be at most 1024 chars after the start of an implicit block mapping key");
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep6, null, valueProps, onError);
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep7, null, valueProps, onError);
           if (ctx.schema.compat)
             utilFlowIndentCheck.flowIndentCheck(bm.indent, value, onError);
           offset = valueNode.range[2];
@@ -4166,7 +4166,7 @@ var require_resolve_end = __commonJS({
       let comment = "";
       if (end) {
         let hasSpace = false;
-        let sep6 = "";
+        let sep7 = "";
         for (const token of end) {
           const { source, type } = token;
           switch (type) {
@@ -4180,13 +4180,13 @@ var require_resolve_end = __commonJS({
               if (!comment)
                 comment = cb;
               else
-                comment += sep6 + cb;
-              sep6 = "";
+                comment += sep7 + cb;
+              sep7 = "";
               break;
             }
             case "newline":
               if (comment)
-                sep6 += source;
+                sep7 += source;
               hasSpace = true;
               break;
             default:
@@ -4229,18 +4229,18 @@ var require_resolve_flow_collection = __commonJS({
       let offset = fc.offset + fc.start.source.length;
       for (let i = 0; i < fc.items.length; ++i) {
         const collItem = fc.items[i];
-        const { start, key, sep: sep6, value } = collItem;
+        const { start, key, sep: sep7, value } = collItem;
         const props = resolveProps.resolveProps(start, {
           flow: fcName,
           indicator: "explicit-key-ind",
-          next: key ?? sep6?.[0],
+          next: key ?? sep7?.[0],
           offset,
           onError,
           parentIndent: fc.indent,
           startOnNewline: false
         });
         if (!props.found) {
-          if (!props.anchor && !props.tag && !sep6 && !value) {
+          if (!props.anchor && !props.tag && !sep7 && !value) {
             if (i === 0 && props.comma)
               onError(props.comma, "UNEXPECTED_TOKEN", `Unexpected , in ${fcName}`);
             else if (i < fc.items.length - 1)
@@ -4294,8 +4294,8 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap9 && !sep6 && !props.found) {
-          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep6, null, props, onError);
+        if (!isMap9 && !sep7 && !props.found) {
+          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep7, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
           if (isBlock(value))
@@ -4307,7 +4307,7 @@ var require_resolve_flow_collection = __commonJS({
           if (isBlock(key))
             onError(keyNode.range, "BLOCK_IN_FLOW", blockMsg);
           ctx.atKey = false;
-          const valueProps = resolveProps.resolveProps(sep6 ?? [], {
+          const valueProps = resolveProps.resolveProps(sep7 ?? [], {
             flow: fcName,
             indicator: "map-value-ind",
             next: value,
@@ -4318,8 +4318,8 @@ var require_resolve_flow_collection = __commonJS({
           });
           if (valueProps.found) {
             if (!isMap9 && !props.found && ctx.options.strict) {
-              if (sep6)
-                for (const st of sep6) {
+              if (sep7)
+                for (const st of sep7) {
                   if (st === valueProps.found)
                     break;
                   if (st.type === "newline") {
@@ -4336,7 +4336,7 @@ var require_resolve_flow_collection = __commonJS({
             else
               onError(valueProps.start, "MISSING_CHAR", `Missing , or : between ${fcName} items`);
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep6, null, valueProps, onError) : null;
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep7, null, valueProps, onError) : null;
           if (valueNode) {
             if (isBlock(value))
               onError(valueNode.range, "BLOCK_IN_FLOW", blockMsg);
@@ -4516,7 +4516,7 @@ var require_resolve_block_scalar = __commonJS({
           chompStart = i + 1;
       }
       let value = "";
-      let sep6 = "";
+      let sep7 = "";
       let prevMoreIndented = false;
       for (let i = 0; i < contentStart; ++i)
         value += lines6[i][0].slice(trimIndent) + "\n";
@@ -4533,24 +4533,24 @@ var require_resolve_block_scalar = __commonJS({
           indent = "";
         }
         if (type === Scalar.Scalar.BLOCK_LITERAL) {
-          value += sep6 + indent.slice(trimIndent) + content;
-          sep6 = "\n";
+          value += sep7 + indent.slice(trimIndent) + content;
+          sep7 = "\n";
         } else if (indent.length > trimIndent || content[0] === "	") {
-          if (sep6 === " ")
-            sep6 = "\n";
-          else if (!prevMoreIndented && sep6 === "\n")
-            sep6 = "\n\n";
-          value += sep6 + indent.slice(trimIndent) + content;
-          sep6 = "\n";
+          if (sep7 === " ")
+            sep7 = "\n";
+          else if (!prevMoreIndented && sep7 === "\n")
+            sep7 = "\n\n";
+          value += sep7 + indent.slice(trimIndent) + content;
+          sep7 = "\n";
           prevMoreIndented = true;
         } else if (content === "") {
-          if (sep6 === "\n")
+          if (sep7 === "\n")
             value += "\n";
           else
-            sep6 = "\n";
+            sep7 = "\n";
         } else {
-          value += sep6 + content;
-          sep6 = " ";
+          value += sep7 + content;
+          sep7 = " ";
           prevMoreIndented = false;
         }
       }
@@ -4733,25 +4733,25 @@ var require_resolve_flow_scalar = __commonJS({
         trimBoth = /^[ \t]+|[ \t]+$/g;
       }
       let res = match[1].replace(trimEnd, "");
-      let sep6 = " ";
+      let sep7 = " ";
       let pos = line2.lastIndex;
       while (match = line2.exec(source)) {
         const lm = match[1].replace(trimBoth, "");
         if (lm === "") {
-          if (sep6 === "\n")
-            res += sep6;
+          if (sep7 === "\n")
+            res += sep7;
           else
-            sep6 = "\n";
+            sep7 = "\n";
         } else {
-          res += sep6 + lm;
-          sep6 = " ";
+          res += sep7 + lm;
+          sep7 = " ";
         }
         pos = line2.lastIndex;
       }
       const last = /[ \t]*(.*)/sy;
       last.lastIndex = pos;
       match = last.exec(source);
-      return res + sep6 + (match?.[1] ?? "");
+      return res + sep7 + (match?.[1] ?? "");
     }
     function doubleQuotedValue(source, onError) {
       let res = "";
@@ -5561,14 +5561,14 @@ var require_cst_stringify = __commonJS({
         }
       }
     }
-    function stringifyItem({ start, key, sep: sep6, value }) {
+    function stringifyItem({ start, key, sep: sep7, value }) {
       let res = "";
       for (const st of start)
         res += st.source;
       if (key)
         res += stringifyToken(key);
-      if (sep6)
-        for (const st of sep6)
+      if (sep7)
+        for (const st of sep7)
           res += st.source;
       if (value)
         res += stringifyToken(value);
@@ -6735,18 +6735,18 @@ var require_parser = __commonJS({
         if (this.type === "map-value-ind") {
           const prev = getPrevProps(this.peek(2));
           const start = getFirstKeyStartProps(prev);
-          let sep6;
+          let sep7;
           if (scalar.end) {
-            sep6 = scalar.end;
-            sep6.push(this.sourceToken);
+            sep7 = scalar.end;
+            sep7.push(this.sourceToken);
             delete scalar.end;
           } else
-            sep6 = [this.sourceToken];
+            sep7 = [this.sourceToken];
           const map2 = {
             type: "block-map",
             offset: scalar.offset,
             indent: scalar.indent,
-            items: [{ start, key: scalar, sep: sep6 }]
+            items: [{ start, key: scalar, sep: sep7 }]
           };
           this.onKeyLine = true;
           this.stack[this.stack.length - 1] = map2;
@@ -6899,15 +6899,15 @@ var require_parser = __commonJS({
                 } else if (isFlowToken(it.key) && !includesToken(it.sep, "newline")) {
                   const start2 = getFirstKeyStartProps(it.start);
                   const key = it.key;
-                  const sep6 = it.sep;
-                  sep6.push(this.sourceToken);
+                  const sep7 = it.sep;
+                  sep7.push(this.sourceToken);
                   delete it.key;
                   delete it.sep;
                   this.stack.push({
                     type: "block-map",
                     offset: this.offset,
                     indent: this.indent,
-                    items: [{ start: start2, key, sep: sep6 }]
+                    items: [{ start: start2, key, sep: sep7 }]
                   });
                 } else if (start.length > 0) {
                   it.sep = it.sep.concat(start, this.sourceToken);
@@ -7101,13 +7101,13 @@ var require_parser = __commonJS({
             const prev = getPrevProps(parent);
             const start = getFirstKeyStartProps(prev);
             fixFlowSeqItems(fc);
-            const sep6 = fc.end.splice(1, fc.end.length);
-            sep6.push(this.sourceToken);
+            const sep7 = fc.end.splice(1, fc.end.length);
+            sep7.push(this.sourceToken);
             const map2 = {
               type: "block-map",
               offset: fc.offset,
               indent: fc.indent,
-              items: [{ start, key: fc, sep: sep6 }]
+              items: [{ start, key: fc, sep: sep7 }]
             };
             this.onKeyLine = true;
             this.stack[this.stack.length - 1] = map2;
@@ -7386,13 +7386,13 @@ var require_dist = __commonJS({
 });
 
 // src/cli.ts
-import { realpathSync as realpathSync9 } from "node:fs";
+import { realpathSync as realpathSync10 } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/acts/job-request.ts
-import { rmSync as rmSync9 } from "node:fs";
-import { join as join29 } from "node:path";
+import { rmSync as rmSync10 } from "node:fs";
+import { join as join30 } from "node:path";
 
 // src/adapters/report-files.ts
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
@@ -7676,25 +7676,25 @@ function fileLayers(layers) {
   return [...sharedLayers(layers), { name: ENV_LAYERS.local, entries: layers.local }];
 }
 function jobStepEnv(caller, layers, step, own2) {
-  const merged = mergeLayers([
+  const merged2 = mergeLayers([
     { name: ENV_LAYERS.caller, entries: caller },
     ...fileLayers(layers),
     { name: ENV_LAYERS.step, entries: step },
     { name: ENV_LAYERS.nuf, entries: own2 }
   ]);
-  return { value: merged.value, from: merged.from };
+  return { value: merged2.value, from: merged2.from };
 }
 function runnerStepEnv(caller, layers, step, own2, root) {
   if (!root) return jobStepEnv(caller, layers, step, own2);
-  const merged = jobStepEnv(caller, { ...layers, repo: step, local: {} }, {}, own2);
+  const merged2 = jobStepEnv(caller, { ...layers, repo: step, local: {} }, {}, own2);
   const value = {};
   const from = /* @__PURE__ */ new Map();
-  for (const [name, v] of Object.entries(merged.value)) {
+  for (const [name, v] of Object.entries(merged2.value)) {
     if (!Object.hasOwn(own2, name) && rootUnset(name)) continue;
     const kept2 = name === "PATH" && !Object.hasOwn(own2, name) ? rootPath(v) : v;
     if (kept2 === null) continue;
     value[name] = kept2;
-    const layer = merged.from.get(name);
+    const layer = merged2.from.get(name);
     if (layer !== void 0) from.set(name, layer);
   }
   return { value, from };
@@ -7724,15 +7724,15 @@ function rootPath(value) {
   return kept2.length === 0 ? null : kept2.join(":");
 }
 function envRunEnv(caller, layers) {
-  const merged = mergeLayers([{ name: ENV_LAYERS.caller, entries: caller }, ...fileLayers(layers)]);
-  return { value: merged.value, from: merged.from };
+  const merged2 = mergeLayers([{ name: ENV_LAYERS.caller, entries: caller }, ...fileLayers(layers)]);
+  return { value: merged2.value, from: merged2.from };
 }
 function envRows(layers) {
-  const merged = mergeLayers(fileLayers(layers));
-  return Object.keys(merged.value).sort((a, b) => a < b ? -1 : a > b ? 1 : 0).map((name) => {
-    const layer = merged.from.get(name) ?? ENV_LAYERS.shared;
+  const merged2 = mergeLayers(fileLayers(layers));
+  return Object.keys(merged2.value).sort((a, b) => a < b ? -1 : a > b ? 1 : 0).map((name) => {
+    const layer = merged2.from.get(name) ?? ENV_LAYERS.shared;
     const local2 = layer === ENV_LAYERS.local;
-    return { name, layer, value: local2 ? null : merged.value[name], local: local2 };
+    return { name, layer, value: local2 ? null : merged2.value[name], local: local2 };
   });
 }
 
@@ -7768,23 +7768,28 @@ function typedKeyFields(typeName2, workload, manifest, jobEnv2 = {}) {
     ...fields,
     steps: fields.steps.map((s, i) => {
       const step = workload.steps[i];
-      return { ...s, limit_s: step.limit_s, ...step.privileged === true ? { privileged: true } : {} };
+      return {
+        ...s,
+        limit_s: step.limit_s,
+        ...step.privileged === true ? { privileged: true } : {},
+        ...step.returns === void 0 ? {} : { returns: step.returns }
+      };
     })
   };
 }
 function canonicalEncoding(fields) {
   return canonicalJson(fields);
 }
-function contentKey(fields, sha2565) {
-  return `${KEY_PREFIX}${sha2565(canonicalEncoding(fields))}`;
+function contentKey(fields, sha2566) {
+  return `${KEY_PREFIX}${sha2566(canonicalEncoding(fields))}`;
 }
 function recordedKeyInputs(job, declaration) {
   return { name: job.workload, typed: job.declaration !== void 0, declaration, manifest: job.manifest, repoEnv: job.repo_env ?? {} };
 }
-function jobKey(i, sha2565) {
+function jobKey(i, sha2566) {
   const env = sharedJobEnv({ repo: i.repoEnv, shared: i.files.shared, platform: i.files.platform, local: {} });
   const fields = i.typed ? typedKeyFields(i.name, i.declaration, i.manifest, env) : keyFields(i.name, i.declaration, i.manifest, env);
-  return { key: contentKey(fields, sha2565), env };
+  return { key: contentKey(fields, sha2566), env };
 }
 var byText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 function folderKeyFields(id2, workload, manifest, folderTreeOf, jobEnv2 = {}) {
@@ -7794,8 +7799,8 @@ function folderKeyFields(id2, workload, manifest, folderTreeOf, jobEnv2 = {}) {
   const fields = keyFields(id2, workload, manifest, jobEnv2);
   return { kind: "folders", workload: fields.workload, steps: fields.steps, job_lab: fields.job_lab, ...fields.job_env === void 0 ? {} : { job_env: fields.job_env }, folders };
 }
-function folderKey(fields, sha2565) {
-  return `${KEY_PREFIX}${sha2565(canonicalJson(fields))}`;
+function folderKey(fields, sha2566) {
+  return `${KEY_PREFIX}${sha2566(canonicalJson(fields))}`;
 }
 
 // src/core/outcome.ts
@@ -7837,6 +7842,7 @@ var DID_NOT_RUN_CAUSES = [
   "estop",
   "gate-closed"
 ];
+var RATE_LIMITED = "the host's rate limit was reached";
 function didNotRun(cause, why2, step) {
   return step === void 0 ? { kind: "did-not-run", why: why2, cause } : { kind: "did-not-run", why: why2, step, cause };
 }
@@ -8169,6 +8175,18 @@ var PACKAGE_LOCKFILE = "pnpm-lock.yaml";
 var PACKAGE_REGISTRY_HOST = "npm.pkg.github.com";
 var PACKAGE_SCOPE = /^@[a-z0-9-]+$/;
 var EXACT_SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+$/;
+var PLAYWRIGHT_BROWSERS = ["chromium", "chromium-headless-shell", "firefox", "webkit"];
+var PLAYWRIGHT_SHELL = "chromium-headless-shell";
+function canonicalBrowsers(v) {
+  if (!Array.isArray(v) || v.length === 0 || !v.every((b) => PLAYWRIGHT_BROWSERS.includes(b))) return null;
+  return new Set(v).size === v.length ? PLAYWRIGHT_BROWSERS.filter((b) => v.includes(b)) : null;
+}
+var browsersOf = (rt) => rt.playwright_browsers ?? (rt.playwright_shell === true ? [PLAYWRIGHT_SHELL] : []);
+function isBrowserList(v) {
+  const kept2 = canonicalBrowsers(v);
+  return kept2 !== null && kept2.every((b, i) => b === v[i]) && !(kept2.length === 1 && kept2[0] === PLAYWRIGHT_SHELL);
+}
+var browsersWord = (browsers) => browsers.join("+");
 var DEFAULT_PACKAGES_READ = {};
 function judgePackagesAuth(input) {
   const declaring = input.repos.filter((r) => r.packages !== null);
@@ -8397,24 +8415,24 @@ function maskSpans(text5, spans) {
   if (spans.length === 0) return text5;
   const sorted = [...spans].sort((a, b) => a[0] - b[0]);
   let pos = 0;
-  let joined = "";
+  let joined2 = "";
   for (const [s, e2] of sorted) {
-    if (s > pos) joined += text5.slice(pos, s);
-    joined += " ";
+    if (s > pos) joined2 += text5.slice(pos, s);
+    joined2 += " ";
     if (e2 > pos) pos = e2;
   }
-  joined += text5.slice(pos);
-  return joined;
+  joined2 += text5.slice(pos);
+  return joined2;
 }
 function inspectUrlToken(raw, lineNo, isRegistryField, currentPkgScope, allowed, seenScopes, violations, normalizeHost2) {
   const split2 = /^(?:https?:)?([\/\\]{2})(.*)$/i.exec(raw);
   if (split2 === null) return;
-  const sep6 = split2[1];
+  const sep7 = split2[1];
   const rest = split2[2];
   const authEnd = rest.search(/[/?#\\]/);
   const rawAuth = authEnd === -1 ? rest : rest.slice(0, authEnd);
   const rawPath = authEnd === -1 ? "" : rest.slice(authEnd);
-  if (sep6 !== "//" || /[^\x21-\x7e]|%|\\/.test(rawAuth)) {
+  if (sep7 !== "//" || /[^\x21-\x7e]|%|\\/.test(rawAuth)) {
     violations.push({
       line: lineNo,
       reason: "unparseable-scope",
@@ -8690,11 +8708,11 @@ function isCanonicalRemote(canonicalRemote) {
   }
   return readKey(canonicalRemote, "test") !== null;
 }
-function remoteHashOf(canonicalRemote, sha2565) {
+function remoteHashOf(canonicalRemote, sha2566) {
   if (!isCanonicalRemote(canonicalRemote)) {
     return null;
   }
-  const digest2 = sha2565(canonicalRemote);
+  const digest2 = sha2566(canonicalRemote);
   return isHex64(digest2) ? digest2 : null;
 }
 var EXACT_PNPM_STORE_KEY = new RegExp(
@@ -9034,6 +9052,540 @@ function extractPlaywrightVersionFromLockfile(doc) {
   return { ok: false, why: "pnpm-lock.yaml does not resolve playwright-core, @playwright/test, or playwright" };
 }
 
+// src/core/token-filter.ts
+var TOKEN_REMOVED = "[token removed]";
+var isAlnum = (c) => c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122;
+var DOT = 46;
+var COLON = 58;
+var AT = 64;
+var SLASH = 47;
+var isTokenPart = (c) => isAlnum(c) || c === 95 || c === 45;
+var isHeaderChar = (c) => c >= 48 && c <= 57 || c >= 65 && c <= 90 || c === 32;
+function isSpace(c) {
+  if (c <= 32) return c === 32 || c >= 9 && c <= 13;
+  if (c < 160) return false;
+  return c === 160 || c === 5760 || c >= 8192 && c <= 8202 || c === 8232 || c === 8233 || c === 8239 || c === 8287 || c === 12288 || c === 65279;
+}
+var KEY_BEGIN = "-----BEGIN ";
+var KEY_END = "-----END ";
+var KEY_TAIL = "PRIVATE KEY-----";
+var KEY_NAME = "PRIVATE KEY".length;
+function keyHeaderEnd(text5, at3, lead) {
+  const runStart = at3 + lead.length;
+  let i = runStart;
+  while (i < text5.length && isHeaderChar(text5.charCodeAt(i))) i++;
+  const name = i - KEY_NAME;
+  return name >= runStart && text5.startsWith(KEY_TAIL, name) ? name + KEY_TAIL.length : -1;
+}
+function firstKeyHeader(text5, from, lead) {
+  for (let at3 = from; ; ) {
+    const start = text5.indexOf(lead, at3);
+    if (start < 0) return null;
+    const after = keyHeaderEnd(text5, start, lead);
+    if (after >= 0) return [start, after];
+    at3 = start + 1;
+  }
+}
+function keyBlockEnd(text5, from) {
+  return firstKeyHeader(text5, from, KEY_END)?.[1] ?? -1;
+}
+function orphanKeyEnd(text5) {
+  const end = firstKeyHeader(text5, 0, KEY_END);
+  if (end === null) return -1;
+  const begin = firstKeyHeader(text5, 0, KEY_BEGIN);
+  return begin === null || begin[0] > end[0] ? end[1] : -1;
+}
+function withoutKeyBlocks(text5, headCut) {
+  const orphan = headCut ? orphanKeyEnd(text5) : -1;
+  let out = orphan < 0 ? "" : TOKEN_REMOVED;
+  let kept2 = Math.max(orphan, 0);
+  for (let at3 = kept2; ; ) {
+    const begin = text5.indexOf(KEY_BEGIN, at3);
+    if (begin < 0) break;
+    const head = keyHeaderEnd(text5, begin, KEY_BEGIN);
+    if (head < 0) {
+      at3 = begin + 1;
+      continue;
+    }
+    out += text5.slice(kept2, begin) + TOKEN_REMOVED;
+    const end = keyBlockEnd(text5, head);
+    if (end < 0) return out;
+    kept2 = at3 = end;
+  }
+  return kept2 === 0 ? text5 : out + text5.slice(kept2);
+}
+var JSON_START = "eyJ";
+var JSON_PART = JSON_START.length + 8;
+function withoutJsonTokens(text5) {
+  let out = "";
+  let kept2 = 0;
+  const n3 = text5.length;
+  for (let i = 0; i < n3; ) {
+    const c = text5.charCodeAt(i);
+    if (!isTokenPart(c) && c !== DOT) {
+      i++;
+      continue;
+    }
+    const parts = [];
+    let partStart = i;
+    let j = i;
+    for (; j < n3; j++) {
+      const d2 = text5.charCodeAt(j);
+      if (d2 === DOT) {
+        parts.push(partStart, j);
+        partStart = j + 1;
+      } else if (!isTokenPart(d2)) break;
+    }
+    parts.push(partStart, j);
+    const count4 = parts.length / 2;
+    for (let k = 0; k + 2 < count4; ) {
+      const [s0, e0, s1, e1, s2, e2] = parts.slice(2 * k, 2 * k + 6);
+      const start = e1 - s1 >= JSON_PART && text5.startsWith(JSON_START, s1) && e2 - s2 >= 8 ? tokenStart(text5, s0, e0) : -1;
+      if (start < 0) {
+        k++;
+        continue;
+      }
+      out += text5.slice(kept2, start) + TOKEN_REMOVED;
+      kept2 = e2;
+      k += 3;
+    }
+    i = j;
+  }
+  return kept2 === 0 ? text5 : out + text5.slice(kept2);
+}
+function tokenStart(text5, from, end) {
+  for (let s = from; s + JSON_PART <= end; s++) {
+    if ((s === from || !isAlnum(text5.charCodeAt(s - 1))) && text5.startsWith(JSON_START, s)) return s;
+  }
+  return -1;
+}
+function withoutUrlCredentials(text5) {
+  let out = "";
+  let kept2 = 0;
+  const n3 = text5.length;
+  let stop = 0;
+  for (let at3 = 0; ; ) {
+    const scheme = text5.indexOf("://", at3);
+    if (scheme < 0) break;
+    let user = scheme + 3;
+    for (; user < n3; user++) {
+      const c = text5.charCodeAt(user);
+      if (c === SLASH || c === COLON || c === AT || isSpace(c)) break;
+    }
+    if (user === scheme + 3 || text5.charCodeAt(user) !== COLON) {
+      at3 = scheme + 1;
+      continue;
+    }
+    const password = user + 1;
+    if (stop < password) {
+      stop = password;
+      while (stop < n3 && text5.charCodeAt(stop) !== AT && !isSpace(text5.charCodeAt(stop))) stop++;
+    }
+    if (stop === password || stop === n3 || text5.charCodeAt(stop) !== AT) {
+      at3 = scheme + 1;
+      continue;
+    }
+    out += text5.slice(kept2, scheme) + `://${TOKEN_REMOVED}@`;
+    kept2 = at3 = stop + 1;
+  }
+  return kept2 === 0 ? text5 : out + text5.slice(kept2);
+}
+var SHAPES = [
+  // GitHub: classic and app tokens, and fine-grained personal access tokens
+  /(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{30,}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{40,}(?![A-Za-z0-9])/g,
+  // npm
+  /(?<![A-Za-z0-9])npm_[A-Za-z0-9]{30,}(?![A-Za-z0-9])/g,
+  // AWS access key ids: sixteen characters of base32, at least one a digit (fixed length)
+  /(?<![A-Za-z0-9])(?:AKIA|ASIA)(?=[A-Z2-7]{0,15}[2-7])[A-Z2-7]{16}(?![A-Za-z0-9])/g,
+  // Slack: the kind, then the numeric team or user id, then the rest
+  /(?<![A-Za-z0-9])xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}(?![A-Za-z0-9])/g,
+  // Stripe secret keys, Google API keys (fixed length)
+  /(?<![A-Za-z0-9])sk_(?:live|test)_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g,
+  // one model vendor's ("sk-ant-"); "sk-" keys with a second segment (sk-proj-…); "sk-" keys of a key's length with a digit
+  /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{20,}/g,
+  /(?<![A-Za-z0-9])sk-[A-Za-z0-9]+-[A-Za-z0-9_]{20,}(?![A-Za-z0-9])/g,
+  /(?<![A-Za-z0-9])sk-(?=[A-Za-z_]*[0-9])[A-Za-z0-9_]{32,}(?![A-Za-z0-9])/g
+];
+var BEARER = /(?<![A-Za-z0-9])(bearer)\s+(?=[A-Za-z0-9])(?=[^\s]*[0-9])[A-Za-z0-9._~+/-]{20,}=*/gi;
+var AUTH_TOKEN = /_authToken=\S+/g;
+var BASIC = /(?<![A-Za-z0-9])(authorization:\s*basic)\s+[A-Za-z0-9+/]{8,}={0,2}/gi;
+var AWS_VALUE = /(?<![A-Za-z0-9])(aws_(?:secret_access_key|session_token))(\s*[=:]\s*)["']?[A-Za-z0-9/+=]{16,}["']?/gi;
+function withoutTokens(text5, options = {}) {
+  let out = withoutKeyBlocks(text5, options.headCut === true);
+  for (const shape of SHAPES) out = out.replace(shape, TOKEN_REMOVED);
+  out = withoutJsonTokens(out);
+  return withoutUrlCredentials(out).replace(AUTH_TOKEN, `_authToken=${TOKEN_REMOVED}`).replace(BASIC, `$1 ${TOKEN_REMOVED}`).replace(AWS_VALUE, `$1$2${TOKEN_REMOVED}`).replace(BEARER, `$1 ${TOKEN_REMOVED}`);
+}
+
+// src/core/returns.ts
+var RETURN_KINDS = ["jpg", "json", "log", "png", "txt", "webp"];
+var MIB = 1024 * 1024;
+var RETURNS_DEFAULT = { max_files: 24, max_file_mb: 4, max_total_mb: 16 };
+var RETURNS_CORE = { max_files: 64, max_file_mb: 8, max_total_mb: 32 };
+var RETURNS_PACK_MAX = 40 * MIB;
+var RETURNS_MANIFEST_MAX = 64 * 1024;
+var RETURNS_PACK = "returns.zip";
+var RETURNS_MANIFEST = "returns-manifest.json";
+var LIMIT_NAMES = ["max_files", "max_file_mb", "max_total_mb"];
+function canonicalKinds(v) {
+  if (!Array.isArray(v) || v.length === 0 || !v.every((k) => RETURN_KINDS.includes(k))) return null;
+  return new Set(v).size === v.length ? RETURN_KINDS.filter((k) => v.includes(k)) : null;
+}
+function judgeReturns(step, ceiling) {
+  if (ceiling === null) {
+    return { ok: false, code: "returns-not-enabled", why: "a step returns files, and the base branch's nuf.yaml does not turn that on (ceilings.returns.enabled)" };
+  }
+  if (step.allow.some((k) => !ceiling.allow.includes(k))) {
+    return { ok: false, code: "returns-over-ceiling", why: "a step returns a kind of file the base branch's ceilings.returns.allow leaves out" };
+  }
+  for (const name of LIMIT_NAMES) {
+    if ((step[name] ?? 0) > ceiling[name]) return { ok: false, code: "returns-over-ceiling", why: `a step's returns.${name} is above the base branch's ceilings.returns` };
+  }
+  const of = (name) => step[name] ?? Math.min(RETURNS_DEFAULT[name], ceiling[name]);
+  return { ok: true, limits: { allow: [...step.allow], max_files: of("max_files"), max_file_bytes: of("max_file_mb") * MIB, max_total_bytes: of("max_total_mb") * MIB } };
+}
+var within = (v, max) => typeof v === "number" && Number.isSafeInteger(v) && v >= 1 && v <= max;
+function readReturnsLimits(v) {
+  if (!isPlainObject(v) || Object.keys(v).length !== 4) return null;
+  const { max_files, max_file_bytes, max_total_bytes } = v;
+  const allow = canonicalKinds(v["allow"]);
+  if (allow === null || !allow.every((k, i) => k === v["allow"][i])) return null;
+  if (!within(max_files, RETURNS_CORE.max_files) || !within(max_file_bytes, RETURNS_CORE.max_file_mb * MIB) || !within(max_total_bytes, RETURNS_CORE.max_total_mb * MIB)) return null;
+  return { allow, max_files, max_file_bytes, max_total_bytes };
+}
+var PACK_OVERHEAD = 64 * 1024;
+var packLimit = (steps) => Math.min(RETURNS_PACK_MAX, Math.min(RETURNS_CORE.max_total_mb * MIB, steps.reduce((n3, s) => n3 + s.limits.max_total_bytes, 0)) + PACK_OVERHEAD);
+var RETURN_DEPTH = 3;
+var SEGMENT2 = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+var isReturnPath = (path) => path.length > 0 && path.length <= 128 && path.split("/").length <= RETURN_DEPTH && path.split("/").every((s) => SEGMENT2.test(s));
+function kindOf(path) {
+  const dot = path.lastIndexOf(".");
+  return dot < 0 ? null : RETURN_KINDS.find((k) => k === path.slice(dot + 1)) ?? null;
+}
+var RETURN_REFUSALS = [
+  // how it stands in the folder
+  "link",
+  "hard-link",
+  "not-a-file",
+  "unreadable",
+  "name",
+  "listed-twice",
+  "too-many-entries",
+  // the limits
+  "kind-not-allowed",
+  "file-too-large",
+  "too-many-files",
+  "total-too-large",
+  // its content
+  "not-its-kind",
+  "malformed",
+  "not-text",
+  "too-deep",
+  "too-many-values",
+  // what arrived is not what the manifest lists
+  "not-listed",
+  "missing",
+  "differs"
+];
+var no2 = (why2) => ({ ok: false, why: why2 });
+function cleanReturned(kind, bytes, codec2) {
+  switch (kind) {
+    case "png":
+      return cleanPng(bytes);
+    case "jpg":
+      return cleanJpeg(bytes);
+    case "webp":
+      return cleanWebp(bytes);
+    case "json":
+      return cleanJson(bytes, codec2);
+    case "txt":
+    case "log":
+      return cleanText(bytes, codec2);
+  }
+}
+var startsWith = (b, at3, want) => at3 + want.length <= b.length && want.every((x, i) => b[at3 + i] === x);
+var ascii = (text5) => [...text5].map((c) => c.charCodeAt(0));
+var tagAt = (b, at3) => String.fromCharCode(...b.subarray(at3, at3 + 4));
+var u32be = (b, at3) => b[at3] * 16777216 + (b[at3 + 1] << 16 | b[at3 + 2] << 8 | b[at3 + 3]);
+var u32le = (b, at3) => b[at3 + 3] * 16777216 + (b[at3 + 2] << 16 | b[at3 + 1] << 8 | b[at3]);
+function joined(parts) {
+  const out = new Uint8Array(parts.reduce((n3, p) => n3 + p.length, 0));
+  let at3 = 0;
+  for (const p of parts) {
+    out.set(p, at3);
+    at3 += p.length;
+  }
+  return out;
+}
+var CRC_TABLE = Array.from({ length: 256 }, (_, n3) => {
+  let c = n3;
+  for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 3988292384 : c >>> 1;
+  return c >>> 0;
+});
+function crc32(bytes) {
+  let c = 4294967295;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ c >>> 8;
+  return (c ^ 4294967295) >>> 0;
+}
+var PNG_START = [137, 80, 78, 71, 13, 10, 26, 10];
+var PNG_KEPT = {
+  IHDR: (n3) => n3 === 13,
+  PLTE: (n3) => n3 > 0 && n3 <= 768 && n3 % 3 === 0,
+  IDAT: () => true,
+  IEND: (n3) => n3 === 0,
+  tRNS: (n3) => n3 <= 256,
+  gAMA: (n3) => n3 === 4,
+  cHRM: (n3) => n3 === 32,
+  sRGB: (n3) => n3 === 1,
+  sBIT: (n3) => n3 <= 4,
+  bKGD: (n3) => n3 <= 6,
+  pHYs: (n3) => n3 === 9
+};
+function cleanPng(b) {
+  if (!startsWith(b, 0, PNG_START)) return no2("not-its-kind");
+  const kept2 = [b.subarray(0, 8)];
+  let data2 = false;
+  for (let at3 = 8; ; ) {
+    if (at3 + 12 > b.length) return no2("malformed");
+    const size = u32be(b, at3);
+    const end = at3 + 12 + size;
+    if (end > b.length) return no2("malformed");
+    const type = tagAt(b, at3 + 4);
+    if (at3 === 8 !== (type === "IHDR")) return no2("malformed");
+    const fits3 = Object.hasOwn(PNG_KEPT, type) ? PNG_KEPT[type] : void 0;
+    if (fits3 !== void 0) {
+      if (!fits3(size) || crc32(b.subarray(at3 + 4, at3 + 8 + size)) !== u32be(b, at3 + 8 + size)) return no2("malformed");
+      kept2.push(b.subarray(at3, end));
+      data2 ||= type === "IDAT";
+    }
+    if (type === "IEND") return data2 ? { ok: true, bytes: joined(kept2) } : no2("malformed");
+    at3 = end;
+  }
+}
+var JFIF = [...ascii("JFIF"), 0];
+var ADOBE = ascii("Adobe");
+function cleanJpeg(b) {
+  if (!startsWith(b, 0, [255, 216, 255])) return no2("not-its-kind");
+  const kept2 = [b.subarray(0, 2)];
+  let scans = 0;
+  for (let at3 = 2; ; ) {
+    if (b[at3] !== 255) return no2("malformed");
+    while (b[at3 + 1] === 255) at3++;
+    const marker = b[at3 + 1];
+    if (marker === void 0) return no2("malformed");
+    if (marker === 217) {
+      if (scans === 0) return no2("malformed");
+      kept2.push(b.subarray(at3, at3 + 2));
+      return { ok: true, bytes: joined(kept2) };
+    }
+    if (at3 + 4 > b.length) return no2("malformed");
+    const size = b[at3 + 2] << 8 | b[at3 + 3];
+    const end = at3 + 2 + size;
+    if (size < 2 || end > b.length) return no2("malformed");
+    const app = marker >= 224 && marker <= 239;
+    const draws = marker >= 192 && marker <= 207 && marker !== 200 || marker >= 218 && marker <= 221;
+    if (!app && !draws && marker !== 254) return no2("malformed");
+    const plainHeader = marker === 224 && size === 16 && startsWith(b, at3 + 4, JFIF) && b[at3 + 16] === 0 && b[at3 + 17] === 0;
+    if (draws || plainHeader || marker === 238 && size === 14 && startsWith(b, at3 + 4, ADOBE)) kept2.push(b.subarray(at3, end));
+    at3 = end;
+    if (marker !== 218) continue;
+    scans++;
+    for (; ; ) {
+      while (at3 < b.length && b[at3] !== 255) at3++;
+      let led = at3 + 1;
+      while (b[led] === 255) led++;
+      const next = b[led];
+      if (next === void 0) return no2("malformed");
+      if (next !== 0 && !(next >= 208 && next <= 215)) break;
+      at3 = led + 1;
+    }
+    kept2.push(b.subarray(end, at3));
+  }
+}
+var WEBP_METADATA_BITS = 32 | 8 | 4;
+function cleanWebp(b) {
+  if (!startsWith(b, 0, ascii("RIFF")) || !startsWith(b, 8, ascii("WEBP"))) return no2("not-its-kind");
+  const end = 8 + u32le(b, 4);
+  if (end > b.length) return no2("malformed");
+  const kept2 = [];
+  let pictures = 0;
+  for (let at3 = 12; at3 < end; ) {
+    if (at3 + 8 > end) return no2("malformed");
+    const type = tagAt(b, at3);
+    const size2 = u32le(b, at3 + 4);
+    const next = at3 + 8 + size2 + size2 % 2;
+    if (next > end || type === "ANIM" || type === "ANMF") return no2("malformed");
+    if (type === "VP8 " || type === "VP8L" || type === "ALPH") {
+      kept2.push(b.subarray(at3, next));
+      if (type !== "ALPH") pictures++;
+    } else if (type === "VP8X") {
+      if (size2 !== 10 || kept2.length > 0) return no2("malformed");
+      const part = b.slice(at3, next);
+      part[8] = part[8] & ~WEBP_METADATA_BITS;
+      kept2.push(part);
+    }
+    at3 = next;
+  }
+  if (pictures !== 1) return no2("malformed");
+  const body13 = joined(kept2);
+  const head = b.slice(0, 12);
+  const size = body13.length + 4;
+  for (let i = 0; i < 4; i++) head[4 + i] = size >>> 8 * i & 255;
+  return { ok: true, bytes: joined([head, body13]) };
+}
+var HOME = /(?<![A-Za-z0-9._-])\/(?:Users|home)\/[^/\\\s"'<>:;,()]+/g;
+var HOME_BACKSLASH = /(?<![A-Za-z0-9])[A-Za-z]:\\{1,2}Users\\{1,2}[^/\\\s"'<>:;,()]+/gi;
+var withoutPrivateText = (text5) => withoutTokens(text5).replace(HOME, "~").replace(HOME_BACKSLASH, "~");
+function textOf(bytes, codec2) {
+  const text5 = codec2.decode(bytes);
+  return text5 === null || text5.includes("\0") ? null : text5;
+}
+function cleanText(bytes, codec2) {
+  const text5 = textOf(bytes, codec2);
+  return text5 === null ? no2("not-text") : { ok: true, bytes: codec2.encode(withoutPrivateText(text5)) };
+}
+var RETURN_JSON_DEPTH = 16;
+var RETURN_JSON_VALUES = 25e4;
+function tooMuchJson(text5) {
+  let depth = 0;
+  let values = 0;
+  let quoted3 = false;
+  for (let i = 0; i < text5.length; i++) {
+    const c = text5[i];
+    if (quoted3) {
+      if (c === "\\") i++;
+      else if (c === '"') quoted3 = false;
+      continue;
+    }
+    if (c === '"') quoted3 = true;
+    else if (c === "]" || c === "}") depth--;
+    else if (c === "[" || c === "{" || c === ",") {
+      if (++values > RETURN_JSON_VALUES) return "too-many-values";
+      if (c !== "," && ++depth > RETURN_JSON_DEPTH) return "too-deep";
+    }
+  }
+  return null;
+}
+function cleanJson(bytes, codec2) {
+  const text5 = textOf(bytes, codec2);
+  if (text5 === null) return no2("not-text");
+  const much = tooMuchJson(text5);
+  if (much !== null) return no2(much);
+  let value;
+  try {
+    value = JSON.parse(text5);
+  } catch {
+    return no2("not-its-kind");
+  }
+  const clean = (v) => {
+    if (typeof v === "string") return withoutPrivateText(v);
+    if (Array.isArray(v)) return v.map(clean);
+    if (v !== null && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [withoutPrivateText(k), clean(x)]));
+    return v;
+  };
+  return { ok: true, bytes: codec2.encode(JSON.stringify(clean(value))) };
+}
+var REFUSED_NAMED_MAX = 32;
+var ReturnsGate = class {
+  taken = [];
+  refused = [];
+  refusedCount = 0;
+  #codec;
+  #limits;
+  #names = /* @__PURE__ */ new Set();
+  #used = /* @__PURE__ */ new Map();
+  #files = 0;
+  #bytes = 0;
+  constructor(steps, codec2) {
+    this.#codec = codec2;
+    this.#limits = new Map(steps.map((s) => [s.step, s.limits]));
+  }
+  refuse(step, path, why2) {
+    this.refusedCount++;
+    if (this.refused.length < REFUSED_NAMED_MAX) this.refused.push({ step, path: isReturnPath(path) ? path : null, why: why2 });
+  }
+  /** Why the file may not even be read, by its name and its size alone; null when it may. */
+  before(step, path, size) {
+    const limits = this.#limits.get(step);
+    if (limits === void 0) return "not-listed";
+    if (!isReturnPath(path)) return "name";
+    const kind = kindOf(path);
+    if (kind === null || !limits.allow.includes(kind)) return "kind-not-allowed";
+    if (size > limits.max_file_bytes) return "file-too-large";
+    if (this.#names.has(`${step}/${path}`.toLowerCase())) return "listed-twice";
+    const used = this.#used.get(step);
+    if ((used?.files ?? 0) >= limits.max_files || this.#files >= RETURNS_CORE.max_files) return "too-many-files";
+    if ((used?.bytes ?? 0) + size > limits.max_total_bytes || this.#bytes + size > RETURNS_CORE.max_total_mb * MIB) return "total-too-large";
+    return null;
+  }
+  /** Takes the file, or refuses it and says so. */
+  offer(step, path, bytes) {
+    let why2 = this.before(step, path, bytes.length);
+    if (why2 === null) {
+      const cleaned = cleanReturned(kindOf(path), bytes, this.#codec);
+      why2 = cleaned.ok ? this.before(step, path, cleaned.bytes.length) : cleaned.why;
+      if (cleaned.ok && why2 === null) {
+        const used = this.#used.get(step) ?? { files: 0, bytes: 0 };
+        this.#used.set(step, { files: used.files + 1, bytes: used.bytes + cleaned.bytes.length });
+        this.#files++;
+        this.#bytes += cleaned.bytes.length;
+        this.#names.add(`${step}/${path}`.toLowerCase());
+        this.taken.push({ step, path, bytes: cleaned.bytes });
+        return true;
+      }
+    }
+    this.refuse(step, path, why2);
+    return false;
+  }
+};
+function manifestOf(job, attempt, gate, sha2566) {
+  return {
+    nuf_returns: 1,
+    job,
+    attempt,
+    files: gate.taken.map((f) => ({ step: f.step, path: f.path, bytes: f.bytes.length, sha256: sha2566(f.bytes) })),
+    rejected: [...gate.refused],
+    rejected_count: gate.refusedCount
+  };
+}
+var onlyKeys = (v, keys) => Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
+function readManifest(v) {
+  if (!isPlainObject(v) || !onlyKeys(v, ["nuf_returns", "job", "attempt", "files", "rejected", "rejected_count"])) return null;
+  const { job, attempt, files, rejected: rejected2, rejected_count } = v;
+  if (v["nuf_returns"] !== 1 || !isId(job) || !isNat(attempt) || attempt < 1 || !isNat(rejected_count)) return null;
+  if (!Array.isArray(files) || files.length > RETURNS_CORE.max_files || !Array.isArray(rejected2) || rejected2.length > REFUSED_NAMED_MAX || rejected2.length > rejected_count) return null;
+  const read2 = [];
+  const named3 = /* @__PURE__ */ new Set();
+  for (const f of files) {
+    if (!isPlainObject(f) || !onlyKeys(f, ["step", "path", "bytes", "sha256"])) return null;
+    const { step, path, bytes, sha256: sha2566 } = f;
+    if (!isId(step) || typeof path !== "string" || !isReturnPath(path) || !isNat(bytes) || !isHex64(sha2566)) return null;
+    if (named3.has(`${step}/${path}`)) return null;
+    named3.add(`${step}/${path}`);
+    read2.push({ step, path, bytes, sha256: sha2566 });
+  }
+  const refused6 = [];
+  for (const r of rejected2) {
+    if (!isPlainObject(r) || !onlyKeys(r, ["step", "path", "why"])) return null;
+    const { step, path, why: why2 } = r;
+    const word = RETURN_REFUSALS.find((w) => w === why2);
+    if (!isId(step) || word === void 0 || !(path === null || typeof path === "string" && isReturnPath(path))) return null;
+    refused6.push({ step, path, why: word });
+  }
+  return { nuf_returns: 1, job, attempt, files: read2, rejected: refused6, rejected_count };
+}
+var RETURNS_FAULTS = ["none-came", "manifest", "archive", "not-stored"];
+function isReturnsSummary(v) {
+  if (!isPlainObject(v)) return false;
+  const { count: count4, total_bytes, rejected: rejected2, manifest_sha256, fault } = v;
+  if (!Object.keys(v).every((k) => ["count", "total_bytes", "rejected", "manifest_sha256", "fault"].includes(k))) return false;
+  if (!isNat(count4) || !isNat(total_bytes) || !isNat(rejected2)) return false;
+  if (fault === void 0) return isHex64(manifest_sha256);
+  return manifest_sha256 === void 0 && count4 === 0 && total_bytes === 0 && RETURNS_FAULTS.includes(fault);
+}
+
 // src/core/naive-time.ts
 function daysFromCivil(y, m, d2) {
   const year = m <= 2 ? y - 1 : y;
@@ -9124,9 +9676,9 @@ function prevOf(first2) {
   const prev = parsed["prev"];
   if (prev === null) return null;
   if (typeof prev !== "object" || Array.isArray(prev)) return "bad";
-  const { day, sha256: sha2565 } = prev;
-  if (typeof day !== "string" || !isDay(day) || typeof sha2565 !== "string" || !/^[0-9a-f]{64}$/.test(sha2565)) return "bad";
-  return { day, sha256: sha2565 };
+  const { day, sha256: sha2566 } = prev;
+  if (typeof day !== "string" || !isDay(day) || typeof sha2566 !== "string" || !/^[0-9a-f]{64}$/.test(sha2566)) return "bad";
+  return { day, sha256: sha2566 };
 }
 function judgeSegments(facts) {
   const sorted = [...facts].sort(byDay);
@@ -10689,6 +11241,17 @@ var NOTIFY_EVENTS = ["done", "asks", "waits-on-operator"];
 var SETTINGS_SOURCES = ["pinned", "base"];
 var DEFAULT_SETTINGS_SOURCE = "base";
 var FRESH_REASONS = ["measurement", "flake", "suspect-machine"];
+var isBatch = (r) => "sets" in r.work;
+var REQUEST_ID_MAX = 128;
+var setRequestId = (request_id, set) => `${request_id}.${set}`;
+function requestsOfBatch(r) {
+  return r.work.sets.map((set) => ({
+    ...r,
+    work: { checks: set },
+    ...r.request_id === void 0 ? {} : { request_id: setRequestId(r.request_id, set) }
+  }));
+}
+var stagesPublicCommit = (r) => r.stage_public_commit === true;
 var settingsSourceOf = (r) => r.settings ?? DEFAULT_SETTINGS_SOURCE;
 var REQUEST_REASON_KIND = {
   "too-large": "malformed",
@@ -10738,8 +11301,11 @@ var JOB_REQUEST_SCHEMA = {
     work: {
       type: "object",
       additionalProperties: false,
-      required: ["checks"],
-      properties: { checks: { type: ["string", "array"], pattern: ID, minItems: 1, maxItems: 64, items: idString } }
+      properties: {
+        checks: { type: ["string", "array"], pattern: ID, minItems: 1, maxItems: 64, items: idString },
+        sets: { type: "array", minItems: 1, maxItems: 64, items: idString }
+      },
+      oneOf: [{ required: ["checks"] }, { required: ["sets"] }]
     },
     requires: { type: "object", additionalProperties: false, properties: needs },
     prefers: { type: "object", additionalProperties: false, properties: { ...needs, pools: { type: "array", maxItems: 16, items: idString } } },
@@ -10760,7 +11326,8 @@ var JOB_REQUEST_SCHEMA = {
     },
     follows: idString,
     settings: { enum: [...SETTINGS_SOURCES] },
-    fresh: { enum: [...FRESH_REASONS] }
+    fresh: { enum: [...FRESH_REASONS] },
+    stage_public_commit: { type: "boolean" }
   }
 };
 function utf8Length(text5) {
@@ -10806,7 +11373,15 @@ function fieldReasons(r, listedNotifiers) {
   const unique = (field, names) => {
     if (new Set(names).size !== names.length) add2("duplicate-name", field, "a name is given once");
   };
-  if (typeof r.work.checks !== "string") unique("$.work.checks", r.work.checks);
+  if (isBatch(r)) {
+    const { sets } = r.work;
+    unique("$.work.sets", sets);
+    const { request_id } = r;
+    if (request_id !== void 0 && sets.some((set) => setRequestId(request_id, set).length > REQUEST_ID_MAX)) {
+      add2("shape", "$.request_id", `with work.sets each set's request id is <request_id>.<set>, at most ${REQUEST_ID_MAX} characters`);
+    }
+    if (r.follows !== void 0) add2("shape", "$.follows", "a rerun follows one job: name its set in work.checks, not work.sets");
+  } else if (typeof r.work.checks !== "string") unique("$.work.checks", r.work.checks);
   if (r.requires?.capabilities !== void 0) unique("$.requires.capabilities", r.requires.capabilities);
   if (r.prefers?.capabilities !== void 0) unique("$.prefers.capabilities", r.prefers.capabilities);
   if (r.prefers?.capabilities?.includes(FREE_ONLY)) {
@@ -12277,7 +12852,7 @@ function checkPools(file, installed, readers = {}, options = {}) {
   const errors = [];
   const named3 = Object.keys(installed).sort();
   const notInstalled = (id2) => `the ${id2} driver is not installed (installed: ${named3.length === 0 ? "none" : named3.join(", ")})`;
-  const manifestOf = (id2) => Object.hasOwn(installed, id2) ? installed[id2] : null;
+  const manifestOf2 = (id2) => Object.hasOwn(installed, id2) ? installed[id2] : null;
   const params = (at3, schema, value) => {
     if (value === void 0) errors.push(`${at3}.parameters: missing (the driver's own values; {} when it takes none)`);
     else for (const e2 of validate(schema, value)) errors.push(`${at3}.parameters: ${e2}`);
@@ -12323,7 +12898,7 @@ function checkPools(file, installed, readers = {}, options = {}) {
       errors.push(`${at3}.driver: ${JSON.stringify(ch.driver)} is not a plain id`);
     } else if (ch.driver === LOCAL || ch.driver === OLD_LOCAL) {
       errors.push(`${at3}.driver: no channel is reached by the ${ch.driver} driver: this machine is not a pool`);
-    } else if ((manifest = manifestOf(ch.driver)) === null) {
+    } else if ((manifest = manifestOf2(ch.driver)) === null) {
       errors.push(`${at3}.driver: ${notInstalled(ch.driver)}`);
     } else if (manifest.type !== "execution") {
       errors.push(`${at3}.driver: ${ch.driver} is a ${manifest.type} driver, not an execution one`);
@@ -12736,6 +13311,7 @@ var LEDGER_SHAPES = {
     separation: optOneOf(SEPARATION_CLASSES),
     privileges: optOneOf(PRIVILEGES),
     cache: opt("cache_status"),
+    artifacts: opt("returns_summary"),
     steps: opt("report_steps")
   }),
   // `stream` and `how`: the caller's stream and how it holds the job; an older record has neither (stream `by`, how `joined`)
@@ -12948,6 +13524,7 @@ var NAMES = {
   attempts: "a list of e-stop attempts: tag, job, provider, pool, was, verdict, a reason when unconfirmed, and ends_by with seen_working_at or neither",
   orphans: "a list of e-stop orphans: provider, handle, verdict, a reason when unconfirmed, and optionally ends_by",
   cache_status: "an object of optional runtime/browser (hit, miss, bypass) and pnpm_store (hit, miss, base-fallback, bypass)",
+  returns_summary: "counts of the files the steps handed back, with the kept manifest's digest or why none is kept",
   report_steps: "a list of { name, exit, time_s } step timings"
 };
 function fitsManifest(v) {
@@ -13041,6 +13618,8 @@ function fits(field, v) {
       return isEstopOrphans(v);
     case "cache_status":
       return isCacheResultStatus(v);
+    case "returns_summary":
+      return isReturnsSummary(v);
     case "report_steps":
       return isReportSteps(v);
     case "enum":
@@ -13134,6 +13713,572 @@ function decodeRecord(value) {
   return { kind: "yes", record: value };
 }
 
+// src/core/machine-layout.ts
+var LAYOUT = {
+  /** One pinned repository each, at `code/<host>/<owner>/<name>/`: written by the run script's fetch; the steps may add build output. */
+  code: "code",
+  /** The brief: empty for an execution job. Written by the run script. */
+  brief: "brief",
+  /** The files a job returns, written by the steps. The envelope lists them by a path relative to this folder. */
+  out: "out",
+  /** The envelope's folder: made only by the run script, after the steps, and written by it only. */
+  result: "result",
+  /** The envelope's file name inside `result/`. */
+  resultFile: "result.json",
+  /** One file per step, `log/<n>-<name>`, written by the run script from the steps' output. Never listed in the envelope. */
+  log: "log",
+  /**
+   * The run script's own record, beside `result/`: made by its steps call after the steps, written by it only, read by its envelope
+   * writer. Never returned and never listed in the envelope.
+   */
+  record: "record",
+  /** The steps' record inside `record/`: each step's exit and time, and how the work ended (src/machine/README.md has its form). */
+  recordSteps: "steps",
+  /**
+   * The root steps' folders (card settings-source, rule 5a d): made only by the steps call, one fresh empty `scratch/root-<n>` per
+   * root step, which starts there and never in the checkout. Never listed in the envelope.
+   */
+  scratch: "scratch",
+  /**
+   * The steps' own `HOME` once the drop stage runs (card settings-source rule 6): made empty by the steps call and handed to the steps'
+   * user with `code/` and `out/`. Never listed in the envelope; absent where the plan has no drop.
+   */
+  home: "home",
+  /**
+   * The steps' own folders for the files they return, one fresh empty `returns/<step>` per step that returns files, outside `code/`
+   * (offload friction council, Q2). Never listed in the envelope: the result call packs what may come back into `out/`. Absent where
+   * no step of the plan returns files.
+   */
+  returns: "returns",
+  /** The one command for talking to the caller (section 3.6): its name is reserved for stage 4, and stage 1 puts nothing there. */
+  talk: "bin/say"
+};
+var RESULT_PATH = `${LAYOUT.result}/${LAYOUT.resultFile}`;
+var FOLDER_MAX = 255;
+function keyParts(key, mode = "installed") {
+  const k = readKey(key, mode);
+  if (k === null || [k.host, k.owner, k.name].some((p) => p.length > FOLDER_MAX)) return null;
+  return { host: k.host, owner: k.owner, name: k.name };
+}
+var isRepoKey = (key, mode = "installed") => keyParts(key, mode) !== null;
+
+// src/core/integrity.ts
+var ENVELOPE_KINDS = ["check-result", "proposal", "none"];
+var MACHINE_CAUSES = ["fetch", "tree", "step", "job-limit"];
+var FINE_CAUSE = { "fetch": "arrival", tree: "arrival", step: "step", "job-limit": "limit" };
+var KINDS_ALLOWED = {
+  execution: ["check-result", "none"],
+  agent: ["proposal", "none"]
+};
+var ENVELOPE_MAX = 64 * 1024;
+var OUT_PATH_MAX = 512;
+var OUT_SEGMENT_MAX = 255;
+function utf8Bytes(text5) {
+  let n3 = 0;
+  for (let i = 0; i < text5.length; i++) {
+    const u = text5.charCodeAt(i);
+    if (u < 128) n3 += 1;
+    else if (u < 2048) n3 += 2;
+    else if (u >= 55296 && u <= 56319 && i + 1 < text5.length && text5.charCodeAt(i + 1) >= 56320 && text5.charCodeAt(i + 1) <= 57343) {
+      n3 += 4;
+      i++;
+    } else n3 += 3;
+  }
+  return n3;
+}
+var planProves = (plan) => plan.steps.some((s) => s.proves);
+var NAME = "^[A-Za-z0-9][A-Za-z0-9._-]*$";
+var OBJECT_ID = "^([0-9a-f]{40}|[0-9a-f]{64})$";
+var RESULT_ENVELOPE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["nuf_result", "job", "attempt", "plan", "pin", "trees", "kind", "checks", "files", "commits", "cause"],
+  properties: {
+    nuf_result: { const: 1 },
+    job: { type: "string", pattern: NAME },
+    attempt: { type: "integer", minimum: 1 },
+    plan: { type: "string", pattern: "^[0-9a-f]{64}$" },
+    pin: { type: "object", additionalProperties: { type: "string", pattern: OBJECT_ID } },
+    trees: { type: "object", additionalProperties: { type: "string", pattern: OBJECT_ID } },
+    kind: { enum: [...ENVELOPE_KINDS] },
+    checks: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "exit", "time_s"],
+        properties: {
+          name: { type: "string", pattern: NAME },
+          exit: { type: ["integer", "null"], minimum: 0, maximum: 255 },
+          time_s: { type: "integer", minimum: 0 }
+        }
+      }
+    },
+    files: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["path", "bytes", "sha256"],
+        properties: {
+          path: { type: "string", minLength: 1 },
+          bytes: { type: "integer", minimum: 0 },
+          sha256: { type: ["string", "null"], pattern: "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    commits: { type: "array", items: { type: "string", pattern: OBJECT_ID } },
+    cause: { enum: [...MACHINE_CAUSES, null] },
+    cache: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        runtime: { enum: [...CACHE_LAYER_STATUSES] },
+        browser: { enum: [...CACHE_LAYER_STATUSES] },
+        pnpm_store: { enum: [...PNPM_STORE_CACHE_STATUSES] }
+      }
+    }
+  }
+};
+var OUT_SEGMENT = /^[A-Za-z0-9._-]+$/;
+function isOutPath(path) {
+  if (path.length === 0 || utf8Bytes(path) > OUT_PATH_MAX) return false;
+  return path.split("/").every((s) => OUT_SEGMENT.test(s) && s !== "." && s !== ".." && utf8Bytes(s) <= OUT_SEGMENT_MAX);
+}
+var rejected = (reasons) => {
+  const unique = [...new Set(reasons)];
+  return { kind: "rejected", reason: unique[0], reasons: unique };
+};
+function decode(text5) {
+  if (text5.length > ENVELOPE_MAX || utf8Bytes(text5) > ENVELOPE_MAX) return "too-long";
+  let value;
+  try {
+    value = JSON.parse(text5);
+  } catch {
+    return "not-json";
+  }
+  if (isPlainObject(value) && typeof value["nuf_result"] === "number" && Number.isSafeInteger(value["nuf_result"]) && value["nuf_result"] > 1) {
+    return "newer-version";
+  }
+  if (validate(RESULT_ENVELOPE_SCHEMA, value).length > 0) return "not-envelope";
+  const e2 = value;
+  if (![...Object.keys(e2.pin), ...Object.keys(e2.trees)].every((k) => isRepoKey(k, "test"))) return "not-repo-key";
+  return e2;
+}
+var sameMap = (a, b) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
+};
+function treesFit(e2, plan) {
+  if (e2.kind === "none" && (e2.cause === "fetch" || e2.cause === "tree")) {
+    const listed = Object.entries(e2.trees);
+    if (!listed.every(([k]) => Object.hasOwn(plan.trees, k))) return false;
+    if (e2.cause === "fetch") return listed.every(([k, t]) => plan.trees[k] === t) && Object.keys(plan.trees).some((k) => !Object.hasOwn(e2.trees, k));
+    return listed.some(([k, t]) => plan.trees[k] !== t);
+  }
+  return sameMap(e2.trees, plan.trees);
+}
+function checksFit(e2, plan) {
+  const n3 = e2.checks.length;
+  const failed3 = (i) => e2.checks[i]?.exit !== 0;
+  const proves = (i) => plan.steps[i]?.proves === true;
+  for (let i = 0; i < n3 - 1; i++) if (failed3(i) && !proves(i)) return false;
+  if (e2.kind === "none") {
+    switch (e2.cause) {
+      case "fetch":
+      case "tree":
+        return n3 === 0;
+      case "step":
+        return n3 > 0 && failed3(n3 - 1) && !proves(n3 - 1);
+      case "job-limit":
+        return true;
+      case null:
+        return true;
+    }
+  }
+  if (e2.kind === "proposal") return true;
+  if (n3 > 0 && failed3(n3 - 1) && !proves(n3 - 1)) return false;
+  return n3 === plan.steps.length || n3 > 0 && failed3(n3 - 1);
+}
+function fileReasons(e2, plan, listing) {
+  const reasons = [];
+  const seen2 = /* @__PURE__ */ new Set();
+  const present2 = /* @__PURE__ */ new Map();
+  for (const f of listing) if (!present2.has(f.path)) present2.set(f.path, f);
+  for (const f of e2.files) {
+    if (!isOutPath(f.path)) {
+      reasons.push("file-path-outside");
+      continue;
+    }
+    if (seen2.has(f.path)) {
+      reasons.push("file-listed-twice");
+      continue;
+    }
+    seen2.add(f.path);
+    const expected = plan.expects.find((x) => x.path === f.path);
+    if (expected === void 0) {
+      reasons.push("file-not-expected");
+      continue;
+    }
+    if (f.sha256 === null || f.bytes > expected.max_bytes) {
+      reasons.push("file-over-limit");
+      continue;
+    }
+    const got = present2.get(`${LAYOUT.out}/${f.path}`);
+    if (got === void 0) {
+      reasons.push("file-missing");
+      continue;
+    }
+    if (got.bytes > expected.max_bytes) reasons.push("file-over-limit");
+    else if (got.bytes !== f.bytes) reasons.push("file-size-differs");
+    else if (got.sha256 !== f.sha256) reasons.push("file-checksum-differs");
+  }
+  return reasons;
+}
+function commitReasons(commits, ancestry) {
+  if (commits.length === 0) return ["no-commits"];
+  if (ancestry === void 0) return ["commit-not-descended"];
+  for (const c of commits) {
+    let descends;
+    try {
+      descends = ancestry(c) === true;
+    } catch {
+      return ["ancestry-not-answered"];
+    }
+    if (!descends) return ["commit-not-descended"];
+  }
+  return [];
+}
+function checkEnvelope(text5, listing, plan, ancestry) {
+  const decoded = decode(text5);
+  if (typeof decoded === "string") return rejected([decoded]);
+  const e2 = decoded;
+  const reasons = [];
+  if (plan.kind === "execution" && !planProves(plan)) reasons.push("plan-proves-nothing");
+  if (e2.job !== plan.job) reasons.push("other-job");
+  if (e2.attempt !== plan.attempt) reasons.push("other-attempt");
+  if (e2.plan !== plan.digest) reasons.push("other-plan");
+  if (!KINDS_ALLOWED[plan.kind].includes(e2.kind)) reasons.push("kind-not-allowed");
+  if (!sameMap(e2.pin, plan.pin)) reasons.push("other-pin");
+  if (!treesFit(e2, plan)) reasons.push("other-tree");
+  const prefix = e2.checks.length <= plan.steps.length && e2.checks.every((c, i) => c.name === plan.steps[i]?.name);
+  if (!prefix) reasons.push("checks-not-prefix");
+  if (e2.kind === "none" !== (e2.cause !== null)) reasons.push("cause-does-not-fit");
+  else if (prefix && !checksFit(e2, plan)) reasons.push("checks-do-not-fit");
+  if (e2.kind !== "proposal" && e2.commits.length > 0) reasons.push("commits-not-allowed");
+  if (e2.kind === "proposal") reasons.push(...commitReasons(e2.commits, ancestry));
+  reasons.push(...fileReasons(e2, plan, listing));
+  return reasons.length > 0 ? rejected(reasons) : { kind: "accepted", envelope: e2 };
+}
+function noneStepOf(e2, plan) {
+  if (e2.kind !== "none") return void 0;
+  if (e2.cause === "step") return e2.checks.at(-1)?.name;
+  if (e2.cause !== "job-limit") return void 0;
+  const last = e2.checks.at(-1);
+  if (last !== void 0 && last.exit === null) return last.name;
+  return plan.steps[e2.checks.length]?.name;
+}
+function checkResultOf(e2, plan) {
+  if (!planProves(plan)) return { pass: false, step: null };
+  const failed3 = e2.checks.find((c) => c.exit !== 0);
+  if (failed3 !== void 0) return { pass: false, step: failed3.name };
+  if (e2.checks.length === plan.steps.length) return { pass: true };
+  return { pass: false, step: plan.steps[e2.checks.length]?.name ?? "" };
+}
+
+// src/core/job-plan.ts
+var PLAN_VERSION = 1;
+var jobTag = (job, attempt) => `${job}.${attempt}`;
+var returningSteps = (work) => work.flatMap((s) => s.returns === void 0 ? [] : [{ step: s.name, limits: s.returns }]);
+function returnsOf(work) {
+  const steps = returningSteps(work);
+  return steps.length === 0 ? [] : [{ path: RETURNS_MANIFEST, max_bytes: RETURNS_MANIFEST_MAX }, { path: RETURNS_PACK, max_bytes: packLimit(steps) }];
+}
+var planRuntimeOf = (rt) => ({
+  node: rt.node,
+  pnpm: rt.pnpm,
+  ...rt.playwright_browsers !== void 0 ? { playwright_browsers: [...rt.playwright_browsers] } : rt.playwright_shell === true ? { playwright_shell: true } : {}
+});
+var DRAFT_LINES = "0".repeat(64);
+var PLAN_REFUSALS = [
+  "not-plan",
+  "newer-version",
+  "unknown-field",
+  "not-attempt-tag",
+  "not-repo-key",
+  "not-object-id",
+  "code-listed-twice",
+  "keys-fold-together",
+  "no-code",
+  "no-source",
+  "source-not-pinned",
+  "source-not-safe",
+  "recipes-not-in-stage-1",
+  "step-repo-not-pinned",
+  "step-listed-twice",
+  "not-line-safe",
+  "plan-proves-nothing",
+  "path-outside",
+  "path-listed-twice",
+  "not-limit",
+  "root-step-rule",
+  "packages-rule",
+  "cache-rule",
+  "lock-strips-rule",
+  "returns-rule"
+];
+var pkgAuthOfPlan = (plan) => plan.packages?.auth === "gh-pkg" ? "gh-pkg" : "none";
+var vendorLimitS = (plan) => plan.limits.time_s + plan.limits.margin_s;
+function composePlan(i, linesDigest, mode = "installed") {
+  const unknownSource = Object.keys(i.sources).some((k) => !i.pins.some((p) => p.key === k));
+  const draft = {
+    nuf_plan: PLAN_VERSION,
+    job: i.job,
+    attempt: i.attempt,
+    tag: jobTag(i.job, i.attempt),
+    machine: { pool: i.machine.pool, platform: i.machine.platform, image: i.machine.image, ...i.machine.privilege_drop === true ? { privilege_drop: true } : {} },
+    code: i.pins.map((p) => {
+      const source = Object.hasOwn(i.sources, p.key) ? i.sources[p.key] : void 0;
+      return { key: p.key, commit: p.commit, tree: p.tree, "fetch": source === void 0 ? { address: "", ref: "" } : { address: source.address, ref: source.ref } };
+    }),
+    ...i.runtime === void 0 ? {} : {
+      // as given, both spellings of the browsers included: a runtime that gives both is refused below, never tidied
+      runtime: {
+        node: i.runtime.node,
+        pnpm: i.runtime.pnpm,
+        ...i.runtime.playwright_shell === true ? { playwright_shell: true } : {},
+        ...i.runtime.playwright_browsers === void 0 ? {} : { playwright_browsers: [...i.runtime.playwright_browsers] }
+      }
+    },
+    ...i.packages === void 0 ? {} : {
+      packages: {
+        auth: i.packages.auth,
+        scopes: [...i.packages.scopes],
+        repos: i.packages.repos.map((r) => ({ repo: r.repo, lockfile: r.lockfile }))
+      }
+    },
+    ...i.cache === void 0 ? {} : {
+      cache: {
+        mode: i.cache.mode,
+        write: i.cache.write,
+        base_lock_sha: i.cache.base_lock_sha,
+        pinned_lock_sha: i.cache.pinned_lock_sha,
+        remote_hash: i.cache.remote_hash,
+        playwright_version: i.cache.playwright_version,
+        private_store: i.cache.private_store
+      }
+    },
+    ...i.lock_strips === void 0 ? {} : { lock_strips: i.lock_strips.map((s) => ({ ...s })) },
+    recipes: { agent: null, channel: null },
+    // a root step's env is whole on its step: its base `env:` as the repository layer, under the shared and platform layers, as the
+    // job's is made (card settings-source, rule 5a a); the job's repository layer, a pinned file's under "pinned", is never in it
+    work: i.work.map((s) => ({
+      name: s.name,
+      repo: s.repo,
+      args: [...s.args],
+      limit_s: s.limit_s,
+      proves: s.proves,
+      ...s.privileged === true ? { privileged: true, env: { ...sharedJobEnv({ ...i.layers, repo: s.env ?? {} }) } } : {},
+      ...s.returns === void 0 ? {} : { returns: { ...s.returns, allow: [...s.returns.allow] } }
+    })),
+    env: { ...sharedJobEnv(i.layers) },
+    limits: { time_s: i.limits.time_s, margin_s: i.limits.margin_s },
+    returns: returnsOf(i.work),
+    log_limit_bytes: i.log_limit_bytes,
+    run_script: i.run_script,
+    lines: DRAFT_LINES
+  };
+  const reasons = [];
+  if (i.pins.some((p) => !Object.hasOwn(i.sources, p.key))) reasons.push("no-source");
+  if (unknownSource) reasons.push("source-not-pinned");
+  reasons.push(...planReasons(draft, mode));
+  if (reasons.length > 0) return answer2(draft, reasons);
+  const lines6 = linesDigest(draft, mode);
+  if (lines6 === null || !isHex64(lines6) || lines6 === DRAFT_LINES) return refused2(["not-line-safe"]);
+  return answer2({ ...draft, lines: lines6 }, []);
+}
+function readPlan(value, mode = "installed") {
+  if (!isPlainObject(value)) return refused2(["not-plan"]);
+  if (typeof value["nuf_plan"] === "number" && value["nuf_plan"] > PLAN_VERSION) return refused2(["newer-version"]);
+  const shape = shapeReasons(value);
+  if (shape.length > 0) return refused2(shape);
+  const plan = value;
+  return answer2(plan, planReasons(plan, mode));
+}
+function planDigest(plan, sha2566) {
+  return sha2566(planText(plan));
+}
+var planText = (plan) => canonicalJson(plan);
+function envelopePlan(plan, digest2) {
+  return {
+    job: plan.job,
+    attempt: plan.attempt,
+    digest: digest2,
+    kind: "execution",
+    pin: Object.fromEntries(plan.code.map((c) => [c.key, c.commit])),
+    trees: Object.fromEntries(plan.code.map((c) => [c.key, c.tree])),
+    steps: plan.work.map((s) => ({ name: s.name, proves: s.proves })),
+    expects: plan.returns.map((r) => ({ path: r.path, max_bytes: r.max_bytes }))
+  };
+}
+var isPositive = (v) => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
+var isNatural = (v) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+var ENV_NAME2 = /^[A-Za-z_][A-Za-z0-9_]*$/;
+var lineSafe = (text5) => !/[\n\r\0]/.test(text5);
+function safeAddress(address, mode) {
+  if (address.startsWith("file:///")) return mode === "test";
+  if (!address.startsWith("https://")) return false;
+  const rest = address.slice("https://".length);
+  const slash = rest.indexOf("/");
+  const authority = slash < 0 ? rest : rest.slice(0, slash);
+  return slash > 0 && !/[@:]/.test(authority) && !/[?#]/.test(address);
+}
+var isOptional = (s) => typeof s === "object" && Object.hasOwn(s, "optional") && Object.keys(s).length === 1;
+var SOURCE = { address: "string", ref: "string" };
+var PLAN_SHAPE = {
+  nuf_plan: "number",
+  job: "string",
+  attempt: "number",
+  tag: "string",
+  machine: { pool: "string", platform: "string", image: "string", privilege_drop: { optional: "boolean" } },
+  code: { list: { key: "string", commit: "string", tree: "string", "fetch": SOURCE } },
+  runtime: { optional: { node: "string", pnpm: "string", playwright_shell: { optional: "boolean" }, playwright_browsers: { optional: { list: "string" } } } },
+  packages: { optional: { auth: "string", scopes: { list: "string" }, repos: { list: { repo: "string", lockfile: "string" } } } },
+  cache: {
+    optional: {
+      mode: "string",
+      write: "boolean",
+      base_lock_sha: "nullable-string",
+      pinned_lock_sha: "nullable-string",
+      remote_hash: "nullable-string",
+      playwright_version: "nullable-string",
+      private_store: "boolean"
+    }
+  },
+  lock_strips: {
+    optional: {
+      list: { key: "string", orig_sha: "string", start: "number", end: "number", mode: "string", stripped_sha: "string" }
+    }
+  },
+  recipes: { agent: "any", channel: "any" },
+  work: {
+    list: {
+      name: "string",
+      repo: "string",
+      args: { list: "string" },
+      limit_s: "number",
+      proves: "boolean",
+      privileged: { optional: "boolean" },
+      env: { optional: "map" },
+      returns: { optional: { allow: { list: "string" }, max_files: "number", max_file_bytes: "number", max_total_bytes: "number" } }
+    }
+  },
+  env: "map",
+  limits: { time_s: "number", margin_s: "number" },
+  returns: { list: { path: "string", max_bytes: "number" } },
+  log_limit_bytes: "number",
+  run_script: "string",
+  lines: "string"
+};
+function walk(v, shape, out) {
+  if (shape === "any") return;
+  if (shape === "string" || shape === "number" || shape === "boolean") {
+    if (typeof v !== shape) out.add("not-plan");
+    return;
+  }
+  if (shape === "nullable-string") {
+    if (v !== null && typeof v !== "string") out.add("not-plan");
+    return;
+  }
+  if (shape === "map") {
+    if (!isPlainObject(v) || !Object.values(v).every((x) => typeof x === "string")) out.add("not-plan");
+    return;
+  }
+  if (Object.hasOwn(shape, "list") && Object.keys(shape).length === 1) {
+    const item = shape.list;
+    if (!Array.isArray(v)) out.add("not-plan");
+    else for (const x of v) walk(x, item, out);
+    return;
+  }
+  if (!isPlainObject(v)) {
+    out.add("not-plan");
+    return;
+  }
+  const fields = shape;
+  for (const k of Object.keys(v)) if (!Object.hasOwn(fields, k)) out.add("unknown-field");
+  for (const [k, s] of Object.entries(fields)) {
+    if (!Object.hasOwn(v, k)) {
+      if (!isOptional(s)) out.add("not-plan");
+    } else walk(v[k], isOptional(s) ? s.optional : s, out);
+  }
+}
+function shapeReasons(v) {
+  const out = /* @__PURE__ */ new Set();
+  walk(v, PLAN_SHAPE, out);
+  if (out.size > 0) return [...out];
+  if (v["nuf_plan"] !== PLAN_VERSION) return ["not-plan"];
+  const recipes = v["recipes"];
+  return recipes["agent"] !== null || recipes["channel"] !== null ? ["recipes-not-in-stage-1"] : [];
+}
+function planReasons(p, mode) {
+  const out = [];
+  if (!isId(p.job) || p.job.includes(".") || !isPositive(p.attempt) || p.tag !== jobTag(p.job, p.attempt)) out.push("not-attempt-tag");
+  if (!isId(p.machine.pool) || !isId(p.machine.platform) || p.machine.image.length === 0 || !lineSafe(p.machine.image)) out.push("not-plan");
+  if (p.machine.privilege_drop !== void 0 && p.machine.privilege_drop !== true) out.push("not-plan");
+  if (p.code.length === 0) out.push("no-code");
+  if (p.code.some((c) => readKey(c.key, mode) === null)) out.push("not-repo-key");
+  if (p.code.some((c) => !isGitObjectId(c.commit) || !isGitObjectId(c.tree))) out.push("not-object-id");
+  const keys = p.code.map((c) => c.key);
+  if (new Set(keys).size !== keys.length) out.push("code-listed-twice");
+  else if (new Set(keys.map((k) => k.toLowerCase())).size !== keys.length) out.push("keys-fold-together");
+  if (p.code.some((c) => c["fetch"].address.length === 0 || c["fetch"].ref.length === 0 || !lineSafe(c["fetch"].address) || !lineSafe(c["fetch"].ref))) out.push("no-source");
+  else if (p.code.some((c) => !safeAddress(c["fetch"].address, mode) || c["fetch"].ref.startsWith("-"))) out.push("source-not-safe");
+  if (p.work.some((s) => !keys.includes(s.repo))) out.push("step-repo-not-pinned");
+  const names = p.work.map((s) => s.name);
+  if (names.some((n3) => !isId(n3))) out.push("not-plan");
+  if (new Set(names).size !== names.length) out.push("step-listed-twice");
+  if (p.work.some((s) => s.args.length === 0 || s.args.some((a) => a.length === 0 || !lineSafe(a)))) out.push("not-line-safe");
+  if (Object.entries(p.env).some(([k, val]) => !ENV_NAME2.test(k) || !lineSafe(val))) out.push("not-line-safe");
+  if (p.work.some((s) => Object.entries(s.env ?? {}).some(([k, val]) => !ENV_NAME2.test(k) || !lineSafe(val)))) out.push("not-line-safe");
+  const root = (s) => s.privileged === true;
+  const firstWork = p.work.findIndex((s) => !root(s));
+  const nufName = (s) => Object.keys(s.env ?? {}).some((k) => k.startsWith("NUF_"));
+  if (p.work.some((s) => s.privileged !== void 0 && s.privileged !== true || (root(s) ? s.env === void 0 || s.proves || nufName(s) : s.env !== void 0)) || firstWork >= 0 && p.work.slice(firstWork).some(root)) out.push("root-step-rule");
+  if (!p.work.some((s) => s.proves)) out.push("plan-proves-nothing");
+  if (p.returns.some((r) => !isOutPath(r.path))) out.push("path-outside");
+  const paths = p.returns.map((r) => r.path);
+  if (new Set(paths).size !== paths.length) out.push("path-listed-twice");
+  const limits = isPositive(p.limits.time_s) && isNatural(p.limits.margin_s) && isPositive(p.log_limit_bytes) && p.work.every((s) => isPositive(s.limit_s) && s.limit_s <= p.limits.time_s) && p.returns.every((r) => isPositive(r.max_bytes));
+  if (!limits) out.push("not-limit");
+  if (p.runtime !== void 0) {
+    if (!EXACT_SEMVER.test(p.runtime.node) || !EXACT_SEMVER.test(p.runtime.pnpm) || p.runtime.playwright_shell !== void 0 && p.runtime.playwright_shell !== true || // one spelling of the browsers: a list in its order, and never beside the headless shell's own word
+    p.runtime.playwright_browsers !== void 0 && (p.runtime.playwright_shell !== void 0 || !isBrowserList(p.runtime.playwright_browsers))) out.push("packages-rule");
+  }
+  const expected = returnsOf(p.work.filter((s) => s.returns === void 0 || readReturnsLimits(s.returns) !== null));
+  const reserved6 = p.returns.filter((r) => r.path === RETURNS_PACK || r.path === RETURNS_MANIFEST);
+  if (p.work.some((s) => s.returns !== void 0 && (root(s) || readReturnsLimits(s.returns) === null)) || expected.length > 0 && p.runtime === void 0 || reserved6.length !== expected.length || !expected.every((e2) => reserved6.some((r) => r.path === e2.path && r.max_bytes === e2.max_bytes))) out.push("returns-rule");
+  if (p.packages !== void 0) {
+    const pkgRepos = p.packages.repos.map((r) => r.repo);
+    const pkgScopes = p.packages.scopes;
+    const validPackages = p.packages.auth === "gh-pkg" && p.machine.privilege_drop === true && p.runtime !== void 0 && pkgScopes.length > 0 && pkgScopes.every((s) => PACKAGE_SCOPE.test(s)) && new Set(pkgScopes).size === pkgScopes.length && p.packages.repos.length > 0 && new Set(pkgRepos).size === pkgRepos.length && p.packages.repos.every((r) => keys.includes(r.repo) && r.lockfile === PACKAGE_LOCKFILE);
+    if (!validPackages) out.push("packages-rule");
+  }
+  if (p.cache !== void 0) {
+    if (!isValidPlanCacheSpec(p.cache, p.machine.privilege_drop === true)) out.push("cache-rule");
+  }
+  if (p.lock_strips !== void 0) {
+    const strips = readPlanLockStrips(p.lock_strips, mode);
+    if (strips === null || strips.some((s) => !keys.includes(s.key))) out.push("lock-strips-rule");
+  }
+  if (!isHex64(p.run_script) || !isHex64(p.lines)) out.push("not-plan");
+  return out;
+}
+var refused2 = (reasons) => {
+  const unique = [...new Set(reasons)].sort((a, b) => PLAN_REFUSALS.indexOf(a) - PLAN_REFUSALS.indexOf(b));
+  return { kind: "refused", reasons: unique };
+};
+var answer2 = (plan, reasons) => reasons.length === 0 ? { kind: "plan", plan } : refused2(reasons);
+
 // src/core/repo-settings.ts
 var SETTINGS_FILE = "nuf.yaml";
 var MISNAMED_SETTINGS = ["nuf.yml", "nuf.json"];
@@ -13180,6 +14325,19 @@ function schemaErrors(schema, value) {
     return e2;
   });
 }
+function decodeReturns(raw, at3, errors) {
+  const allow = canonicalKinds(raw.allow);
+  if (allow === null) {
+    errors.push(`${keyAt(at3, "allow")}: each kind is listed once (${RETURN_KINDS.join(", ")})`);
+    return null;
+  }
+  return {
+    allow,
+    ...raw.max_files === void 0 ? {} : { max_files: raw.max_files },
+    ...raw.max_file_mb === void 0 ? {} : { max_file_mb: raw.max_file_mb },
+    ...raw.max_total_mb === void 0 ? {} : { max_total_mb: raw.max_total_mb }
+  };
+}
 function decodeSets(raw, errors) {
   const defs = /* @__PURE__ */ new Map();
   const names = setNames(raw);
@@ -13198,7 +14356,16 @@ function decodeSets(raw, errors) {
       const first2 = defs.get(name);
       if (first2 !== void 0) errors.push(`${keyAt(at3, "name")}: the step ${JSON.stringify(name)} is also ${first2.at}: step names are unique across the whole file (another set lists a step by its name)`);
       errors.push(...argErrors(keyAt(at3, "run"), run3));
-      const check2 = { name, args: run3, limit_s: durationSeconds(d2["timeout"]) ?? 0, proving: d2["proving"], privileged: d2["privileged"] === true };
+      const returns = d2["returns"] === void 0 ? null : decodeReturns(d2["returns"], keyAt(at3, "returns"), errors);
+      if (returns !== null && d2["privileged"] === true) errors.push(`${keyAt(at3, "returns")}: a privileged check is a setup step and returns no file`);
+      const check2 = {
+        name,
+        args: run3,
+        limit_s: durationSeconds(d2["timeout"]) ?? 0,
+        proving: d2["proving"],
+        privileged: d2["privileged"] === true,
+        ...returns === null ? {} : { returns }
+      };
       if (first2 === void 0) defs.set(name, { check: check2, at: at3 });
     });
   }
@@ -13294,7 +14461,12 @@ function decodeRepoSettings(value, schema, file = "base") {
   const ceilingsRaw = raw["ceilings"];
   const step_s = ceilingsRaw?.step === void 0 ? void 0 : durationSeconds(ceilingsRaw.step) ?? void 0;
   const total_s = ceilingsRaw?.total === void 0 ? void 0 : durationSeconds(ceilingsRaw.total) ?? void 0;
-  const ceilings = file === "pinned" || step_s === void 0 && total_s === void 0 ? null : { ...step_s === void 0 ? {} : { step_s }, ...total_s === void 0 ? {} : { total_s } };
+  let returns;
+  if (file === "base" && ceilingsRaw?.returns !== void 0) {
+    const stated = decodeReturns({ allow: RETURN_KINDS, ...ceilingsRaw.returns }, "$.ceilings.returns", errors);
+    if (stated !== null) returns = { ...RETURNS_DEFAULT, ...stated };
+  }
+  const ceilings = file === "pinned" || step_s === void 0 && total_s === void 0 && returns === void 0 ? null : { ...step_s === void 0 ? {} : { step_s }, ...total_s === void 0 ? {} : { total_s }, ...returns === void 0 ? {} : { returns } };
   const runtimeRaw = raw["runtime"];
   let runtime = null;
   if (file === "base" && runtimeRaw !== void 0) {
@@ -13302,8 +14474,20 @@ function decodeRepoSettings(value, schema, file = "base") {
     const pnpmOk = EXACT_SEMVER.test(runtimeRaw.pnpm);
     if (!nodeOk) errors.push(`$.runtime.node: ${JSON.stringify(runtimeRaw.node)} must be an exact semver X.Y.Z`);
     if (!pnpmOk) errors.push(`$.runtime.pnpm: ${JSON.stringify(runtimeRaw.pnpm)} must be an exact semver X.Y.Z`);
+    const named3 = runtimeRaw.playwright_browsers;
+    const browsers = named3 === void 0 ? null : canonicalBrowsers(named3);
+    if (named3 !== void 0 && browsers === null) errors.push("$.runtime.playwright_browsers: each browser is listed once");
+    if (named3 !== void 0 && runtimeRaw.playwright_shell !== void 0) {
+      errors.push(`$.runtime.playwright_shell: playwright_browsers names the browsers; playwright_shell is the shorthand for ["${PLAYWRIGHT_SHELL}"] and is not given beside it`);
+    }
     if (nodeOk && pnpmOk) {
-      runtime = { node: runtimeRaw.node, pnpm: runtimeRaw.pnpm, playwright_shell: runtimeRaw.playwright_shell === true };
+      const listed = browsers !== null && isBrowserList(browsers);
+      runtime = {
+        node: runtimeRaw.node,
+        pnpm: runtimeRaw.pnpm,
+        playwright_shell: runtimeRaw.playwright_shell === true || browsers !== null && !listed,
+        ...listed ? { playwright_browsers: browsers } : {}
+      };
     }
   }
   const packagesRaw = raw["packages"];
@@ -13392,7 +14576,10 @@ var JOB_TYPE_REFUSALS = [
   "over-ceiling",
   "runtime-differs",
   "packages-refused",
-  "cache-refused"
+  "cache-refused",
+  "returns-not-enabled",
+  "returns-over-ceiling",
+  "returns-need-runtime"
 ];
 var SETTINGS_NOTES = ["privileged-from-base", "base-refuses"];
 function rootEnvOf(base) {
@@ -13414,8 +14601,8 @@ function repoEnvOf(repos, source = "base") {
 function clearanceOf(reads) {
   return reads.some(privateFor) ? "private" : "public";
 }
-function clearanceOfRepos(repos) {
-  return repos.some((r) => privateFor(r.privacy) || r.reachable === false) ? "private" : "public";
+function clearanceOfRepos(repos, stagePublic = false) {
+  return repos.some((r) => privateFor(r.privacy) || r.reachable === false && !stagePublic) ? "private" : "public";
 }
 function checksNamed(settings, work) {
   if (typeof work === "string") return setOf(settings, work) ?? [];
@@ -13451,7 +14638,7 @@ function overCeilingReasons(served, steps, type_s) {
 }
 var sameChecks = (a, b) => a.length === b.length && a.every((c, i) => {
   const d2 = b[i];
-  return c.name === d2.name && c.limit_s === d2.limit_s && c.proving === d2.proving && c.privileged === d2.privileged && c.args.length === d2.args.length && c.args.every((x, j) => x === d2.args[j]);
+  return c.name === d2.name && c.limit_s === d2.limit_s && c.proving === d2.proving && c.privileged === d2.privileged && c.args.length === d2.args.length && c.args.every((x, j) => x === d2.args[j]) && JSON.stringify(c.returns) === JSON.stringify(d2.returns);
 });
 var refusal2 = (reasons) => ({
   kind: "cannot",
@@ -13520,9 +14707,18 @@ function resolved(jobs, request, repos, source) {
   const rootSteps = served.flatMap(
     (r, p) => (roots[p] ?? []).map((c) => ({ name: nameOf(r, c), repo: r.repo, args: [...c.args], limit_s: c.limit_s, proving: false, privileged: true, env: rootEnvOf(r.base) }))
   );
+  const over_returns = [];
+  const returnsFor = (r, c, i) => {
+    if (c.returns === void 0) return {};
+    const verdict2 = judgeReturns(c.returns, r.base.ceilings?.returns ?? null);
+    if (verdict2.ok) return { returns: verdict2.limits };
+    if (!over_returns.some((x) => x.field === `$.pin[${i}]` && x.message === verdict2.why)) over_returns.push({ code: verdict2.code, field: `$.pin[${i}]`, message: verdict2.why });
+    return {};
+  };
   const workSteps = served.flatMap(
-    (r, p) => (others[p] ?? []).map((c) => ({ name: nameOf(r, c), repo: r.repo, args: [...c.args], limit_s: c.limit_s, proving: c.proving }))
+    (r, p) => (others[p] ?? []).map((c) => ({ name: nameOf(r, c), repo: r.repo, args: [...c.args], limit_s: c.limit_s, proving: c.proving, ...type.place === "local" ? {} : returnsFor(r, c, p) }))
   );
+  if (over_returns.length > 0) return refusal2(over_returns);
   const steps = [...rootSteps, ...workSteps];
   const names = steps.map((s) => s.name);
   if (new Set(names).size !== names.length) {
@@ -13537,11 +14733,14 @@ function resolved(jobs, request, repos, source) {
   for (let i = 0; i < served.length; i++) {
     const rt = served[i]?.base.runtime ?? null;
     if (rt === null) continue;
-    const next = { node: rt.node, pnpm: rt.pnpm, ...rt.playwright_shell ? { playwright_shell: true } : {} };
+    const next = planRuntimeOf(rt);
     if (resolvedRuntime === void 0) resolvedRuntime = next;
-    else if (resolvedRuntime.node !== next.node || resolvedRuntime.pnpm !== next.pnpm || resolvedRuntime.playwright_shell === true !== (next.playwright_shell === true)) {
+    else if (resolvedRuntime.node !== next.node || resolvedRuntime.pnpm !== next.pnpm || browsersWord(browsersOf(resolvedRuntime)) !== browsersWord(browsersOf(next))) {
       return refusal2([{ code: "runtime-differs", field: `$.pin[${i}]`, message: "its base nuf.yaml runtime differs from another pinned repository's base runtime" }]);
     }
+  }
+  if (resolvedRuntime === void 0 && steps.some((s) => s.returns !== void 0)) {
+    return refusal2([{ code: "returns-need-runtime", field: "$.work.checks", message: "a step returns files, and no pinned repository's base nuf.yaml pins the runtime that packs them" }]);
   }
   const hasPackages = served.some((r) => r.base.packages !== null);
   const recordedPackages = hasPackages ? {
@@ -13572,7 +14771,7 @@ function resolved(jobs, request, repos, source) {
     kind: "yes",
     type,
     declaration,
-    clearance: clearanceOfRepos(repos),
+    clearance: clearanceOfRepos(repos, stagesPublicCommit(request)),
     host_privacy: hostPrivacy,
     repo_env: repoEnv.env,
     settings: { source, equals_base: true, notes: differs ? ["privileged-from-base"] : [] },
@@ -13581,7 +14780,7 @@ function resolved(jobs, request, repos, source) {
   };
 }
 var isMap3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var onlyKeys = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
+var onlyKeys2 = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
 var isCount2 = (v) => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 var isName = (v) => typeof v === "string" && v.length <= 256 && SAFE_NAME.test(v);
 var readRootEnv = (v) => {
@@ -13594,18 +14793,20 @@ var readRootEnv = (v) => {
   return out;
 };
 function readStep(v, repos) {
-  if (!isMap3(v) || !onlyKeys(v, ["name", "repo", "args", "limit_s", "proving", "privileged", "env"])) return null;
+  if (!isMap3(v) || !onlyKeys2(v, ["name", "repo", "args", "limit_s", "proving", "privileged", "env", "returns"])) return null;
   const { name, repo, args, limit_s, proving, privileged, env } = v;
+  const returns = v["returns"] === void 0 ? void 0 : readReturnsLimits(v["returns"]);
+  if (returns === null || returns !== void 0 && privileged !== void 0) return null;
   if (!isName(name) || typeof repo !== "string" || !repos.includes(repo) || !isCount2(limit_s) || typeof proving !== "boolean") return null;
   if (!Array.isArray(args) || args.length === 0 || !args.every((a) => typeof a === "string" && a !== "")) return null;
-  const step = { name, repo, args: [...args], limit_s, proving };
+  const step = { name, repo, args: [...args], limit_s, proving, ...returns === void 0 ? {} : { returns } };
   if (privileged === void 0) return env === void 0 ? step : null;
   const rootEnv = readRootEnv(env);
   if (privileged !== true || proving || rootEnv === null) return null;
   return { ...step, privileged: true, env: rootEnv };
 }
 function readDeclaration(value) {
-  if (!isMap3(value) || !onlyKeys(value, ["repos", "steps", "limit_min", "covers", "place", "job_lab", "requires"])) return null;
+  if (!isMap3(value) || !onlyKeys2(value, ["repos", "steps", "limit_min", "covers", "place", "job_lab", "requires"])) return null;
   const { repos, steps, limit_min, covers, place: place2 } = value;
   if (!Array.isArray(repos) || repos.length === 0 || !repos.every(isName) || new Set(repos).size !== repos.length) return null;
   if (!Array.isArray(steps) || steps.length === 0) return null;
@@ -13620,7 +14821,7 @@ function readDeclaration(value) {
   }
   if (place2 !== "remote" || value["job_lab"] !== void 0) return null;
   const req3 = value["requires"];
-  if (!isMap3(req3) || !onlyKeys(req3, ["cpus", "image", "machines", "caps", "lease_s"])) return null;
+  if (!isMap3(req3) || !onlyKeys2(req3, ["cpus", "image", "machines", "caps", "lease_s"])) return null;
   const { cpus, image, machines, caps, lease_s } = req3;
   if (!isCount2(cpus) || !isCount2(machines) || typeof image !== "string" || !IMAGE_ID.test(image)) return null;
   if (lease_s !== void 0 && !isCount2(lease_s)) return null;
@@ -13628,33 +14829,40 @@ function readDeclaration(value) {
   return { ...common2, place: "remote", requires: { cpus, image, machines, ...caps === void 0 ? {} : { caps: [...caps] }, ...lease_s === void 0 ? {} : { lease_s } } };
 }
 function readRecordedRuntime(value) {
-  if (!isMap3(value) || !onlyKeys(value, ["node", "pnpm", "playwright_shell"])) return null;
-  const { node, pnpm, playwright_shell } = value;
+  if (!isMap3(value) || !onlyKeys2(value, ["node", "pnpm", "playwright_shell", "playwright_browsers"])) return null;
+  const { node, pnpm, playwright_shell, playwright_browsers } = value;
   if (typeof node !== "string" || !EXACT_SEMVER.test(node) || typeof pnpm !== "string" || !EXACT_SEMVER.test(pnpm)) return null;
   if (playwright_shell !== void 0 && playwright_shell !== true) return null;
-  return { node, pnpm, ...playwright_shell === true ? { playwright_shell: true } : {} };
+  if (playwright_browsers !== void 0 && (playwright_shell !== void 0 || !isBrowserList(playwright_browsers))) return null;
+  return {
+    node,
+    pnpm,
+    ...playwright_shell === true ? { playwright_shell: true } : {},
+    ...playwright_browsers === void 0 ? {} : { playwright_browsers: [...playwright_browsers] }
+  };
 }
 function readRepoRuntimeValue(value) {
-  if (!isMap3(value) || !onlyKeys(value, ["node", "pnpm", "playwright_shell"])) return null;
-  const { node, pnpm, playwright_shell } = value;
+  if (!isMap3(value) || !onlyKeys2(value, ["node", "pnpm", "playwright_shell", "playwright_browsers"])) return null;
+  const { node, pnpm, playwright_shell, playwright_browsers } = value;
   if (typeof node !== "string" || !EXACT_SEMVER.test(node) || typeof pnpm !== "string" || !EXACT_SEMVER.test(pnpm)) return null;
   if (typeof playwright_shell !== "boolean") return null;
-  return { node, pnpm, playwright_shell };
+  if (playwright_browsers !== void 0 && (playwright_shell || !isBrowserList(playwright_browsers))) return null;
+  return { node, pnpm, playwright_shell, ...playwright_browsers === void 0 ? {} : { playwright_browsers: [...playwright_browsers] } };
 }
 function readRepoPackagesValue(value) {
-  if (!isMap3(value) || !onlyKeys(value, ["provider", "scopes", "lockfile"])) return null;
+  if (!isMap3(value) || !onlyKeys2(value, ["provider", "scopes", "lockfile"])) return null;
   const { provider, scopes, lockfile } = value;
   if (provider !== PACKAGE_PROVIDER || lockfile !== PACKAGE_LOCKFILE) return null;
   if (!Array.isArray(scopes) || scopes.length === 0 || !scopes.every((s) => typeof s === "string" && PACKAGE_SCOPE.test(s))) return null;
   return { provider: PACKAGE_PROVIDER, scopes: [...scopes], lockfile: PACKAGE_LOCKFILE };
 }
 function readRecordedPackages(value) {
-  if (!isMap3(value) || !onlyKeys(value, ["repos"])) return null;
+  if (!isMap3(value) || !onlyKeys2(value, ["repos"])) return null;
   const rawRepos = value["repos"];
   if (!Array.isArray(rawRepos) || rawRepos.length === 0) return null;
   const repos = [];
   for (const item of rawRepos) {
-    if (!isMap3(item) || !onlyKeys(item, ["repo", "key", "runtime", "packages", "privacy"])) return null;
+    if (!isMap3(item) || !onlyKeys2(item, ["repo", "key", "runtime", "packages", "privacy"])) return null;
     const { repo, key, runtime, packages, privacy } = item;
     if (!isName(repo) || typeof key !== "string" || key === "") return null;
     if (privacy !== "public" && privacy !== "private" && privacy !== "unknown") return null;
@@ -13802,6 +15010,10 @@ function decodeReport(value) {
   if (cache !== void 0 && !isCacheResultStatus(cache)) {
     return bad("cache", "an object of optional runtime/browser (hit, miss, bypass) and pnpm_store (hit, miss, base-fallback, bypass), or left out");
   }
+  const artifacts = r["artifacts"];
+  if (artifacts !== void 0 && !isReturnsSummary(artifacts)) {
+    return bad("artifacts", "counts of the files the steps handed back, with the kept manifest's digest or why none is kept, or left out");
+  }
   const steps = r["steps"];
   if (steps !== void 0 && !isReportSteps(steps)) {
     return bad("steps", "a list of { name, exit, time_s } step timings, or left out");
@@ -13831,6 +15043,7 @@ function decodeReport(value) {
     ...privileges === void 0 ? {} : { privileges },
     ...settings === void 0 ? {} : { settings },
     ...cache === void 0 ? {} : { cache: normalizeCacheResultStatus(cache) },
+    ...artifacts === void 0 ? {} : { artifacts: { ...artifacts } },
     ...steps === void 0 ? {} : { steps: steps.map((s) => ({ name: s.name, exit: s.exit, time_s: s.time_s })) }
   };
   return { kind: "yes", report };
@@ -13918,16 +15131,16 @@ function logTail(bytes, cut) {
   const text5 = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(from));
   return { text: cut ? withoutCutKey(text5) : text5, cut };
 }
-var KEY_BEGIN = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
-var KEY_END = /-----END [A-Z0-9 ]*PRIVATE KEY-----/;
+var KEY_BEGIN2 = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
+var KEY_END2 = /-----END [A-Z0-9 ]*PRIVATE KEY-----/;
 function withoutCutKey(text5) {
   let at3 = 0;
   while (at3 < text5.length) {
     const nl = text5.indexOf("\n", at3);
     const end = nl < 0 ? text5.length : nl;
     const line2 = text5.slice(at3, end);
-    if (KEY_BEGIN.test(line2)) return text5;
-    if (KEY_END.test(line2)) return nl < 0 ? "" : text5.slice(nl + 1);
+    if (KEY_BEGIN2.test(line2)) return text5;
+    if (KEY_END2.test(line2)) return nl < 0 ? "" : text5.slice(nl + 1);
     at3 = end + 1;
   }
   return text5;
@@ -14642,11 +15855,13 @@ var textOrNull = (v) => v === null || typeof v === "string";
 function queuedRequestOf(request) {
   if (request === null || typeof request !== "object" || Array.isArray(request)) return null;
   if (request["nuf_request"] === 1) {
-    const { job_type, pin: pin2 } = request;
+    const { job_type, pin: pin2, work } = request;
     const first2 = Array.isArray(pin2) ? pin2[0] : void 0;
     const project = first2 !== null && typeof first2 === "object" && !Array.isArray(first2) ? first2["project"] : void 0;
     if (typeof job_type !== "string" || typeof project !== "string") return null;
-    return { app: project, workload: job_type, kind: "check", item: null, set: null, landing: null };
+    const rawChecks = work !== null && typeof work === "object" && !Array.isArray(work) ? work["checks"] : void 0;
+    const checks = typeof rawChecks === "string" && rawChecks !== "" ? rawChecks : Array.isArray(rawChecks) && rawChecks.length > 0 && rawChecks.every((c) => typeof c === "string" && c !== "") ? [...rawChecks] : void 0;
+    return { app: project, workload: job_type, kind: "check", item: null, set: null, landing: null, ...checks === void 0 ? {} : { checks } };
   }
   const { app, workload, kind, item, set, landing } = request;
   if (typeof app !== "string" || typeof workload !== "string" || !JOB_KINDS.includes(kind)) return null;
@@ -14805,6 +16020,7 @@ function decodeQueuedEntry(r) {
     asked: asked2,
     declaration,
     hostPrivacy,
+    stagePublic: typed2 && r.request.stage_public_commit === true,
     repoEnv,
     runtime,
     packages,
@@ -14902,7 +16118,7 @@ function stepJobs(c, r, index) {
           if (!jobs.has(r.job)) orphans++;
           break;
         }
-        const { asked: asked2, declaration, hostPrivacy, repoEnv, runtime, packages, cache, lockStrips, wished, checkouts, settings } = decoded;
+        const { asked: asked2, declaration, hostPrivacy, stagePublic, repoEnv, runtime, packages, cache, lockStrips, wished, checkouts, settings } = decoded;
         jobs.set(r.job, {
           id: r.job,
           key: r.key,
@@ -14937,6 +16153,7 @@ function stepJobs(c, r, index) {
           not_taken: 0,
           answered: null,
           ...declaration !== null && hostPrivacy !== null ? { host_privacy: hostPrivacy } : {},
+          ...stagePublic ? { stage_public_commit: true } : {},
           ...noWishes(wished) ? {} : { wishes: wished },
           ...repoEnv === null ? {} : { repo_env: repoEnv },
           ...checkouts === null ? {} : { checkouts },
@@ -15026,6 +16243,7 @@ function stepJobs(c, r, index) {
             run_at: r.ended_at ?? null,
             seq: c.endedSeen++,
             ...r.cache === void 0 ? {} : { cache: r.cache },
+            ...r.artifacts === void 0 ? {} : { artifacts: r.artifacts },
             ...r.steps === void 0 ? {} : { steps: r.steps }
           };
           ended_order.push(r.job);
@@ -15145,13 +16363,13 @@ function finishJobs(c, frame) {
   const { jobs, order, reuses, joins, ended_order, restarts, money: money2, holds: holds3, estop } = c;
   let { orphans } = c;
   for (const r of restarts) {
-    const fresh4 = jobs.get(r.job);
+    const fresh5 = jobs.get(r.job);
     const old = jobs.get(r.supersedes);
-    if (fresh4 === void 0) orphans++;
+    if (fresh5 === void 0) orphans++;
     else {
-      if (fresh4.supersedes === null) {
-        fresh4.supersedes = r.supersedes;
-        fresh4.restart = { by: r.by, why: r.why, at: r.at };
+      if (fresh5.supersedes === null) {
+        fresh5.supersedes = r.supersedes;
+        fresh5.restart = { by: r.by, why: r.why, at: r.at };
       }
       if (old !== void 0 && old.superseded_by === null) old.superseded_by = r.job;
     }
@@ -15598,545 +16816,14 @@ function standingOf(state, e2, waits) {
   }
   const held = e2.handle === null && e2.held && !e2.released;
   const holds3 = state.holds.map((h) => h.id);
-  const { kind, holds: heldBy } = classify({ done: false, stopping: e2.stop !== null, wait: wait2, held, holds: holds3 });
-  return { kind, wait: wait2, holds: heldBy, since: since2 ?? e2.requested_at };
+  const { kind, holds: heldBy2 } = classify({ done: false, stopping: e2.stop !== null, wait: wait2, held, holds: holds3 });
+  return { kind, wait: wait2, holds: heldBy2, since: since2 ?? e2.requested_at };
 }
 
 // src/adapters/repo-identity.ts
 import { createHash as createHash4 } from "node:crypto";
 import { lstatSync as lstatSync7, mkdirSync as mkdirSync2, readFileSync as readFileSync7, realpathSync as realpathSync5, renameSync as renameSync2, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { basename as basename3, dirname as dirname4, join as join12 } from "node:path";
-
-// src/core/machine-layout.ts
-var LAYOUT = {
-  /** One pinned repository each, at `code/<host>/<owner>/<name>/`: written by the run script's fetch; the steps may add build output. */
-  code: "code",
-  /** The brief: empty for an execution job. Written by the run script. */
-  brief: "brief",
-  /** The files a job returns, written by the steps. The envelope lists them by a path relative to this folder. */
-  out: "out",
-  /** The envelope's folder: made only by the run script, after the steps, and written by it only. */
-  result: "result",
-  /** The envelope's file name inside `result/`. */
-  resultFile: "result.json",
-  /** One file per step, `log/<n>-<name>`, written by the run script from the steps' output. Never listed in the envelope. */
-  log: "log",
-  /**
-   * The run script's own record, beside `result/`: made by its steps call after the steps, written by it only, read by its envelope
-   * writer. Never returned and never listed in the envelope.
-   */
-  record: "record",
-  /** The steps' record inside `record/`: each step's exit and time, and how the work ended (src/machine/README.md has its form). */
-  recordSteps: "steps",
-  /**
-   * The root steps' folders (card settings-source, rule 5a d): made only by the steps call, one fresh empty `scratch/root-<n>` per
-   * root step, which starts there and never in the checkout. Never listed in the envelope.
-   */
-  scratch: "scratch",
-  /**
-   * The steps' own `HOME` once the drop stage runs (card settings-source rule 6): made empty by the steps call and handed to the steps'
-   * user with `code/` and `out/`. Never listed in the envelope; absent where the plan has no drop.
-   */
-  home: "home",
-  /** The one command for talking to the caller (section 3.6): its name is reserved for stage 4, and stage 1 puts nothing there. */
-  talk: "bin/say"
-};
-var RESULT_PATH = `${LAYOUT.result}/${LAYOUT.resultFile}`;
-var FOLDER_MAX = 255;
-function keyParts(key, mode = "installed") {
-  const k = readKey(key, mode);
-  if (k === null || [k.host, k.owner, k.name].some((p) => p.length > FOLDER_MAX)) return null;
-  return { host: k.host, owner: k.owner, name: k.name };
-}
-var isRepoKey = (key, mode = "installed") => keyParts(key, mode) !== null;
-
-// src/core/integrity.ts
-var ENVELOPE_KINDS = ["check-result", "proposal", "none"];
-var MACHINE_CAUSES = ["fetch", "tree", "step", "job-limit"];
-var FINE_CAUSE = { "fetch": "arrival", tree: "arrival", step: "step", "job-limit": "limit" };
-var KINDS_ALLOWED = {
-  execution: ["check-result", "none"],
-  agent: ["proposal", "none"]
-};
-var ENVELOPE_MAX = 64 * 1024;
-var OUT_PATH_MAX = 512;
-var OUT_SEGMENT_MAX = 255;
-function utf8Bytes(text5) {
-  let n3 = 0;
-  for (let i = 0; i < text5.length; i++) {
-    const u = text5.charCodeAt(i);
-    if (u < 128) n3 += 1;
-    else if (u < 2048) n3 += 2;
-    else if (u >= 55296 && u <= 56319 && i + 1 < text5.length && text5.charCodeAt(i + 1) >= 56320 && text5.charCodeAt(i + 1) <= 57343) {
-      n3 += 4;
-      i++;
-    } else n3 += 3;
-  }
-  return n3;
-}
-var planProves = (plan) => plan.steps.some((s) => s.proves);
-var NAME = "^[A-Za-z0-9][A-Za-z0-9._-]*$";
-var OBJECT_ID = "^([0-9a-f]{40}|[0-9a-f]{64})$";
-var RESULT_ENVELOPE_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["nuf_result", "job", "attempt", "plan", "pin", "trees", "kind", "checks", "files", "commits", "cause"],
-  properties: {
-    nuf_result: { const: 1 },
-    job: { type: "string", pattern: NAME },
-    attempt: { type: "integer", minimum: 1 },
-    plan: { type: "string", pattern: "^[0-9a-f]{64}$" },
-    pin: { type: "object", additionalProperties: { type: "string", pattern: OBJECT_ID } },
-    trees: { type: "object", additionalProperties: { type: "string", pattern: OBJECT_ID } },
-    kind: { enum: [...ENVELOPE_KINDS] },
-    checks: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["name", "exit", "time_s"],
-        properties: {
-          name: { type: "string", pattern: NAME },
-          exit: { type: ["integer", "null"], minimum: 0, maximum: 255 },
-          time_s: { type: "integer", minimum: 0 }
-        }
-      }
-    },
-    files: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["path", "bytes", "sha256"],
-        properties: {
-          path: { type: "string", minLength: 1 },
-          bytes: { type: "integer", minimum: 0 },
-          sha256: { type: ["string", "null"], pattern: "^[0-9a-f]{64}$" }
-        }
-      }
-    },
-    commits: { type: "array", items: { type: "string", pattern: OBJECT_ID } },
-    cause: { enum: [...MACHINE_CAUSES, null] },
-    cache: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        runtime: { enum: [...CACHE_LAYER_STATUSES] },
-        browser: { enum: [...CACHE_LAYER_STATUSES] },
-        pnpm_store: { enum: [...PNPM_STORE_CACHE_STATUSES] }
-      }
-    }
-  }
-};
-var OUT_SEGMENT = /^[A-Za-z0-9._-]+$/;
-function isOutPath(path) {
-  if (path.length === 0 || utf8Bytes(path) > OUT_PATH_MAX) return false;
-  return path.split("/").every((s) => OUT_SEGMENT.test(s) && s !== "." && s !== ".." && utf8Bytes(s) <= OUT_SEGMENT_MAX);
-}
-var rejected = (reasons) => {
-  const unique = [...new Set(reasons)];
-  return { kind: "rejected", reason: unique[0], reasons: unique };
-};
-function decode(text5) {
-  if (text5.length > ENVELOPE_MAX || utf8Bytes(text5) > ENVELOPE_MAX) return "too-long";
-  let value;
-  try {
-    value = JSON.parse(text5);
-  } catch {
-    return "not-json";
-  }
-  if (isPlainObject(value) && typeof value["nuf_result"] === "number" && Number.isSafeInteger(value["nuf_result"]) && value["nuf_result"] > 1) {
-    return "newer-version";
-  }
-  if (validate(RESULT_ENVELOPE_SCHEMA, value).length > 0) return "not-envelope";
-  const e2 = value;
-  if (![...Object.keys(e2.pin), ...Object.keys(e2.trees)].every((k) => isRepoKey(k, "test"))) return "not-repo-key";
-  return e2;
-}
-var sameMap = (a, b) => {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
-};
-function treesFit(e2, plan) {
-  if (e2.kind === "none" && (e2.cause === "fetch" || e2.cause === "tree")) {
-    const listed = Object.entries(e2.trees);
-    if (!listed.every(([k]) => Object.hasOwn(plan.trees, k))) return false;
-    if (e2.cause === "fetch") return listed.every(([k, t]) => plan.trees[k] === t) && Object.keys(plan.trees).some((k) => !Object.hasOwn(e2.trees, k));
-    return listed.some(([k, t]) => plan.trees[k] !== t);
-  }
-  return sameMap(e2.trees, plan.trees);
-}
-function checksFit(e2, plan) {
-  const n3 = e2.checks.length;
-  const failed3 = (i) => e2.checks[i]?.exit !== 0;
-  const proves = (i) => plan.steps[i]?.proves === true;
-  for (let i = 0; i < n3 - 1; i++) if (failed3(i) && !proves(i)) return false;
-  if (e2.kind === "none") {
-    switch (e2.cause) {
-      case "fetch":
-      case "tree":
-        return n3 === 0;
-      case "step":
-        return n3 > 0 && failed3(n3 - 1) && !proves(n3 - 1);
-      case "job-limit":
-        return true;
-      case null:
-        return true;
-    }
-  }
-  if (e2.kind === "proposal") return true;
-  if (n3 > 0 && failed3(n3 - 1) && !proves(n3 - 1)) return false;
-  return n3 === plan.steps.length || n3 > 0 && failed3(n3 - 1);
-}
-function fileReasons(e2, plan, listing) {
-  const reasons = [];
-  const seen2 = /* @__PURE__ */ new Set();
-  const present2 = /* @__PURE__ */ new Map();
-  for (const f of listing) if (!present2.has(f.path)) present2.set(f.path, f);
-  for (const f of e2.files) {
-    if (!isOutPath(f.path)) {
-      reasons.push("file-path-outside");
-      continue;
-    }
-    if (seen2.has(f.path)) {
-      reasons.push("file-listed-twice");
-      continue;
-    }
-    seen2.add(f.path);
-    const expected = plan.expects.find((x) => x.path === f.path);
-    if (expected === void 0) {
-      reasons.push("file-not-expected");
-      continue;
-    }
-    if (f.sha256 === null || f.bytes > expected.max_bytes) {
-      reasons.push("file-over-limit");
-      continue;
-    }
-    const got = present2.get(`${LAYOUT.out}/${f.path}`);
-    if (got === void 0) {
-      reasons.push("file-missing");
-      continue;
-    }
-    if (got.bytes > expected.max_bytes) reasons.push("file-over-limit");
-    else if (got.bytes !== f.bytes) reasons.push("file-size-differs");
-    else if (got.sha256 !== f.sha256) reasons.push("file-checksum-differs");
-  }
-  return reasons;
-}
-function commitReasons(commits, ancestry) {
-  if (commits.length === 0) return ["no-commits"];
-  if (ancestry === void 0) return ["commit-not-descended"];
-  for (const c of commits) {
-    let descends;
-    try {
-      descends = ancestry(c) === true;
-    } catch {
-      return ["ancestry-not-answered"];
-    }
-    if (!descends) return ["commit-not-descended"];
-  }
-  return [];
-}
-function checkEnvelope(text5, listing, plan, ancestry) {
-  const decoded = decode(text5);
-  if (typeof decoded === "string") return rejected([decoded]);
-  const e2 = decoded;
-  const reasons = [];
-  if (plan.kind === "execution" && !planProves(plan)) reasons.push("plan-proves-nothing");
-  if (e2.job !== plan.job) reasons.push("other-job");
-  if (e2.attempt !== plan.attempt) reasons.push("other-attempt");
-  if (e2.plan !== plan.digest) reasons.push("other-plan");
-  if (!KINDS_ALLOWED[plan.kind].includes(e2.kind)) reasons.push("kind-not-allowed");
-  if (!sameMap(e2.pin, plan.pin)) reasons.push("other-pin");
-  if (!treesFit(e2, plan)) reasons.push("other-tree");
-  const prefix = e2.checks.length <= plan.steps.length && e2.checks.every((c, i) => c.name === plan.steps[i]?.name);
-  if (!prefix) reasons.push("checks-not-prefix");
-  if (e2.kind === "none" !== (e2.cause !== null)) reasons.push("cause-does-not-fit");
-  else if (prefix && !checksFit(e2, plan)) reasons.push("checks-do-not-fit");
-  if (e2.kind !== "proposal" && e2.commits.length > 0) reasons.push("commits-not-allowed");
-  if (e2.kind === "proposal") reasons.push(...commitReasons(e2.commits, ancestry));
-  reasons.push(...fileReasons(e2, plan, listing));
-  return reasons.length > 0 ? rejected(reasons) : { kind: "accepted", envelope: e2 };
-}
-function noneStepOf(e2, plan) {
-  if (e2.kind !== "none") return void 0;
-  if (e2.cause === "step") return e2.checks.at(-1)?.name;
-  if (e2.cause !== "job-limit") return void 0;
-  const last = e2.checks.at(-1);
-  if (last !== void 0 && last.exit === null) return last.name;
-  return plan.steps[e2.checks.length]?.name;
-}
-function checkResultOf(e2, plan) {
-  if (!planProves(plan)) return { pass: false, step: null };
-  const failed3 = e2.checks.find((c) => c.exit !== 0);
-  if (failed3 !== void 0) return { pass: false, step: failed3.name };
-  if (e2.checks.length === plan.steps.length) return { pass: true };
-  return { pass: false, step: plan.steps[e2.checks.length]?.name ?? "" };
-}
-
-// src/core/job-plan.ts
-var PLAN_VERSION = 1;
-var jobTag = (job, attempt) => `${job}.${attempt}`;
-var DRAFT_LINES = "0".repeat(64);
-var PLAN_REFUSALS = [
-  "not-plan",
-  "newer-version",
-  "unknown-field",
-  "not-attempt-tag",
-  "not-repo-key",
-  "not-object-id",
-  "code-listed-twice",
-  "keys-fold-together",
-  "no-code",
-  "no-source",
-  "source-not-pinned",
-  "source-not-safe",
-  "recipes-not-in-stage-1",
-  "step-repo-not-pinned",
-  "step-listed-twice",
-  "not-line-safe",
-  "plan-proves-nothing",
-  "path-outside",
-  "path-listed-twice",
-  "not-limit",
-  "root-step-rule",
-  "packages-rule",
-  "cache-rule",
-  "lock-strips-rule"
-];
-var pkgAuthOfPlan = (plan) => plan.packages?.auth === "gh-pkg" ? "gh-pkg" : "none";
-var vendorLimitS = (plan) => plan.limits.time_s + plan.limits.margin_s;
-function composePlan(i, linesDigest, mode = "installed") {
-  const unknownSource = Object.keys(i.sources).some((k) => !i.pins.some((p) => p.key === k));
-  const draft = {
-    nuf_plan: PLAN_VERSION,
-    job: i.job,
-    attempt: i.attempt,
-    tag: jobTag(i.job, i.attempt),
-    machine: { pool: i.machine.pool, platform: i.machine.platform, image: i.machine.image, ...i.machine.privilege_drop === true ? { privilege_drop: true } : {} },
-    code: i.pins.map((p) => {
-      const source = Object.hasOwn(i.sources, p.key) ? i.sources[p.key] : void 0;
-      return { key: p.key, commit: p.commit, tree: p.tree, "fetch": source === void 0 ? { address: "", ref: "" } : { address: source.address, ref: source.ref } };
-    }),
-    ...i.runtime === void 0 ? {} : {
-      runtime: {
-        node: i.runtime.node,
-        pnpm: i.runtime.pnpm,
-        ...i.runtime.playwright_shell === true ? { playwright_shell: true } : {}
-      }
-    },
-    ...i.packages === void 0 ? {} : {
-      packages: {
-        auth: i.packages.auth,
-        scopes: [...i.packages.scopes],
-        repos: i.packages.repos.map((r) => ({ repo: r.repo, lockfile: r.lockfile }))
-      }
-    },
-    ...i.cache === void 0 ? {} : {
-      cache: {
-        mode: i.cache.mode,
-        write: i.cache.write,
-        base_lock_sha: i.cache.base_lock_sha,
-        pinned_lock_sha: i.cache.pinned_lock_sha,
-        remote_hash: i.cache.remote_hash,
-        playwright_version: i.cache.playwright_version,
-        private_store: i.cache.private_store
-      }
-    },
-    ...i.lock_strips === void 0 ? {} : { lock_strips: i.lock_strips.map((s) => ({ ...s })) },
-    recipes: { agent: null, channel: null },
-    // a root step's env is whole on its step: its base `env:` as the repository layer, under the shared and platform layers, as the
-    // job's is made (card settings-source, rule 5a a); the job's repository layer, a pinned file's under "pinned", is never in it
-    work: i.work.map((s) => ({
-      name: s.name,
-      repo: s.repo,
-      args: [...s.args],
-      limit_s: s.limit_s,
-      proves: s.proves,
-      ...s.privileged === true ? { privileged: true, env: { ...sharedJobEnv({ ...i.layers, repo: s.env ?? {} }) } } : {}
-    })),
-    env: { ...sharedJobEnv(i.layers) },
-    limits: { time_s: i.limits.time_s, margin_s: i.limits.margin_s },
-    returns: [],
-    log_limit_bytes: i.log_limit_bytes,
-    run_script: i.run_script,
-    lines: DRAFT_LINES
-  };
-  const reasons = [];
-  if (i.pins.some((p) => !Object.hasOwn(i.sources, p.key))) reasons.push("no-source");
-  if (unknownSource) reasons.push("source-not-pinned");
-  reasons.push(...planReasons(draft, mode));
-  if (reasons.length > 0) return answer2(draft, reasons);
-  const lines6 = linesDigest(draft, mode);
-  if (lines6 === null || !isHex64(lines6) || lines6 === DRAFT_LINES) return refused2(["not-line-safe"]);
-  return answer2({ ...draft, lines: lines6 }, []);
-}
-function readPlan(value, mode = "installed") {
-  if (!isPlainObject(value)) return refused2(["not-plan"]);
-  if (typeof value["nuf_plan"] === "number" && value["nuf_plan"] > PLAN_VERSION) return refused2(["newer-version"]);
-  const shape = shapeReasons(value);
-  if (shape.length > 0) return refused2(shape);
-  const plan = value;
-  return answer2(plan, planReasons(plan, mode));
-}
-function planDigest(plan, sha2565) {
-  return sha2565(planText(plan));
-}
-var planText = (plan) => canonicalJson(plan);
-function envelopePlan(plan, digest2) {
-  return {
-    job: plan.job,
-    attempt: plan.attempt,
-    digest: digest2,
-    kind: "execution",
-    pin: Object.fromEntries(plan.code.map((c) => [c.key, c.commit])),
-    trees: Object.fromEntries(plan.code.map((c) => [c.key, c.tree])),
-    steps: plan.work.map((s) => ({ name: s.name, proves: s.proves })),
-    expects: plan.returns.map((r) => ({ path: r.path, max_bytes: r.max_bytes }))
-  };
-}
-var isPositive = (v) => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
-var isNatural = (v) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
-var ENV_NAME2 = /^[A-Za-z_][A-Za-z0-9_]*$/;
-var lineSafe = (text5) => !/[\n\r\0]/.test(text5);
-function safeAddress(address, mode) {
-  if (address.startsWith("file:///")) return mode === "test";
-  if (!address.startsWith("https://")) return false;
-  const rest = address.slice("https://".length);
-  const slash = rest.indexOf("/");
-  const authority = slash < 0 ? rest : rest.slice(0, slash);
-  return slash > 0 && !/[@:]/.test(authority) && !/[?#]/.test(address);
-}
-var isOptional = (s) => typeof s === "object" && Object.hasOwn(s, "optional") && Object.keys(s).length === 1;
-var SOURCE = { address: "string", ref: "string" };
-var PLAN_SHAPE = {
-  nuf_plan: "number",
-  job: "string",
-  attempt: "number",
-  tag: "string",
-  machine: { pool: "string", platform: "string", image: "string", privilege_drop: { optional: "boolean" } },
-  code: { list: { key: "string", commit: "string", tree: "string", "fetch": SOURCE } },
-  runtime: { optional: { node: "string", pnpm: "string", playwright_shell: { optional: "boolean" } } },
-  packages: { optional: { auth: "string", scopes: { list: "string" }, repos: { list: { repo: "string", lockfile: "string" } } } },
-  cache: {
-    optional: {
-      mode: "string",
-      write: "boolean",
-      base_lock_sha: "nullable-string",
-      pinned_lock_sha: "nullable-string",
-      remote_hash: "nullable-string",
-      playwright_version: "nullable-string",
-      private_store: "boolean"
-    }
-  },
-  lock_strips: {
-    optional: {
-      list: { key: "string", orig_sha: "string", start: "number", end: "number", mode: "string", stripped_sha: "string" }
-    }
-  },
-  recipes: { agent: "any", channel: "any" },
-  work: { list: { name: "string", repo: "string", args: { list: "string" }, limit_s: "number", proves: "boolean", privileged: { optional: "boolean" }, env: { optional: "map" } } },
-  env: "map",
-  limits: { time_s: "number", margin_s: "number" },
-  returns: { list: { path: "string", max_bytes: "number" } },
-  log_limit_bytes: "number",
-  run_script: "string",
-  lines: "string"
-};
-function walk(v, shape, out) {
-  if (shape === "any") return;
-  if (shape === "string" || shape === "number" || shape === "boolean") {
-    if (typeof v !== shape) out.add("not-plan");
-    return;
-  }
-  if (shape === "nullable-string") {
-    if (v !== null && typeof v !== "string") out.add("not-plan");
-    return;
-  }
-  if (shape === "map") {
-    if (!isPlainObject(v) || !Object.values(v).every((x) => typeof x === "string")) out.add("not-plan");
-    return;
-  }
-  if (Object.hasOwn(shape, "list") && Object.keys(shape).length === 1) {
-    const item = shape.list;
-    if (!Array.isArray(v)) out.add("not-plan");
-    else for (const x of v) walk(x, item, out);
-    return;
-  }
-  if (!isPlainObject(v)) {
-    out.add("not-plan");
-    return;
-  }
-  const fields = shape;
-  for (const k of Object.keys(v)) if (!Object.hasOwn(fields, k)) out.add("unknown-field");
-  for (const [k, s] of Object.entries(fields)) {
-    if (!Object.hasOwn(v, k)) {
-      if (!isOptional(s)) out.add("not-plan");
-    } else walk(v[k], isOptional(s) ? s.optional : s, out);
-  }
-}
-function shapeReasons(v) {
-  const out = /* @__PURE__ */ new Set();
-  walk(v, PLAN_SHAPE, out);
-  if (out.size > 0) return [...out];
-  if (v["nuf_plan"] !== PLAN_VERSION) return ["not-plan"];
-  const recipes = v["recipes"];
-  return recipes["agent"] !== null || recipes["channel"] !== null ? ["recipes-not-in-stage-1"] : [];
-}
-function planReasons(p, mode) {
-  const out = [];
-  if (!isId(p.job) || p.job.includes(".") || !isPositive(p.attempt) || p.tag !== jobTag(p.job, p.attempt)) out.push("not-attempt-tag");
-  if (!isId(p.machine.pool) || !isId(p.machine.platform) || p.machine.image.length === 0 || !lineSafe(p.machine.image)) out.push("not-plan");
-  if (p.machine.privilege_drop !== void 0 && p.machine.privilege_drop !== true) out.push("not-plan");
-  if (p.code.length === 0) out.push("no-code");
-  if (p.code.some((c) => readKey(c.key, mode) === null)) out.push("not-repo-key");
-  if (p.code.some((c) => !isGitObjectId(c.commit) || !isGitObjectId(c.tree))) out.push("not-object-id");
-  const keys = p.code.map((c) => c.key);
-  if (new Set(keys).size !== keys.length) out.push("code-listed-twice");
-  else if (new Set(keys.map((k) => k.toLowerCase())).size !== keys.length) out.push("keys-fold-together");
-  if (p.code.some((c) => c["fetch"].address.length === 0 || c["fetch"].ref.length === 0 || !lineSafe(c["fetch"].address) || !lineSafe(c["fetch"].ref))) out.push("no-source");
-  else if (p.code.some((c) => !safeAddress(c["fetch"].address, mode) || c["fetch"].ref.startsWith("-"))) out.push("source-not-safe");
-  if (p.work.some((s) => !keys.includes(s.repo))) out.push("step-repo-not-pinned");
-  const names = p.work.map((s) => s.name);
-  if (names.some((n3) => !isId(n3))) out.push("not-plan");
-  if (new Set(names).size !== names.length) out.push("step-listed-twice");
-  if (p.work.some((s) => s.args.length === 0 || s.args.some((a) => a.length === 0 || !lineSafe(a)))) out.push("not-line-safe");
-  if (Object.entries(p.env).some(([k, val]) => !ENV_NAME2.test(k) || !lineSafe(val))) out.push("not-line-safe");
-  if (p.work.some((s) => Object.entries(s.env ?? {}).some(([k, val]) => !ENV_NAME2.test(k) || !lineSafe(val)))) out.push("not-line-safe");
-  const root = (s) => s.privileged === true;
-  const firstWork = p.work.findIndex((s) => !root(s));
-  const nufName = (s) => Object.keys(s.env ?? {}).some((k) => k.startsWith("NUF_"));
-  if (p.work.some((s) => s.privileged !== void 0 && s.privileged !== true || (root(s) ? s.env === void 0 || s.proves || nufName(s) : s.env !== void 0)) || firstWork >= 0 && p.work.slice(firstWork).some(root)) out.push("root-step-rule");
-  if (!p.work.some((s) => s.proves)) out.push("plan-proves-nothing");
-  if (p.returns.some((r) => !isOutPath(r.path))) out.push("path-outside");
-  const paths = p.returns.map((r) => r.path);
-  if (new Set(paths).size !== paths.length) out.push("path-listed-twice");
-  const limits = isPositive(p.limits.time_s) && isNatural(p.limits.margin_s) && isPositive(p.log_limit_bytes) && p.work.every((s) => isPositive(s.limit_s) && s.limit_s <= p.limits.time_s) && p.returns.every((r) => isPositive(r.max_bytes));
-  if (!limits) out.push("not-limit");
-  if (p.runtime !== void 0) {
-    if (!EXACT_SEMVER.test(p.runtime.node) || !EXACT_SEMVER.test(p.runtime.pnpm) || p.runtime.playwright_shell !== void 0 && p.runtime.playwright_shell !== true) out.push("packages-rule");
-  }
-  if (p.packages !== void 0) {
-    const pkgRepos = p.packages.repos.map((r) => r.repo);
-    const pkgScopes = p.packages.scopes;
-    const validPackages = p.packages.auth === "gh-pkg" && p.machine.privilege_drop === true && p.runtime !== void 0 && pkgScopes.length > 0 && pkgScopes.every((s) => PACKAGE_SCOPE.test(s)) && new Set(pkgScopes).size === pkgScopes.length && p.packages.repos.length > 0 && new Set(pkgRepos).size === pkgRepos.length && p.packages.repos.every((r) => keys.includes(r.repo) && r.lockfile === PACKAGE_LOCKFILE);
-    if (!validPackages) out.push("packages-rule");
-  }
-  if (p.cache !== void 0) {
-    if (!isValidPlanCacheSpec(p.cache, p.machine.privilege_drop === true)) out.push("cache-rule");
-  }
-  if (p.lock_strips !== void 0) {
-    const strips = readPlanLockStrips(p.lock_strips, mode);
-    if (strips === null || strips.some((s) => !keys.includes(s.key))) out.push("lock-strips-rule");
-  }
-  if (!isHex64(p.run_script) || !isHex64(p.lines)) out.push("not-plan");
-  return out;
-}
-var refused2 = (reasons) => {
-  const unique = [...new Set(reasons)].sort((a, b) => PLAN_REFUSALS.indexOf(a) - PLAN_REFUSALS.indexOf(b));
-  return { kind: "refused", reasons: unique };
-};
-var answer2 = (plan, reasons) => reasons.length === 0 ? { kind: "plan", plan } : refused2(reasons);
 
 // src/core/plan-lines.ts
 var LINES_VERSION = 1;
@@ -16188,7 +16875,8 @@ function linesOf(plan, digest2) {
       runtime: {
         node: plan.runtime.node,
         pnpm: plan.runtime.pnpm,
-        ...plan.runtime.playwright_shell === true ? { playwright_shell: true } : {}
+        ...plan.runtime.playwright_shell === true ? { playwright_shell: true } : {},
+        ...plan.runtime.playwright_browsers === void 0 ? {} : { playwright_browsers: [...plan.runtime.playwright_browsers] }
       }
     },
     ...plan.packages === void 0 ? {} : {
@@ -16216,7 +16904,8 @@ function linesOf(plan, digest2) {
       args: [...s.args],
       limit_s: s.limit_s,
       proves: s.proves,
-      ...s.privileged === true ? { privileged: true, env: sortedEnv(s.env ?? {}) } : {}
+      ...s.privileged === true ? { privileged: true, env: sortedEnv(s.env ?? {}) } : {},
+      ...s.returns === void 0 ? {} : { returns: { ...s.returns, allow: [...s.returns.allow] } }
     })),
     env: sortedEnv(plan.env),
     returns: plan.returns.map((r) => ({ path: r.path, max_bytes: r.max_bytes }))
@@ -16242,6 +16931,7 @@ function planLines(plan, digest2, mode = "installed") {
   if (reasons.length > 0) return refused3(reasons);
   return { kind: "lines", text: render(linesOf(plan, digest2)) };
 }
+var returnsWord = (r) => `${r.max_files} ${r.max_file_bytes} ${r.max_total_bytes} ${r.allow.join(",")}`;
 function render(l) {
   const out = [`nuf-lines ${LINES_VERSION}`, `plan-digest ${l.plan}`, `job ${l.job}`, `attempt ${l.attempt}`];
   out.push(`time_s ${l.limits.time_s}`, `margin_s ${l.limits.margin_s}`, `log_limit_bytes ${l.log_limit_bytes}`);
@@ -16250,6 +16940,7 @@ function render(l) {
   if (l.runtime !== void 0) {
     out.push(`runtime_node ${l.runtime.node}`, `runtime_pnpm ${l.runtime.pnpm}`);
     if (l.runtime.playwright_shell === true) out.push("runtime_playwright_shell true");
+    if (l.runtime.playwright_browsers !== void 0) out.push(`runtime_playwright_browsers ${browsersWord(l.runtime.playwright_browsers)}`);
   }
   if (l.packages !== void 0) {
     out.push(`pkg_auth ${l.packages.auth}`);
@@ -16267,7 +16958,7 @@ function render(l) {
     for (const s of l.lock_strips) out.push(`lock_strip ${s.key} ${s.orig_sha} ${s.start} ${s.end} ${s.mode} ${s.stripped_sha}`);
   }
   for (const s of l.work) {
-    out.push(`step ${s.name}`, `repo ${s.repo}`, `limit_s ${s.limit_s}`, `proves ${s.proves}`, ...s.privileged === true ? ["privileged true"] : [], ...s.args.map((a) => `arg ${a}`));
+    out.push(`step ${s.name}`, `repo ${s.repo}`, `limit_s ${s.limit_s}`, `proves ${s.proves}`, ...s.privileged === true ? ["privileged true"] : [], ...s.returns === void 0 ? [] : [`returns ${returnsWord(s.returns)}`], ...s.args.map((a) => `arg ${a}`));
   }
   for (const [k, v] of Object.entries(l.env)) out.push(`env ${k}=${v}`);
   l.work.forEach((s, i) => {
@@ -16282,11 +16973,11 @@ function linesBody(text5) {
   const lines6 = text5.split("\n");
   return lines6[1]?.startsWith("plan-digest ") === true ? [lines6[0], ...lines6.slice(2)].join("\n") : text5;
 }
-var linesDigestOf = (sha2565) => (draft, mode) => {
+var linesDigestOf = (sha2566) => (draft, mode) => {
   const made2 = planLines(draft, DRAFT_LINES, mode);
-  return made2.kind === "lines" ? sha2565(linesBody(made2.text)) : null;
+  return made2.kind === "lines" ? sha2566(linesBody(made2.text)) : null;
 };
-var linesHeld = (plan, text5, sha2565) => plan.lines === sha2565(linesBody(text5));
+var linesHeld = (plan, text5, sha2566) => plan.lines === sha2566(linesBody(text5));
 var refused3 = (reasons) => {
   const unique = [...new Set(reasons)].sort((a, b) => LINES_REFUSALS.indexOf(a) - LINES_REFUSALS.indexOf(b));
   return { kind: "refused", reasons: unique };
@@ -16308,6 +16999,7 @@ function tagOfJobRef(ref) {
 function relayFetchAddress(written2, key, mode) {
   return mode === "test" && written2.startsWith("/") ? `file://${written2}` : `https://${key.key}.git`;
 }
+var mayPublish = (pin2, relay) => pin2.stage_public === true && !privateFor(pin2.privacy) && relay.privacy === "public";
 function stagingOf(tag2, pins, relay, mode = "installed") {
   const sources = {};
   const bases = [];
@@ -16320,7 +17012,7 @@ function stagingOf(tag2, pins, relay, mode = "installed") {
       continue;
     }
     if (relay === null) return { kind: "refused", cause: "no-relay", key: pin2.key };
-    if (relay.privacy !== "private" && relay.privacy !== "not-read") return { kind: "refused", cause: "relay-not-private", key: pin2.key };
+    if (relay.privacy !== "private" && relay.privacy !== "not-read" && !mayPublish(pin2, relay)) return { kind: "refused", cause: "relay-not-private", key: pin2.key };
     const ref = codeRefOf(tag2, key);
     if (!isLinesRef(ref)) return { kind: "refused", cause: "no-ref-form", key: pin2.key };
     sources[pin2.key] = { address: relay.address, ref };
@@ -16356,173 +17048,6 @@ function sameKey(address, key, mode) {
 // src/adapters/git.ts
 import { spawnSync as spawnSync4 } from "node:child_process";
 import { statSync as statSync3 } from "node:fs";
-
-// src/core/token-filter.ts
-var TOKEN_REMOVED = "[token removed]";
-var isAlnum = (c) => c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122;
-var DOT = 46;
-var COLON = 58;
-var AT = 64;
-var SLASH = 47;
-var isTokenPart = (c) => isAlnum(c) || c === 95 || c === 45;
-var isHeaderChar = (c) => c >= 48 && c <= 57 || c >= 65 && c <= 90 || c === 32;
-function isSpace(c) {
-  if (c <= 32) return c === 32 || c >= 9 && c <= 13;
-  if (c < 160) return false;
-  return c === 160 || c === 5760 || c >= 8192 && c <= 8202 || c === 8232 || c === 8233 || c === 8239 || c === 8287 || c === 12288 || c === 65279;
-}
-var KEY_BEGIN2 = "-----BEGIN ";
-var KEY_END2 = "-----END ";
-var KEY_TAIL = "PRIVATE KEY-----";
-var KEY_NAME = "PRIVATE KEY".length;
-function keyHeaderEnd(text5, at3, lead) {
-  const runStart = at3 + lead.length;
-  let i = runStart;
-  while (i < text5.length && isHeaderChar(text5.charCodeAt(i))) i++;
-  const name = i - KEY_NAME;
-  return name >= runStart && text5.startsWith(KEY_TAIL, name) ? name + KEY_TAIL.length : -1;
-}
-function firstKeyHeader(text5, from, lead) {
-  for (let at3 = from; ; ) {
-    const start = text5.indexOf(lead, at3);
-    if (start < 0) return null;
-    const after = keyHeaderEnd(text5, start, lead);
-    if (after >= 0) return [start, after];
-    at3 = start + 1;
-  }
-}
-function keyBlockEnd(text5, from) {
-  return firstKeyHeader(text5, from, KEY_END2)?.[1] ?? -1;
-}
-function orphanKeyEnd(text5) {
-  const end = firstKeyHeader(text5, 0, KEY_END2);
-  if (end === null) return -1;
-  const begin = firstKeyHeader(text5, 0, KEY_BEGIN2);
-  return begin === null || begin[0] > end[0] ? end[1] : -1;
-}
-function withoutKeyBlocks(text5, headCut) {
-  const orphan = headCut ? orphanKeyEnd(text5) : -1;
-  let out = orphan < 0 ? "" : TOKEN_REMOVED;
-  let kept2 = Math.max(orphan, 0);
-  for (let at3 = kept2; ; ) {
-    const begin = text5.indexOf(KEY_BEGIN2, at3);
-    if (begin < 0) break;
-    const head = keyHeaderEnd(text5, begin, KEY_BEGIN2);
-    if (head < 0) {
-      at3 = begin + 1;
-      continue;
-    }
-    out += text5.slice(kept2, begin) + TOKEN_REMOVED;
-    const end = keyBlockEnd(text5, head);
-    if (end < 0) return out;
-    kept2 = at3 = end;
-  }
-  return kept2 === 0 ? text5 : out + text5.slice(kept2);
-}
-var JSON_START = "eyJ";
-var JSON_PART = JSON_START.length + 8;
-function withoutJsonTokens(text5) {
-  let out = "";
-  let kept2 = 0;
-  const n3 = text5.length;
-  for (let i = 0; i < n3; ) {
-    const c = text5.charCodeAt(i);
-    if (!isTokenPart(c) && c !== DOT) {
-      i++;
-      continue;
-    }
-    const parts = [];
-    let partStart = i;
-    let j = i;
-    for (; j < n3; j++) {
-      const d2 = text5.charCodeAt(j);
-      if (d2 === DOT) {
-        parts.push(partStart, j);
-        partStart = j + 1;
-      } else if (!isTokenPart(d2)) break;
-    }
-    parts.push(partStart, j);
-    const count4 = parts.length / 2;
-    for (let k = 0; k + 2 < count4; ) {
-      const [s0, e0, s1, e1, s2, e2] = parts.slice(2 * k, 2 * k + 6);
-      const start = e1 - s1 >= JSON_PART && text5.startsWith(JSON_START, s1) && e2 - s2 >= 8 ? tokenStart(text5, s0, e0) : -1;
-      if (start < 0) {
-        k++;
-        continue;
-      }
-      out += text5.slice(kept2, start) + TOKEN_REMOVED;
-      kept2 = e2;
-      k += 3;
-    }
-    i = j;
-  }
-  return kept2 === 0 ? text5 : out + text5.slice(kept2);
-}
-function tokenStart(text5, from, end) {
-  for (let s = from; s + JSON_PART <= end; s++) {
-    if ((s === from || !isAlnum(text5.charCodeAt(s - 1))) && text5.startsWith(JSON_START, s)) return s;
-  }
-  return -1;
-}
-function withoutUrlCredentials(text5) {
-  let out = "";
-  let kept2 = 0;
-  const n3 = text5.length;
-  let stop = 0;
-  for (let at3 = 0; ; ) {
-    const scheme = text5.indexOf("://", at3);
-    if (scheme < 0) break;
-    let user = scheme + 3;
-    for (; user < n3; user++) {
-      const c = text5.charCodeAt(user);
-      if (c === SLASH || c === COLON || c === AT || isSpace(c)) break;
-    }
-    if (user === scheme + 3 || text5.charCodeAt(user) !== COLON) {
-      at3 = scheme + 1;
-      continue;
-    }
-    const password = user + 1;
-    if (stop < password) {
-      stop = password;
-      while (stop < n3 && text5.charCodeAt(stop) !== AT && !isSpace(text5.charCodeAt(stop))) stop++;
-    }
-    if (stop === password || stop === n3 || text5.charCodeAt(stop) !== AT) {
-      at3 = scheme + 1;
-      continue;
-    }
-    out += text5.slice(kept2, scheme) + `://${TOKEN_REMOVED}@`;
-    kept2 = at3 = stop + 1;
-  }
-  return kept2 === 0 ? text5 : out + text5.slice(kept2);
-}
-var SHAPES = [
-  // GitHub: classic and app tokens, and fine-grained personal access tokens
-  /(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{30,}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{40,}(?![A-Za-z0-9])/g,
-  // npm
-  /(?<![A-Za-z0-9])npm_[A-Za-z0-9]{30,}(?![A-Za-z0-9])/g,
-  // AWS access key ids: sixteen characters of base32, at least one a digit (fixed length)
-  /(?<![A-Za-z0-9])(?:AKIA|ASIA)(?=[A-Z2-7]{0,15}[2-7])[A-Z2-7]{16}(?![A-Za-z0-9])/g,
-  // Slack: the kind, then the numeric team or user id, then the rest
-  /(?<![A-Za-z0-9])xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}(?![A-Za-z0-9])/g,
-  // Stripe secret keys, Google API keys (fixed length)
-  /(?<![A-Za-z0-9])sk_(?:live|test)_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g,
-  // one model vendor's ("sk-ant-"); "sk-" keys with a second segment (sk-proj-…); "sk-" keys of a key's length with a digit
-  /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{20,}/g,
-  /(?<![A-Za-z0-9])sk-[A-Za-z0-9]+-[A-Za-z0-9_]{20,}(?![A-Za-z0-9])/g,
-  /(?<![A-Za-z0-9])sk-(?=[A-Za-z_]*[0-9])[A-Za-z0-9_]{32,}(?![A-Za-z0-9])/g
-];
-var BEARER = /(?<![A-Za-z0-9])(bearer)\s+(?=[A-Za-z0-9])(?=[^\s]*[0-9])[A-Za-z0-9._~+/-]{20,}=*/gi;
-var AUTH_TOKEN = /_authToken=\S+/g;
-var BASIC = /(?<![A-Za-z0-9])(authorization:\s*basic)\s+[A-Za-z0-9+/]{8,}={0,2}/gi;
-var AWS_VALUE = /(?<![A-Za-z0-9])(aws_(?:secret_access_key|session_token))(\s*[=:]\s*)["']?[A-Za-z0-9/+=]{16,}["']?/gi;
-function withoutTokens(text5, options = {}) {
-  let out = withoutKeyBlocks(text5, options.headCut === true);
-  for (const shape of SHAPES) out = out.replace(shape, TOKEN_REMOVED);
-  out = withoutJsonTokens(out);
-  return withoutUrlCredentials(out).replace(AUTH_TOKEN, `_authToken=${TOKEN_REMOVED}`).replace(BASIC, `$1 ${TOKEN_REMOVED}`).replace(AWS_VALUE, `$1$2${TOKEN_REMOVED}`).replace(BEARER, `$1 ${TOKEN_REMOVED}`);
-}
 
 // src/core/host-env.ts
 var HOST_MESSAGING_PREFIX = "CLAUDE_CODE_MESSAGING_";
@@ -17986,7 +18511,7 @@ var guard_schema_default = {
 var job_request_schema_default = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "The job request, version 1: what `nuf job submit` takes, a format of the core",
-  description: "A request carries a pin (a commit per repository) and names, never code: no command, no URL, no validator and no other session's name. Every object refuses unknown fields, and no string takes free text but a pin's path, which only names a folder the identity checks then judge. The schema holds the shape; what it cannot say is in src/core/request.ts (a size cap, no repository twice, a check named once, follows and fresh each with a request_id, a notifier Policy lists, a path with no . or .. segment). An older nuf refuses a newer version. The schema is mirrored in src/core/request.ts (test/request.test.ts holds them equal).",
+  description: "A request carries a pin (a commit per repository) and names, never code: no command, no URL, no validator and no other session's name. Every object refuses unknown fields, and no string takes free text but a pin's path, which only names a folder the identity checks then judge. The schema holds the shape; what it cannot say is in src/core/request.ts (a size cap, no repository twice, a check or a set named once, follows and fresh each with a request_id, a notifier Policy lists, a path with no . or .. segment). An older nuf refuses a newer version. The schema is mirrored in src/core/request.ts (test/request.test.ts holds them equal).",
   type: "object",
   additionalProperties: false,
   required: ["nuf_request", "kind", "job_type", "pin", "work", "reply_to"],
@@ -18015,8 +18540,16 @@ var job_request_schema_default = {
     work: {
       type: "object",
       additionalProperties: false,
-      required: ["checks"],
+      description: "either checks, for one job, or sets, for one job per check set",
+      oneOf: [{ required: ["checks"] }, { required: ["sets"] }],
       properties: {
+        sets: {
+          description: "several check sets at once: one ordinary job per set, all validated before any is queued, so one bad set queues none. With a request_id each set's job has the id <request_id>.<set> (at most 128 characters), so the same request sent again answers the same jobs. Never with follows",
+          type: "array",
+          minItems: 1,
+          maxItems: 64,
+          items: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" }
+        },
         checks: {
           description: `a check set of the repository's nuf.yaml ("full", "quick" or another set the file names), or a list of step names; a string asks for a set, a list for steps. Names only, never a command`,
           type: ["string", "array"],
@@ -18069,7 +18602,8 @@ var job_request_schema_default = {
     },
     follows: { description: "the job a resubmission follows; the request is then never reused or joined", type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" },
     settings: { description: `where each pinned repository's nuf.yaml is read: "pinned", the pinned commit's own, or "base", the fetched base branch's. The base branch's file always decides whether a repository is served and holds its root setup steps. Absent: "base" for now ("pinned" once the privilege drop has landed)`, enum: ["pinned", "base"] },
-    fresh: { description: `a fresh run and why: "measurement", "flake" or "suspect-machine". The request gets a job and a run of its own: it never joins a queued or running job of the same content and never reuses a stored result, another fresh job's included, and no later request joins or reuses it. It requires a request_id, so a retried submit answers the first job and never starts a second paid run. It concerns the joining and reuse of jobs only: it controls no cache, asks for no clean machine and pins no pool; the job is placed, capped and stopped like any other, and its result is a check result like any other. Absent: today's joining and reuse`, enum: ["measurement", "flake", "suspect-machine"] }
+    fresh: { description: `a fresh run and why: "measurement", "flake" or "suspect-machine". The request gets a job and a run of its own: it never joins a queued or running job of the same content and never reuses a stored result, another fresh job's included, and no later request joins or reuses it. It requires a request_id, so a retried submit answers the first job and never starts a second paid run. It concerns the joining and reuse of jobs only: it controls no cache, asks for no clean machine and pins no pool; the job is placed, capped and stopped like any other, and its result is a check result like any other. Absent: today's joining and reuse`, enum: ["measurement", "flake", "suspect-machine"] },
+    stage_public_commit: { description: "the caller's explicit word that a pinned commit its public remote does not have, with its unpublished ancestors, may be published on a public code relay, where anyone can read it: nothing is pushed to the repository's own remote. It counts only for a repository the host reads as public; a private one, or one whose privacy could not be read, is refused a public relay as without it. Absent or false: an unpublished commit goes only through a private relay", type: "boolean" }
   }
 };
 
@@ -18470,7 +19004,13 @@ var nuf_yaml_schema_default = {
         run: { description: "the program and its arguments, run without a shell", type: "array", minItems: 1, items: { type: "string" } },
         timeout: { description: "an integer and s, m or h", type: "string", pattern: "^[1-9][0-9]{0,8}[smh]$" },
         proving: { description: "only a proving check can give red; a failure or timeout in any other is a build step that did not run", type: "boolean" },
-        privileged: { description: "a root setup step: it may use the machine's root, runs before every other step and never proves. In the base branch's file it comes before every check of its set that is not privileged; honoured only from that file. Default false", type: "boolean" }
+        privileged: { description: "a root setup step: it may use the machine's root, runs before every other step and never proves. In the base branch's file it comes before every check of its set that is not privileged; honoured only from that file. Default false", type: "boolean" },
+        returns: { description: "the files the step hands back: what it writes under $NUF_RETURNS_DIR, its own empty folder on a rented machine, of the kinds in allow. Needs the base branch's ceilings.returns and runtime. An absent limit is 24 files, 4 MiB a file or 16 MiB in all, or the base's lower one. Never a privileged step's", type: "object", additionalProperties: false, required: ["allow"], properties: {
+          allow: { description: "the kinds of file that come back, each listed once", type: "array", minItems: 1, items: { enum: ["png", "webp", "jpg", "json", "txt", "log"] } },
+          max_files: { type: "integer", minimum: 1, maximum: 64 },
+          max_file_mb: { type: "integer", minimum: 1, maximum: 8 },
+          max_total_mb: { type: "integer", minimum: 1, maximum: 32 }
+        } }
       } } },
       properties: {
         quick: { type: "array", items: { description: "a step definition, or a step reference: the name of a step defined once anywhere in the file", type: ["string", "object"], pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$", additionalProperties: false, required: ["name", "run", "timeout", "proving"], properties: {
@@ -18478,14 +19018,26 @@ var nuf_yaml_schema_default = {
           run: { description: "the program and its arguments, run without a shell", type: "array", minItems: 1, items: { type: "string" } },
           timeout: { description: "an integer and s, m or h", type: "string", pattern: "^[1-9][0-9]{0,8}[smh]$" },
           proving: { description: "only a proving check can give red; a failure or timeout in any other is a build step that did not run", type: "boolean" },
-          privileged: { description: "a root setup step: it may use the machine's root, runs before every other step and never proves. In the base branch's file it comes before every check of its list that is not privileged; honoured only from that file. Default false", type: "boolean" }
+          privileged: { description: "a root setup step: it may use the machine's root, runs before every other step and never proves. In the base branch's file it comes before every check of its list that is not privileged; honoured only from that file. Default false", type: "boolean" },
+          returns: { description: "the files the step hands back: what it writes under $NUF_RETURNS_DIR, its own empty folder on a rented machine, of the kinds in allow. Needs the base branch's ceilings.returns and runtime. An absent limit is 24 files, 4 MiB a file or 16 MiB in all, or the base's lower one. Never a privileged step's", type: "object", additionalProperties: false, required: ["allow"], properties: {
+            allow: { description: "the kinds of file that come back, each listed once", type: "array", minItems: 1, items: { enum: ["png", "webp", "jpg", "json", "txt", "log"] } },
+            max_files: { type: "integer", minimum: 1, maximum: 64 },
+            max_file_mb: { type: "integer", minimum: 1, maximum: 8 },
+            max_total_mb: { type: "integer", minimum: 1, maximum: 32 }
+          } }
         } } },
         full: { type: "array", items: { description: "a step definition, or a step reference: the name of a step defined once anywhere in the file", type: ["string", "object"], pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$", additionalProperties: false, required: ["name", "run", "timeout", "proving"], properties: {
           name: { description: "a plain name (letters, digits, . _ -, at most 128 characters)", type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" },
           run: { description: "the program and its arguments, run without a shell", type: "array", minItems: 1, items: { type: "string" } },
           timeout: { description: "an integer and s, m or h", type: "string", pattern: "^[1-9][0-9]{0,8}[smh]$" },
           proving: { description: "only a proving check can give red; a failure or timeout in any other is a build step that did not run", type: "boolean" },
-          privileged: { description: "a root setup step: it may use the machine's root, runs before every other step and never proves. In the base branch's file it comes before every check of its list that is not privileged; honoured only from that file. Default false", type: "boolean" }
+          privileged: { description: "a root setup step: it may use the machine's root, runs before every other step and never proves. In the base branch's file it comes before every check of its list that is not privileged; honoured only from that file. Default false", type: "boolean" },
+          returns: { description: "the files the step hands back: what it writes under $NUF_RETURNS_DIR, its own empty folder on a rented machine, of the kinds in allow. Needs the base branch's ceilings.returns and runtime. An absent limit is 24 files, 4 MiB a file or 16 MiB in all, or the base's lower one. Never a privileged step's", type: "object", additionalProperties: false, required: ["allow"], properties: {
+            allow: { description: "the kinds of file that come back, each listed once", type: "array", minItems: 1, items: { enum: ["png", "webp", "jpg", "json", "txt", "log"] } },
+            max_files: { type: "integer", minimum: 1, maximum: 64 },
+            max_file_mb: { type: "integer", minimum: 1, maximum: 8 },
+            max_total_mb: { type: "integer", minimum: 1, maximum: 32 }
+          } }
         } } }
       }
     },
@@ -18518,23 +19070,31 @@ var nuf_yaml_schema_default = {
       additionalProperties: { type: "string" }
     },
     ceilings: {
-      description: "lower time limits than the job type's in Policy, which is the ceiling whatever this states; an absent one is the type's. Read only from the base branch's file, never from a pinned commit's",
+      description: "lower time limits than the job type's in Policy, which is the ceiling whatever this states; an absent one is the type's; and returns, which lets steps hand files back. Read only from the base branch's file, never from a pinned commit's",
       type: "object",
       additionalProperties: false,
       properties: {
+        returns: { description: "present: steps of this repository may hand files back, each within these limits. Absent: none may, whatever a step asks. An absent limit is 24 files, 4 MiB a file, 16 MiB in all; an absent allow is every kind. No limit goes past 64 files, 8 MiB a file, 32 MiB in all", type: "object", additionalProperties: false, required: ["enabled"], properties: {
+          enabled: { const: true },
+          allow: { description: "the kinds of file a step may hand back, each listed once", type: "array", minItems: 1, items: { enum: ["png", "webp", "jpg", "json", "txt", "log"] } },
+          max_files: { type: "integer", minimum: 1, maximum: 64 },
+          max_file_mb: { type: "integer", minimum: 1, maximum: 8 },
+          max_total_mb: { type: "integer", minimum: 1, maximum: 32 }
+        } },
         step: { description: "the most any one step's timeout may be: an integer and s, m or h", type: "string", pattern: "^[1-9][0-9]{0,8}[smh]$" },
         total: { description: "the most the selected steps' timeouts may add up to: an integer and s, m or h", type: "string", pattern: "^[1-9][0-9]{0,8}[smh]$" }
       }
     },
     runtime: {
-      description: "pinned Node.js and pnpm versions (and optional Playwright headless shell flag) resolved before steps. Read only from the base branch's file, never from a pinned commit's",
+      description: "pinned Node.js and pnpm versions (and optionally Playwright's browsers: playwright_browsers by name, or the playwright_shell flag for the headless shell alone) resolved before steps. Read only from the base branch's file, never from a pinned commit's",
       type: "object",
       additionalProperties: false,
       required: ["node", "pnpm"],
       properties: {
         node: { description: "exact Node.js semantic version X.Y.Z", type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
         pnpm: { description: "exact pnpm semantic version X.Y.Z", type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        playwright_shell: { description: "install Playwright's chromium-headless-shell from the base lockfile; default false", type: "boolean" }
+        playwright_shell: { description: "install Playwright's chromium-headless-shell from the base lockfile: the shorthand for playwright_browsers with that one name; default false", type: "boolean" },
+        playwright_browsers: { description: "the Playwright browsers installed before the steps, with the system libraries they need, at the version the base branch's lockfile pins; each listed once, and never beside playwright_shell", type: "array", minItems: 1, items: { enum: ["chromium-headless-shell", "chromium", "firefox", "webkit"] } }
       }
     },
     packages: {
@@ -19392,18 +19952,18 @@ function parseOne(text5, file, limits, keepSourceTokens = false) {
     return { why: `${file}:${line2(at3)}: a directive (%YAML, %TAG or another) is not allowed` };
   }
   let refused6 = null;
-  const refuse5 = (offset, what) => {
+  const refuse6 = (offset, what) => {
     refused6 = `${file}:${line2(offset ?? 0)}: ${what}`;
     return import_yaml.visit.BREAK;
   };
   (0, import_yaml.visit)(doc, {
-    Alias: (_key, node) => refuse5(node.range?.[0], "an alias is not allowed"),
+    Alias: (_key, node) => refuse6(node.range?.[0], "an alias is not allowed"),
     Node: (_key, node, path) => {
-      if (node.anchor !== void 0) return refuse5(text5.lastIndexOf(`&${node.anchor}`, node.range?.[0]), `an anchor (&${node.anchor}) is not allowed`);
-      if (node.tag !== void 0) return refuse5(node.range?.[0], `an explicit tag (${node.tag}) is not allowed`);
+      if (node.anchor !== void 0) return refuse6(text5.lastIndexOf(`&${node.anchor}`, node.range?.[0]), `an anchor (&${node.anchor}) is not allowed`);
+      if (node.tag !== void 0) return refuse6(node.range?.[0], `an explicit tag (${node.tag}) is not allowed`);
       if ((0, import_yaml.isCollection)(node)) {
         const depth = path.filter((p) => (0, import_yaml.isCollection)(p)).length + 1;
-        if (depth > limits.depth) return refuse5(node.range?.[0], `nested deeper than ${limits.depth} levels`);
+        if (depth > limits.depth) return refuse6(node.range?.[0], `nested deeper than ${limits.depth} levels`);
       }
       return void 0;
     },
@@ -19411,9 +19971,9 @@ function parseOne(text5, file, limits, keepSourceTokens = false) {
       const key = pair.key;
       if (!(0, import_yaml.isScalar)(key) || typeof key.value !== "string") {
         const at3 = (0, import_yaml.isScalar)(key) || (0, import_yaml.isCollection)(key) ? key.range?.[0] : void 0;
-        return refuse5(at3, "a key must be a plain string");
+        return refuse6(at3, "a key must be a plain string");
       }
-      if (key.value === "<<" && key.type === "PLAIN") return refuse5(key.range?.[0], "a merge key (<<) is not allowed");
+      if (key.value === "<<" && key.type === "PLAIN") return refuse6(key.range?.[0], "a merge key (<<) is not allowed");
       return void 0;
     }
   });
@@ -19699,9 +20259,9 @@ import { existsSync, readFileSync as readFileSync3, statSync as statSync4 } from
 import { dirname, join as join4 } from "node:path";
 
 // src/core/policy.ts
-function policyHash(policy, pools, guard, sha2565, written2 = {}, poolsWritten) {
+function policyHash(policy, pools, guard, sha2566, written2 = {}, poolsWritten) {
   const sections = Object.fromEntries(Object.entries(written2).filter(([, v]) => v !== void 0));
-  return sha2565(canonicalJson({ ...sections, policy, pools: poolsWritten ?? pools, guard }));
+  return sha2566(canonicalJson({ ...sections, policy, pools: poolsWritten ?? pools, guard }));
 }
 function policyFrom(file) {
   return {
@@ -20286,19 +20846,19 @@ function machineDoc(nuf) {
   if (name !== null && Object.hasOwn(section, PLATFORMS_KEY)) {
     return { ok: false, why: `${shared.where(`$.${PLATFORMS_KEY}.${name}.${PLATFORMS_KEY}`)}: a platform's section has no ${PLATFORMS_KEY} of its own` };
   }
-  const merged = mergeLayers([
+  const merged2 = mergeLayers([
     { name: "shared", entries: sharedValue },
     { name: "platform", entries: section },
     { name: "local", entries: localValue }
   ]);
   const where2 = (path) => {
     const key = topKey(path);
-    const from = key === null ? "shared" : merged.from.get(key) ?? "shared";
+    const from = key === null ? "shared" : merged2.from.get(key) ?? "shared";
     if (from === "local") return local2.where(path);
     if (from === "platform") return shared.where(path.replace(/^\$/, `$.${PLATFORMS_KEY}.${name ?? ""}`));
     return shared.where(path);
   };
-  return { ok: true, value: fromProject(merged.value, dirname(nuf)), where: where2 };
+  return { ok: true, value: fromProject(merged2.value, dirname(nuf)), where: where2 };
 }
 function readJobsDesk(nuf) {
   const doc = machineDoc(nuf);
@@ -20584,17 +21144,17 @@ function copyValue(input) {
   return { ...input.policy, pools: asWritten(input.pools_written ?? input.pools), guard: asWritten(input.guard), ...input.sections_written };
 }
 function pinnedFrom(adopted) {
-  const none = (why2) => {
+  const none2 = (why2) => {
     const sections = loadSections(policySource({ version: 1 }, "no Policy"));
     if ("kind" in sections) throw new Error(`the sections' defaults do not decode: ${sections.why}`);
     return { source: "none", why: why2, sections: sections.sections };
   };
-  if (adopted.kind === "none") return none(adopted.why);
+  if (adopted.kind === "none") return none2(adopted.why);
   if (adopted.kind === "current") return { ...adopted.loaded, source: "current" };
   const loaded = loadPolicyFrom(policySource(copyValue(adopted.input), "the copy of the adopted Policy"));
   const short3 = adopted.hash.slice(0, 12);
-  if (loaded.kind === "cannot") return none(`the copy of the adopted Policy ${short3} does not load: ${loaded.why}`);
-  if (loaded.hash !== adopted.hash) return none(`the copy of the adopted Policy ${short3} loads as ${loaded.hash.slice(0, 12)}, not as adopted`);
+  if (loaded.kind === "cannot") return none2(`the copy of the adopted Policy ${short3} does not load: ${loaded.why}`);
+  if (loaded.hash !== adopted.hash) return none2(`the copy of the adopted Policy ${short3} loads as ${loaded.hash.slice(0, 12)}, not as adopted`);
   const { kind: _kind, ...read2 } = loaded;
   return { ...read2, source: "copy" };
 }
@@ -20629,7 +21189,7 @@ function projectOf(folder) {
   }
 }
 var STORES = [".pnpm", ".bun"];
-function within(path, folder) {
+function within2(path, folder) {
   if (path === folder) return true;
   return path.startsWith(folder.endsWith(sep) ? folder : folder + sep);
 }
@@ -20711,7 +21271,7 @@ function resolveFolder(input) {
   const { nuf, project, installed } = candidate;
   const cwd = input.cwd;
   if (cwd === "" || !isAbsolute3(cwd)) return refuse(`the current folder cannot be read, so it cannot be judged to lie inside the project folder ${project}`);
-  if (!within(cwd, project)) {
+  if (!within2(cwd, project)) {
     if (!installed) {
       return refuse(`the current folder ${cwd} is outside the project folder ${project} (the parent of the nuf folder ${nuf}): run nuf from inside it`);
     }
@@ -20730,8 +21290,8 @@ function resolveFolder(input) {
     const home = homeFolder(input.userHome);
     if (typeof home !== "string") return home;
     if (home === "" || home === project) return refuse(`the project folder ${project} is the home folder: a nuf folder sits beside the repositories it serves, in a folder of their own`);
-    if (!within(cwd, nuf)) {
-      for (let at3 = cwd; at3 !== project && within(at3, project); at3 = dirname2(at3)) {
+    if (!within2(cwd, nuf)) {
+      for (let at3 = cwd; at3 !== project && within2(at3, project); at3 = dirname2(at3)) {
         const planted = join5(at3, NUF_FOLDER_NAME);
         if (exists(planted)) return refuse(`${planted} is another nuf folder (or a served repository holds one) between the current folder and the project folder ${project}: nuf refuses to work below it`);
       }
@@ -20860,37 +21420,37 @@ var real = (path) => {
 };
 var lines = (text5) => text5.split("\n").map((l) => l.trim()).filter((l) => l !== "");
 function checkCheckoutFolder(git, folder, project) {
-  const no2 = (why2) => ({ kind: "no", why: why2 });
+  const no3 = (why2) => ({ kind: "no", why: why2 });
   const stat = lstatSync4(folder, { throwIfNoEntry: false });
-  if (stat === void 0) return no2("it is not there");
-  if (stat.isSymbolicLink()) return no2("it is a symbolic link, not the folder identity judged");
-  if (!stat.isDirectory()) return no2("it is not a folder");
-  if (real(folder) !== folder) return no2("its real path is not the recorded folder (a symbolic link on its path leads elsewhere)");
+  if (stat === void 0) return no3("it is not there");
+  if (stat.isSymbolicLink()) return no3("it is a symbolic link, not the folder identity judged");
+  if (!stat.isDirectory()) return no3("it is not a folder");
+  if (real(folder) !== folder) return no3("its real path is not the recorded folder (a symbolic link on its path leads elsewhere)");
   const realProject = real(project);
-  if (realProject === null || !inside(folder, realProject)) return no2("it is not inside the project folder");
+  if (realProject === null || !inside(folder, realProject)) return no3("it is not inside the project folder");
   const common2 = git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-  if (!common2.ok || real(common2.stdout.trim()) !== join7(folder, ".git")) return no2("it is not a repository's own folder");
+  if (!common2.ok || real(common2.stdout.trim()) !== join7(folder, ".git")) return no3("it is not a repository's own folder");
   return { kind: "yes" };
 }
 function checkCheckout(git, folder, project, repo, mode) {
-  const no2 = (why2) => ({ kind: "no", why: `the recorded checkout of ${repo} is refused: ${why2}` });
+  const no3 = (why2) => ({ kind: "no", why: `the recorded checkout of ${repo} is refused: ${why2}` });
   const base = checkCheckoutFolder(git, folder, project);
-  if (base.kind === "no") return no2(base.why);
+  if (base.kind === "no") return no3(base.why);
   const key = keyOfRepoId(repo, mode)?.key ?? null;
-  if (key === null) return no2("its id is made from no key this call reads");
+  if (key === null) return no3("its id is made from no key this call reads");
   const keyOf4 = (address) => {
     const k = remoteKey(address, mode);
     return k.kind === "yes" ? k.key : null;
   };
   const listed = git(folder, ["remote"]);
-  if (!listed.ok) return no2("its remotes cannot be listed");
+  if (!listed.ok) return no3("its remotes cannot be listed");
   const matching = lines(listed.stdout).filter((name) => {
     const written2 = git(folder, ["config", "--get-all", `remote.${name}.url`]);
     return written2.ok && keyOf4(lines(written2.stdout)[0] ?? "") === key;
   });
-  if (matching.length !== 1) return no2(`not exactly one remote has the key ${key} it was judged with`);
+  if (matching.length !== 1) return no3(`not exactly one remote has the key ${key} it was judged with`);
   const resolved2 = git(folder, ["remote", "get-url", "--", matching[0]]);
-  if (!resolved2.ok || keyOf4(resolved2.stdout.trim()) !== key) return no2(`its remote no longer fetches from ${key}`);
+  if (!resolved2.ok || keyOf4(resolved2.stdout.trim()) !== key) return no3(`its remote no longer fetches from ${key}`);
   return { kind: "yes" };
 }
 
@@ -21049,6 +21609,7 @@ function foldSegments(ledgerDir2, segments, decoded, mode, switchedAtStart, prob
   const records = [];
   const problems = [...problemsBefore];
   let switched = switchedAtStart;
+  let unwritten = false;
   const days = segments.map((s) => s.day).sort();
   const newest = segments.find((s) => s.day === days[days.length - 1]);
   for (const day of days) {
@@ -21066,10 +21627,11 @@ function foldSegments(ledgerDir2, segments, decoded, mode, switchedAtStart, prob
       const broken = timeOrderBreak(switched, entry.record);
       if (broken !== null) return cannot(`cannot judge: ${file}:${entry.line}: ${broken}`);
       switched ||= entry.record.event === "clock-utc";
+      unwritten ||= entry.unterminated && open2;
       records.push(entry.record);
     }
   }
-  return { kind: "yes", records, problems };
+  return { kind: "yes", records, problems, unwritten };
 }
 function decodeSegment(text5) {
   const entries = [];
@@ -21529,14 +22091,14 @@ function tracksNuf(git, folder, commit2) {
 function readRepository(git, claim, options) {
   const path_resolved = realOr(claim.path);
   const project_folder = realOr(options.project);
-  const none = { answers: { path_resolved, project_folder, repository: null }, base: null };
-  if (!isDirectory(path_resolved)) return none;
+  const none2 = { answers: { path_resolved, project_folder, repository: null }, base: null };
+  if (!isDirectory(path_resolved)) return none2;
   let external_worktree_proved = false;
   let folder;
   let top;
   if (inside(path_resolved, project_folder)) {
     const own2 = ownFolder(git, path_resolved);
-    if (own2 === null) return none;
+    if (own2 === null) return none2;
     folder = own2.folder;
     top = own2.top;
   } else {
@@ -21550,7 +22112,7 @@ function readRepository(git, claim, options) {
       folder = proof.repoFolder;
       top = proof.worktreeTop;
     } else {
-      if (own2 === null) return none;
+      if (own2 === null) return none2;
       folder = own2.folder;
       top = own2.top;
     }
@@ -22606,14 +23168,14 @@ var exactAt = (s) => {
   return at3 === null ? { kind: "none" } : { kind: "exact", at: at3 };
 };
 function boundOf(intent_at, sightings, collect_at, vendor_end, step_s, machines, reservation_min, vendor_run_s, frame = ZERO_FRAME, lead_s = 0, teardown_s = 0) {
-  const none = (why2) => ({ kind: "none", why: why2 });
-  if (step_s === null || !Number.isFinite(step_s) || step_s <= 0) return none("the pool has no billing step");
-  if (!Number.isSafeInteger(machines) || machines < 1) return none("the run's machines cannot be read");
-  if (!Number.isFinite(reservation_min) || reservation_min < 0) return none("the reservation is not a number of minutes");
-  if (!Number.isSafeInteger(lead_s) || lead_s < 0) return none("the pool's lead time is not a whole number of seconds from 0 up");
-  if (!Number.isSafeInteger(teardown_s) || teardown_s < 0) return none("the pool's teardown time is not a whole number of seconds from 0 up");
+  const none2 = (why2) => ({ kind: "none", why: why2 });
+  if (step_s === null || !Number.isFinite(step_s) || step_s <= 0) return none2("the pool has no billing step");
+  if (!Number.isSafeInteger(machines) || machines < 1) return none2("the run's machines cannot be read");
+  if (!Number.isFinite(reservation_min) || reservation_min < 0) return none2("the reservation is not a number of minutes");
+  if (!Number.isSafeInteger(lead_s) || lead_s < 0) return none2("the pool's lead time is not a whole number of seconds from 0 up");
+  if (!Number.isSafeInteger(teardown_s) || teardown_s < 0) return none2("the pool's teardown time is not a whole number of seconds from 0 up");
   const from = exactAt(secondsOf(intent_at, frame));
-  if (from.kind !== "exact") return none("the intent has no exact time");
+  if (from.kind !== "exact") return none2("the intent has no exact time");
   let end = secondsOf(sightings.ended_first, frame);
   if (end === null) {
     const collect3 = secondsOf(collect_at, frame);
@@ -22624,12 +23186,12 @@ function boundOf(intent_at, sightings, collect_at, vendor_end, step_s, machines,
   const lastWorking = secondsOf(sightings.working_last, frame);
   if (end !== null && lastWorking !== null && lastWorking > end) end = lastWorking;
   const to = exactAt(end);
-  if (to.kind !== "exact") return none("the span's end has no exact time");
-  if (vendor_run_s === null || !Number.isSafeInteger(vendor_run_s) || vendor_run_s < 0) return none(NO_VENDOR_TIMES);
+  if (to.kind !== "exact") return none2("the span's end has no exact time");
+  if (vendor_run_s === null || !Number.isSafeInteger(vendor_run_s) || vendor_run_s < 0) return none2(NO_VENDOR_TIMES);
   const span3 = spanOf(from, to);
   const base_span_s = instantSeconds(to.at) - instantSeconds(from.at) + 1;
   const span_s = base_span_s + teardown_s;
-  if (span3.kind !== "span" || base_span_s < vendor_run_s) return none(`the vendor's run time (${vendor_run_s} s) is longer than nuf's span (${base_span_s} s): nuf's clock moved`);
+  if (span3.kind !== "span" || base_span_s < vendor_run_s) return none2(`the vendor's run time (${vendor_run_s} s) is longer than nuf's span (${base_span_s} s): nuf's clock moved`);
   return { kind: "bound", minutes: Math.min(machines * Math.ceil(span_s / step_s) * step_s / 60, reservation_min) };
 }
 function chargeOf(judged, bound_min, reservation_min) {
@@ -22972,9 +23534,9 @@ function foldSpend(records, read2 = {}) {
       }
     } else if (r.event === "spend") {
       const slot3 = slotOf(r.job, attemptOf(r));
-      const standing = spent.get(slot3);
-      const raises = standing !== void 0 && r.raised_from !== void 0 && standing.not_sent !== void 0;
-      if (standing !== void 0 && !raises) {
+      const standing2 = spent.get(slot3);
+      const raises = standing2 !== void 0 && r.raised_from !== void 0 && standing2.not_sent !== void 0;
+      if (standing2 !== void 0 && !raises) {
         listed.push(cannot(`spend book: a second spend for ${named2(r.job, attemptOf(r))} (not counted: the first one stands)`));
         continue;
       }
@@ -22982,7 +23544,7 @@ function foldSpend(records, read2 = {}) {
       if (periods === null) listed.push(cannot(`spend book: the spend for ${named2(r.job, attemptOf(r))} has a time that is not a time (${JSON.stringify(r.at)}); it counts in every month and day`));
       if (raises) {
         listed.push(cannot(
-          `spend book: ALERT: a run was seen for ${named2(r.job, attemptOf(r))}, whose start was booked never sent (${standing.not_sent}); charged ${r.usd} USD for ${r.minutes} min (${basisOf(r)}) in place of the zero`
+          `spend book: ALERT: a run was seen for ${named2(r.job, attemptOf(r))}, whose start was booked never sent (${standing2.not_sent}); charged ${r.usd} USD for ${r.minutes} min (${basisOf(r)}) in place of the zero`
         ));
       }
       spent.set(slot3, {
@@ -23039,8 +23601,8 @@ function planReservation(input) {
   if (book.reserved.some(isOf(job.job, attempt)) || book.spent.some(isOf(job.job, attempt))) return cannot(`reserve: ${named2(job.job, attempt)} has a reservation or a spend already`);
   const money2 = measureSpend(book, policy.providers, input.now);
   if (money2.kind === "cannot") return cannot(`reserve: ${money2.why}`);
-  const fresh4 = { ...input.measurements, spend: money2.spend };
-  const removed2 = survivors(job, policy, fresh4).removed.filter((r) => r.pool === pool.id);
+  const fresh5 = { ...input.measurements, spend: money2.spend };
+  const removed2 = survivors(job, policy, fresh5).removed.filter((r) => r.pool === pool.id);
   if (removed2.length > 0) return cannot(`reserve: ${pool.id} is removed now: ${removed2.map((r) => `${r.filter} (${r.why})`).join("; ")}`);
   const provider = policy.providers.find((p) => p.id === pool.provider);
   const unlimitedFree2 = provider?.billing_mode === "unlimited_free";
@@ -23105,8 +23667,8 @@ function planRaise(input) {
   const who = named2(input.job, input.attempt);
   if (input.basis !== "bound" && input.basis !== "reservation") return cannot(`spend: a raise of ${who} is a bound or the reservation, not ${input.basis}`);
   if (!Number.isFinite(input.minutes) || input.minutes < 0) return cannot(`spend: ${input.minutes} is not a number of minutes`);
-  const standing = foldSpend(input.records).spent.find(isOf(input.job, input.attempt));
-  if (standing?.not_sent === void 0) return nothing(`spend: ${who} has no zero of a start never sent to raise`);
+  const standing2 = foldSpend(input.records).spent.find(isOf(input.job, input.attempt));
+  if (standing2?.not_sent === void 0) return nothing(`spend: ${who} has no zero of a start never sent to raise`);
   const held = input.records.find((r) => r.event === "reserve" && r.job === input.job && attemptOf(r) === input.attempt);
   if (held === void 0 || held.event !== "reserve" || !(held.minutes > 0) || !isUsd(held.usd)) return cannot(`spend: ${who} has no reservation to count its raise with`);
   const product = input.minutes * (held.usd / held.minutes);
@@ -23122,7 +23684,7 @@ function planRaise(input) {
     basis: input.basis,
     ...input.span === void 0 ? {} : { span: input.span },
     note: input.note.slice(0, NOTE_MAX),
-    raised_from: standing.not_sent,
+    raised_from: standing2.not_sent,
     ...input.by === void 0 ? {} : { by: input.by }
   };
   return { kind: "yes", record: record7, releases: null, over_reserved_usd: usdOf(maxMicros(ZERO_MICROS, subMicros(microsOf(product), microsOf(held.usd)))) };
@@ -23197,6 +23759,17 @@ function candidateAccounts(request, policy, measurements, unfit = []) {
   return [...new Set(fit.pools.filter((p) => kept2.includes(p.id)).map((p) => p.provider))].sort();
 }
 var NEVER = /* @__PURE__ */ new Set(["size", "image", "limit", "capability", "no-lease", "platform", "another-account", "cannot-judge"]);
+var UNFIT_FOR_JOB = /* @__PURE__ */ new Set([...NEVER, "clearance"]);
+var SAME_POOL_ATTEMPTS = 2;
+function samePoolRetry(job, policy, failed3, barred) {
+  if (!requiresFree(job.requires) || failed3.length === 0) return null;
+  const filters = FILTERS.filter((f) => UNFIT_FOR_JOB.has(f.name));
+  const could = survivors({ ...job, tried: [] }, policy, { usual_minutes: [], spend: [] }, filters).kept.filter((p) => !barred.has(p));
+  const only = could.length === 1 ? could[0] : null;
+  if (only === null) return null;
+  const times = failed3.filter((p) => p === only).length;
+  return times > 0 && times < SAME_POOL_ATTEMPTS ? only : null;
+}
 function placement(input) {
   const { asked: asked2, rules } = input;
   const ruleGaps = rulesGaps(rules);
@@ -23638,7 +24211,7 @@ function recordLines(now2, records) {
 }
 
 // src/core/ledger-fold.ts
-var FOLD_VERSION = 7;
+var FOLD_VERSION = 9;
 var slot2 = (job, attempt) => `${job}\0${attempt}`;
 var emptyCarry = () => ({
   position: 0,
@@ -23752,8 +24325,8 @@ function viewOf(c, machine, bases) {
   const state = finishJobs(c.jobs, frameOfCarry(c, machine));
   if (bases !== void 0) {
     const tail2 = c.jobs.runs;
-    let merged = null;
-    Object.defineProperty(state, "runs", { enumerable: true, get: () => merged ??= mergeWindows(bases.runs(), tail2, state.frame) });
+    let merged2 = null;
+    Object.defineProperty(state, "runs", { enumerable: true, get: () => merged2 ??= mergeWindows(bases.runs(), tail2, state.frame) });
   }
   let money2 = bases === void 0 ? c.money : null;
   const moneyOf2 = () => money2 ??= [...bases.money(), ...c.money];
@@ -24454,8 +25027,8 @@ function setAside(ledgerDir2, names, day) {
 function snapshotDue(folder, now2) {
   const dir = join20(stateOf(folder), "ledger");
   const lines6 = [];
-  const verified = verifyDaily(dir, now2);
-  if (verified.kind === "cannot") lines6.push(`day snapshot: ${verified.why}`);
+  const verified2 = verifyDaily(dir, now2);
+  if (verified2.kind === "cannot") lines6.push(`day snapshot: ${verified2.why}`);
   const ensured = ensureCheckpoint(dir);
   if (typeof ensured !== "string") lines6.push(`day snapshot not written: ${ensured.why}`);
   else if (ensured !== "none") pruneCheckpoints(dir);
@@ -24587,21 +25160,21 @@ async function withFlock(lockFile, run3, waitSeconds = 20) {
     let said = "";
     let gone = false;
     const exited = new Promise(
-      (resolve8) => holder.once("close", () => {
+      (resolve9) => holder.once("close", () => {
         gone = true;
-        resolve8();
+        resolve9();
       })
     );
     holder.once("exit", () => {
       gone = true;
     });
-    const got = await new Promise((resolve8) => {
-      holder.once("error", (error) => resolve8({ ok: false, why: `cannot run ${PERL} to take the flock: ${error.message}` }));
+    const got = await new Promise((resolve9) => {
+      holder.once("error", (error) => resolve9({ ok: false, why: `cannot run ${PERL} to take the flock: ${error.message}` }));
       stdout.on("data", (chunk) => {
         said += chunk.toString("utf8");
-        if (said.includes("\n")) resolve8(said.startsWith("locked\n") ? { ok: true } : { ok: false, why: `the lock on ${lockFile} was not taken: ${said.trim()}` });
+        if (said.includes("\n")) resolve9(said.startsWith("locked\n") ? { ok: true } : { ok: false, why: `the lock on ${lockFile} was not taken: ${said.trim()}` });
       });
-      holder.once("close", () => resolve8({ ok: false, why: `the lock on ${lockFile} was not taken: ${said.trim() || "perl ended"}` }));
+      holder.once("close", () => resolve9({ ok: false, why: `the lock on ${lockFile} was not taken: ${said.trim() || "perl ended"}` }));
     });
     if (!got.ok) {
       stdin.destroy();
@@ -24611,14 +25184,14 @@ async function withFlock(lockFile, run3, waitSeconds = 20) {
     }
     const held = {
       pid: holder.pid ?? 0,
-      alive: () => new Promise((resolve8) => {
-        if (gone) return resolve8(false);
+      alive: () => new Promise((resolve9) => {
+        if (gone) return resolve9(false);
         const mark = said.length;
         const finish3 = (answer3) => {
           clearTimeout(timer);
           stdout.off("data", onData);
           holder.off("close", onClose);
-          resolve8(answer3);
+          resolve9(answer3);
         };
         const onData = () => {
           if (said.slice(mark).includes("alive\n")) finish3(true);
@@ -24709,14 +25282,14 @@ async function appendUnderLock(deps, plan) {
         const sums = new Map(planned.seal.map((s) => [s.day, s.text]));
         sealCheckpoint(ledger3, segments.map((s) => sums.has(s.day) ? { ...s, sum: sums.get(s.day) } : s), deps.beforeSnapshot);
       }
-      const kindOf = (line2) => {
+      const kindOf2 = (line2) => {
         try {
           return JSON.parse(line2)?.event;
         } catch {
           return void 0;
         }
       };
-      const ids = planned.append === null ? [] : planned.append.split("\n").filter((l) => l !== "" && kindOf(l) !== "clock-utc").map(actIdOfLine);
+      const ids = planned.append === null ? [] : planned.append.split("\n").filter((l) => l !== "" && kindOf2(l) !== "clock-utc").map(actIdOfLine);
       return { kind: "yes", at: at3, day: today, sealed: sealed2, appended: planned.append !== null, ids };
     });
     return locked.ok ? locked.value : cannot(`cannot judge: ${locked.why}`);
@@ -24736,10 +25309,11 @@ function viewIn(dir, machine) {
   return { kind: "yes", state: read2.view.state, view: read2.view, bad: read2.bad };
 }
 function wholeIn(dir, machine) {
-  const read2 = readRecords(dir);
+  const read2 = readLedger(dir, "counted");
   if (read2.kind === "cannot") return read2;
   const view = viewOf(foldCarry(read2.records), machine);
-  return { kind: "yes", state: view.state, view, records: read2.records, bad: read2.bad };
+  const asStrict = read2.problems.length === 0 && !read2.unwritten;
+  return { kind: "yes", state: view.state, view, records: read2.records, bad: badOf(read2.problems), asStrict };
 }
 function readJobView(folder) {
   return viewIn(ledgerDir(folder), readerMachine(folder));
@@ -24781,8 +25355,8 @@ function appendWhen(deps, decide3) {
 }
 
 // src/acts/job-run.ts
-import { mkdirSync as mkdirSync11, readdirSync as readdirSync12, readFileSync as readFileSync14, renameSync as renameSync10, rmSync as rmSync8, writeFileSync as writeFileSync11 } from "node:fs";
-import { join as join28 } from "node:path";
+import { mkdirSync as mkdirSync12, readdirSync as readdirSync13, readFileSync as readFileSync14, renameSync as renameSync11, rmSync as rmSync9, writeFileSync as writeFileSync11 } from "node:fs";
+import { join as join29 } from "node:path";
 
 // src/core/fault-text.ts
 var FAULT_TEXT_MAX = 240;
@@ -24795,7 +25369,7 @@ var NAMED = /\b(password|passwd|secret|token|api[_-]?key|access[_-]?key|auth|aut
 var OPAQUE = /\b[A-Za-z0-9_\-+=]{32,}\b/g;
 var CONTROL = /[\u0000-\u001f\u007f]+/g;
 function cleanFaultText(text5) {
-  const cleaned = text5.replace(CONTROL, " ").replace(SCHEMED, "<address>").replace(USER_AT_HOST, "<address>").replace(SCP_LIKE, "<address>").replace(PREFIXED, "<credential>").replace(HEADER, "<credential>").replace(NAMED, (_m, key, sep6) => `${key}${sep6}<credential>`).replace(OPAQUE, "<credential>").replace(/\s+/g, " ").trim();
+  const cleaned = text5.replace(CONTROL, " ").replace(SCHEMED, "<address>").replace(USER_AT_HOST, "<address>").replace(SCP_LIKE, "<address>").replace(PREFIXED, "<credential>").replace(HEADER, "<credential>").replace(NAMED, (_m, key, sep7) => `${key}${sep7}<credential>`).replace(OPAQUE, "<credential>").replace(/\s+/g, " ").trim();
   return cleaned.length <= FAULT_TEXT_MAX ? cleaned : `${cleaned.slice(0, FAULT_TEXT_MAX - 1)}\u2026`;
 }
 
@@ -24970,9 +25544,9 @@ function listFollowerEntries(dir) {
 }
 function registerFollower(home, job, world2, onBeforeRename) {
   if (!isId(job)) throw new Error(`the follower of ${JSON.stringify(job)}: not a plain job id`);
-  const jobDir = join23(home, "jobs", job);
-  const dir = join23(jobDir, "followers");
-  mkdirSync6(jobDir, { recursive: true });
+  const jobDir2 = join23(home, "jobs", job);
+  const dir = join23(jobDir2, "followers");
+  mkdirSync6(jobDir2, { recursive: true });
   try {
     if (!lstatSync12(dir).isDirectory()) throw new Error(`the followers folder of ${job} is not a directory`);
   } catch (e2) {
@@ -25267,16 +25841,16 @@ function meterCacheIn(state) {
 // src/core/placement/accounts.ts
 var BUT_BUDGET = FILTERS.filter((f) => f.name !== "budget");
 function accountsFor(job, policy) {
-  const none = { spent_usd: 0, reserved_usd: 0 };
-  const measurements = { usual_minutes: [], spend: policy.providers.map((p) => ({ provider: p.id, month: none, today: none })) };
+  const none2 = { spent_usd: 0, reserved_usd: 0 };
+  const measurements = { usual_minutes: [], spend: policy.providers.map((p) => ({ provider: p.id, month: none2, today: none2 })) };
   const kept2 = new Set(survivors(job, policy, measurements, BUT_BUDGET).kept);
   const named3 = new Set(policy.pools.filter((p) => kept2.has(p.id)).map((p) => p.provider));
   return policy.providers.filter((p) => p.billing_mode !== "unlimited_free" && named3.has(p.id)).map((p) => p.id);
 }
 
 // src/acts/orchestrator.ts
-import { mkdirSync as mkdirSync9, readFileSync as readFileSync13, renameSync as renameSync8, rmSync as rmSync6, writeFileSync as writeFileSync9 } from "node:fs";
-import { join as join26 } from "node:path";
+import { mkdirSync as mkdirSync10, readFileSync as readFileSync13, renameSync as renameSync9, rmSync as rmSync7, writeFileSync as writeFileSync9 } from "node:fs";
+import { join as join27 } from "node:path";
 
 // src/core/run-folder.ts
 var RUN_FILES = {
@@ -25401,7 +25975,7 @@ function localPlanOf(order, attempt) {
   };
 }
 var localPlanText = (plan) => canonicalJson(plan);
-var localPlanDigest = (plan, sha2565) => sha2565(localPlanText(plan));
+var localPlanDigest = (plan, sha2566) => sha2566(localPlanText(plan));
 var localPins = (plan, digest2) => ({
   attempt: plan.attempt,
   plan: digest2,
@@ -25589,8 +26163,8 @@ function gateLedgerOf(deps, relay, provider) {
     owe: async (pools, why2) => {
       const w = await appendWhen(deps, (_state, context) => {
         const owed = new Set(gateDebtsOf(context.records, relay).map((d2) => d2.pool));
-        const fresh4 = [...new Set(pools)].filter((p) => !owed.has(p));
-        return { record: fresh4.length === 0 ? null : fresh4.map((p) => gateOwedRecord(relay, p, "owed", why2)), value: fresh4.length };
+        const fresh5 = [...new Set(pools)].filter((p) => !owed.has(p));
+        return { record: fresh5.length === 0 ? null : fresh5.map((p) => gateOwedRecord(relay, p, "owed", why2)), value: fresh5.length };
       });
       if (w.kind === "cannot") throw new Error(w.why);
     },
@@ -26046,6 +26620,459 @@ function openQuarantine(home, tag2) {
   };
 }
 
+// src/adapters/artifact-store.ts
+import { createHash as createHash11 } from "node:crypto";
+import { closeSync as closeSync6, constants as constants7, lstatSync as lstatSync15, mkdirSync as mkdirSync9, mkdtempSync as mkdtempSync2, openSync as openSync6, readdirSync as readdirSync11, realpathSync as realpathSync8, renameSync as renameSync8, rmSync as rmSync6, utimesSync, writeSync as writeSync2 } from "node:fs";
+import { basename as basename8, dirname as dirname9, join as join26, sep as sep4 } from "node:path";
+
+// src/adapters/zip.ts
+import { crc32 as crc322, createInflateRaw } from "node:zlib";
+var refuse2 = (code, why2) => ({ kind: "no", why: why2, code });
+var HELD_BUFFER_BYTES = 64 * 1024;
+var INFLATE_BUDGET_BYTES = 64 * 1024 * 1024;
+var END_SIG = 101010256;
+var END_SIZE = 22;
+var MAX_COMMENT = 65535;
+var ZIP64_LOCATOR_SIG = 117853008;
+var DIR_SIG = 33639248;
+var DIR_SIZE = 46;
+var LOCAL_SIG = 67324752;
+var LOCAL_SIZE = 30;
+var U16_FULL = 65535;
+var U32_FULL = 4294967295;
+var FLAG_ENCRYPTED = 1;
+var FLAG_STRONG_ENCRYPTION = 64;
+var FLAG_UTF8 = 2048;
+var FLAG_DIRECTORY_ENCRYPTED = 8192;
+var METHOD_STORED = 0;
+var METHOD_DEFLATED = 8;
+var METHOD_AES = 99;
+async function readEntries(bytes, want, budget_bytes = INFLATE_BUDGET_BYTES) {
+  if (!Number.isSafeInteger(budget_bytes) || budget_bytes < 0) throw new RangeError("the inflate budget is not a whole number of bytes");
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const listed = directory(b);
+  if (!Array.isArray(listed)) return listed;
+  const entries = [];
+  let peak = 0;
+  let left = budget_bytes;
+  for (const e2 of listed) {
+    if (e2.name.endsWith("/")) continue;
+    const w = want(e2.name);
+    if (w === null) continue;
+    if (!Number.isSafeInteger(w.max_bytes) || w.max_bytes < 0) throw new RangeError(`the limit for ${e2.name} is not a whole number of bytes`);
+    const read2 = await readOne(b, e2, w, left);
+    if ("kind" in read2) return read2;
+    entries.push({ name: e2.name, bytes: read2.bytes, cut: read2.cut });
+    peak = Math.max(peak, read2.peak);
+    left -= read2.inflated;
+  }
+  return { kind: "entries", entries, peak_held_bytes: peak };
+}
+async function readOne(b, e2, w, left) {
+  const packed = b.subarray(e2.data, e2.data + e2.packed);
+  if (e2.method === METHOD_STORED) {
+    if (e2.packed !== e2.size) return refuse2("size-mismatch", `${e2.name}: a stored entry whose two sizes disagree`);
+    if (crc322(packed) !== e2.crc) return refuse2("bad-checksum", `${e2.name}: its checksum is wrong`);
+    const cut = packed.length > w.max_bytes;
+    const kept2 = !cut ? packed : w.keep === "head" ? packed.subarray(0, w.max_bytes) : packed.subarray(packed.length - w.max_bytes);
+    return { bytes: Buffer.from(kept2), cut, peak: kept2.length, inflated: 0 };
+  }
+  if (e2.method === METHOD_DEFLATED) return inflateHeld(packed, e2, w, left);
+  return refuse2("unsupported-method", `${e2.name}: stored with method ${e2.method}, which is not read`);
+}
+function inflateHeld(packed, e2, w, left) {
+  return new Promise((resolve9) => {
+    const z = createInflateRaw({ chunkSize: HELD_BUFFER_BYTES });
+    const held = [];
+    let heldBytes = 0;
+    let total2 = 0;
+    let peak = 0;
+    let crc = 0;
+    let done = false;
+    const finish3 = (r) => {
+      if (done) return;
+      done = true;
+      z.removeAllListeners("data");
+      z.on("error", () => void 0);
+      z.destroy();
+      resolve9(r);
+    };
+    z.on("data", (chunk) => {
+      if (done) return;
+      total2 += chunk.length;
+      if (total2 > e2.size) return finish3(refuse2("inflate-over-size", `${e2.name}: it inflates past its declared size`));
+      if (total2 > left) return finish3(refuse2("inflate-budget", `${e2.name}: the read inflates past its budget of ${left} bytes left`));
+      crc = crc322(chunk, crc);
+      peak = Math.max(peak, heldBytes + chunk.length);
+      if (w.keep === "head") {
+        const room = w.max_bytes - heldBytes;
+        if (room > 0) {
+          const kept2 = Buffer.from(chunk.subarray(0, room));
+          held.push(kept2);
+          heldBytes += kept2.length;
+        }
+        if (total2 > w.max_bytes) finish3({ bytes: Buffer.concat(held, heldBytes), cut: true, peak, inflated: total2 });
+        return;
+      }
+      held.push(Buffer.from(chunk));
+      heldBytes += chunk.length;
+      while (heldBytes > w.max_bytes) {
+        const first2 = held[0];
+        const over = heldBytes - w.max_bytes;
+        if (first2.length <= over) {
+          held.shift();
+          heldBytes -= first2.length;
+        } else {
+          held[0] = Buffer.from(first2.subarray(over));
+          heldBytes -= over;
+        }
+      }
+    });
+    z.on("end", () => {
+      if (total2 !== e2.size) return finish3(refuse2("size-mismatch", `${e2.name}: it inflates to a size other than the declared one`));
+      if (crc !== e2.crc) return finish3(refuse2("bad-checksum", `${e2.name}: its checksum is wrong`));
+      if (z.bytesWritten !== packed.length) return finish3(refuse2("trailing-bytes", `${e2.name}: bytes follow the end of its deflated data`));
+      finish3({ bytes: Buffer.concat(held, heldBytes), cut: total2 > w.max_bytes, peak, inflated: total2 });
+    });
+    z.on("error", () => finish3(refuse2("inflate-failed", `${e2.name}: its bytes do not inflate, or end early`)));
+    z.end(packed);
+  });
+}
+function directory(b) {
+  const end = endRecord(b);
+  if (end.kind === "no") return end;
+  const { count: count4, dirStart, dirEnd } = end;
+  const listed = [];
+  const names = /* @__PURE__ */ new Set();
+  let at3 = dirStart;
+  for (let i = 0; i < count4; i++) {
+    if (at3 + DIR_SIZE > dirEnd) return refuse2("truncated-directory", "the directory is truncated");
+    if (b.readUInt32LE(at3) !== DIR_SIG) return refuse2("bad-directory", "the directory holds a record that is not an entry");
+    const flags = b.readUInt16LE(at3 + 8);
+    const method = b.readUInt16LE(at3 + 10);
+    const crc = b.readUInt32LE(at3 + 16);
+    const packed = b.readUInt32LE(at3 + 20);
+    const size = b.readUInt32LE(at3 + 24);
+    const nameLength = b.readUInt16LE(at3 + 28);
+    const next = at3 + DIR_SIZE + nameLength + b.readUInt16LE(at3 + 30) + b.readUInt16LE(at3 + 32);
+    const disk = b.readUInt16LE(at3 + 34);
+    const start = b.readUInt32LE(at3 + 42);
+    if (next > dirEnd) return refuse2("truncated-directory", "the directory is truncated");
+    if (encrypted(flags, method)) return refuse2("encrypted", "the archive holds an encrypted entry");
+    if (disk !== 0) return refuse2("multi-disk", "the archive spans more than one disk");
+    if (packed === U32_FULL || size === U32_FULL || start === U32_FULL) return refuse2("zip64", "the archive is ZIP64 or at the 32-bit limits");
+    const rawName = b.subarray(at3 + DIR_SIZE, at3 + DIR_SIZE + nameLength);
+    const name = decodeName(rawName, flags);
+    if (name === null) return refuse2("bad-entry-name", "an entry name is not UTF-8");
+    const bad3 = nameRefusal(name);
+    if (bad3 !== null) return refuse2("bad-entry-name", bad3);
+    if (names.has(name)) return refuse2("duplicate-entry", "an entry name is given twice");
+    names.add(name);
+    const local2 = localData(b, start, dirStart, rawName);
+    if (typeof local2 !== "number") return refuse2(local2.code, `${name}: ${local2.why}`);
+    if (local2 + packed > dirStart) return refuse2("entry-outside-archive", `${name}: its bytes run past the archive's entries into the directory or outside the file`);
+    listed.push({ name, method, crc, packed, size, start, data: local2 });
+    at3 = next;
+  }
+  if (at3 !== dirEnd) return refuse2("bad-directory", "the directory's size does not match its entries");
+  const spans = [...listed].sort((x, y) => x.start - y.start);
+  for (let i = 1; i < spans.length; i++) {
+    const prev = spans[i - 1];
+    if (spans[i].start < prev.data + prev.packed) return refuse2("overlapping-entries", "two entries' bytes overlap");
+  }
+  return listed;
+}
+function endRecord(b) {
+  if (b.length < END_SIZE) return refuse2("short-archive", "the archive is too short to hold a directory");
+  const lowest2 = Math.max(0, b.length - END_SIZE - MAX_COMMENT);
+  for (let at3 = b.length - END_SIZE; at3 >= lowest2; at3--) {
+    if (b.readUInt32LE(at3) !== END_SIG || at3 + END_SIZE + b.readUInt16LE(at3 + 20) !== b.length) continue;
+    const disk = b.readUInt16LE(at3 + 4);
+    const dirDisk = b.readUInt16LE(at3 + 6);
+    const here2 = b.readUInt16LE(at3 + 8);
+    const count4 = b.readUInt16LE(at3 + 10);
+    const dirSize = b.readUInt32LE(at3 + 12);
+    const dirStart = b.readUInt32LE(at3 + 16);
+    if (at3 >= 20 && b.readUInt32LE(at3 - 20) === ZIP64_LOCATOR_SIG || here2 === U16_FULL || count4 === U16_FULL || dirSize === U32_FULL || dirStart === U32_FULL) {
+      return refuse2("zip64", "the archive is ZIP64 or at the 32-bit limits");
+    }
+    if (disk !== 0 || dirDisk !== 0 || here2 !== count4) return refuse2("multi-disk", "the archive spans more than one disk");
+    if (dirStart + dirSize > at3) return refuse2("bad-directory", "the directory points outside the archive");
+    return { count: count4, dirStart, dirEnd: dirStart + dirSize };
+  }
+  return refuse2("no-end-record", "the archive has no end of directory record");
+}
+function localData(b, start, dirStart, rawName) {
+  if (start + LOCAL_SIZE > dirStart) return refuse2("entry-outside-archive", "its local header is outside the archive's entries");
+  if (b.readUInt32LE(start) !== LOCAL_SIG) return refuse2("bad-local-header", "its local header is missing");
+  if (encrypted(b.readUInt16LE(start + 6), b.readUInt16LE(start + 8))) return refuse2("encrypted", "its local header says it is encrypted");
+  const nameLength = b.readUInt16LE(start + 26);
+  const data2 = start + LOCAL_SIZE + nameLength + b.readUInt16LE(start + 28);
+  if (data2 > dirStart) return refuse2("entry-outside-archive", "its local header is outside the archive's entries");
+  if (!b.subarray(start + LOCAL_SIZE, start + LOCAL_SIZE + nameLength).equals(rawName)) return refuse2("bad-local-header", "its local header names another entry");
+  return data2;
+}
+var encrypted = (flags, method) => (flags & (FLAG_ENCRYPTED | FLAG_STRONG_ENCRYPTION | FLAG_DIRECTORY_ENCRYPTED)) !== 0 || method === METHOD_AES;
+var UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+function decodeName(raw, flags) {
+  if ((flags & FLAG_UTF8) === 0) return raw.every((c) => c < 128) ? raw.toString("latin1") : null;
+  try {
+    return UTF8.decode(raw);
+  } catch {
+    return null;
+  }
+}
+function nameRefusal(name) {
+  if (name === "") return "an entry has no name";
+  if (name.includes("\0") || name.includes("\\")) return "an entry name holds a backslash or a NUL";
+  if (name.startsWith("/") || /^[A-Za-z]:/.test(name)) return "an entry name is absolute";
+  const segments = (name.endsWith("/") ? name.slice(0, -1) : name).split("/");
+  if (segments.includes("..")) return "an entry name has a .. segment";
+  if (segments.some((s) => s === "" || s === ".")) return "an entry name has an empty or . segment";
+  return null;
+}
+
+// src/adapters/artifact-store.ts
+var ARTIFACTS_DIR = "artifacts";
+var MANIFEST_FILE = ".manifest.json";
+var NEW_PREFIX = ".new-";
+var KEEP_DAYS = 7;
+var KEEP_BYTES = 500 * 1024 * 1024;
+var DAY_MS = 24 * 60 * 60 * 1e3;
+var O_NOFOLLOW2 = constants7.O_NOFOLLOW ?? 0;
+var sha256 = (bytes) => createHash11("sha256").update(bytes).digest("hex");
+var codec = {
+  decode: (bytes) => {
+    try {
+      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch {
+      return null;
+    }
+  },
+  encode: (text5) => new TextEncoder().encode(text5)
+};
+var isPlainDir2 = (path) => {
+  try {
+    return lstatSync15(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
+function ensureDir2(path, mode = 448) {
+  try {
+    mkdirSync9(path, { mode });
+  } catch (e2) {
+    if (e2.code !== "EEXIST" || !isPlainDir2(path)) throw e2;
+  }
+}
+function writeNew(root, path, bytes) {
+  const segments = path.split("/");
+  let at3 = root;
+  for (const s of segments.slice(0, -1)) ensureDir2(at3 = join26(at3, s));
+  const fd = openSync6(join26(at3, segments.at(-1)), constants7.O_WRONLY | constants7.O_CREAT | constants7.O_EXCL | O_NOFOLLOW2, 384);
+  try {
+    for (let off = 0; off < bytes.length; ) off += writeSync2(fd, bytes, off, bytes.length - off);
+  } finally {
+    closeSync6(fd);
+  }
+}
+var jobDir = (home, job) => join26(home, ARTIFACTS_DIR, job);
+var none = (fault, rejected2 = 0) => ({ count: 0, total_bytes: 0, rejected: rejected2, fault });
+async function verified(given, steps) {
+  if (given.manifest === null || given.pack === null) return "none-came";
+  let theirs = null;
+  if (given.manifest.length <= RETURNS_MANIFEST_MAX) {
+    try {
+      theirs = readManifest(JSON.parse(codec.decode(given.manifest) ?? ""));
+    } catch {
+      theirs = null;
+    }
+  }
+  if (theirs === null || theirs.job !== given.job || theirs.attempt !== given.attempt) return "manifest";
+  if (given.pack.length > packLimit(steps)) return "archive";
+  const limitOf3 = new Map(steps.map((s) => [s.step, s.limits.max_file_bytes]));
+  const listed = new Map(theirs.files.map((f) => [`${f.step}/${f.path}`, f]));
+  const gate = new ReturnsGate(steps, codec);
+  const budget = RETURNS_CORE.max_total_mb * 1024 * 1024 + listed.size * HELD_BUFFER_BYTES;
+  const read2 = await readEntries(given.pack, (name) => {
+    const f = listed.get(name);
+    if (f !== void 0) return { max_bytes: limitOf3.get(f.step) ?? 0, keep: "head" };
+    const slash = name.indexOf("/");
+    const step = name.slice(0, Math.max(slash, 0));
+    gate.refuse(isId(step) ? step : "unnamed", name.slice(slash + 1), "not-listed");
+    return null;
+  }, budget);
+  if (read2.kind !== "entries") return "archive";
+  const got = new Map(read2.entries.map((e2) => [e2.name, e2]));
+  for (const f of listed.values()) {
+    const e2 = got.get(`${f.step}/${f.path}`);
+    if (!limitOf3.has(f.step)) gate.refuse(f.step, f.path, "not-listed");
+    else if (e2 === void 0) gate.refuse(f.step, f.path, "missing");
+    else if (e2.cut) gate.refuse(f.step, f.path, "file-too-large");
+    else if (e2.bytes.length !== f.bytes || sha256(e2.bytes) !== f.sha256) gate.refuse(f.step, f.path, "differs");
+    else gate.offer(f.step, f.path, e2.bytes);
+  }
+  return { gate, theirs };
+}
+async function keepReturned(home, given, steps, now_ms = Date.now()) {
+  let fresh5 = null;
+  try {
+    const v = await verified(given, steps);
+    if (typeof v === "string") return none(v);
+    const mine = manifestOf(given.job, given.attempt, v.gate, sha256);
+    const manifest = {
+      ...mine,
+      rejected: [...v.theirs.rejected, ...mine.rejected].slice(0, REFUSED_NAMED_MAX),
+      rejected_count: v.theirs.rejected_count + mine.rejected_count
+    };
+    const text5 = codec.encode(`${JSON.stringify(manifest, null, 2)}
+`);
+    const summary = {
+      count: manifest.files.length,
+      total_bytes: manifest.files.reduce((n3, f) => n3 + f.bytes, 0),
+      rejected: manifest.rejected_count,
+      manifest_sha256: sha256(text5)
+    };
+    const root = join26(home, ARTIFACTS_DIR);
+    mkdirSync9(home, { recursive: true });
+    ensureDir2(root);
+    if ((readKept(home, given.job)?.manifest.attempt ?? 0) > given.attempt) return summary;
+    fresh5 = mkdtempSync2(join26(root, NEW_PREFIX));
+    for (const f of v.gate.taken) writeNew(fresh5, `${f.step}/${f.path}`, f.bytes);
+    writeNew(fresh5, MANIFEST_FILE, text5);
+    const at3 = new Date(now_ms);
+    utimesSync(join26(fresh5, MANIFEST_FILE), at3, at3);
+    utimesSync(fresh5, at3, at3);
+    rmSync6(jobDir(home, given.job), { recursive: true, force: true });
+    renameSync8(fresh5, jobDir(home, given.job));
+    fresh5 = null;
+    sweepArtifacts(home, now_ms, given.job);
+    return summary;
+  } catch {
+    return none("not-stored");
+  } finally {
+    if (fresh5 !== null) rmSync6(fresh5, { recursive: true, force: true });
+  }
+}
+function readKept(home, job) {
+  if (!isId(job) || !isPlainDir2(join26(home, ARTIFACTS_DIR)) || !isPlainDir2(jobDir(home, job))) return null;
+  const file = join26(jobDir(home, job), MANIFEST_FILE);
+  const manifest = readManifest(readJsonBounded(file, 4 * RETURNS_MANIFEST_MAX));
+  if (manifest === null || manifest.job !== job) return null;
+  try {
+    return { manifest, kept_ms: lstatSync15(file).mtimeMs };
+  } catch {
+    return null;
+  }
+}
+function sweepArtifacts(home, now_ms = Date.now(), keep) {
+  const root = join26(home, ARTIFACTS_DIR);
+  if (!isPlainDir2(root)) return [];
+  const removed2 = [];
+  const drop = (name) => {
+    rmSync6(join26(root, name), { recursive: true, force: true });
+    if (!name.startsWith(".")) removed2.push(name);
+  };
+  const held = [];
+  for (const name of readdirSync11(root).sort()) {
+    let used_ms;
+    try {
+      used_ms = lstatSync15(join26(root, name)).mtimeMs;
+    } catch {
+      continue;
+    }
+    if (name.startsWith(NEW_PREFIX)) {
+      if (now_ms - used_ms > DAY_MS) drop(name);
+      continue;
+    }
+    const kept2 = readKept(home, name);
+    if (kept2 === null || now_ms - kept2.kept_ms > KEEP_DAYS * DAY_MS && name !== keep) drop(name);
+    else held.push({ job: name, bytes: kept2.manifest.files.reduce((n3, f) => n3 + f.bytes, 0), used_ms });
+  }
+  let total2 = held.reduce((n3, h) => n3 + h.bytes, 0);
+  for (const h of held.sort((a, b) => a.used_ms - b.used_ms)) {
+    if (total2 <= KEEP_BYTES) break;
+    if (h.job === keep) continue;
+    drop(h.job);
+    total2 -= h.bytes;
+  }
+  return removed2;
+}
+var refuse3 = (why2) => ({ kind: "no", why: why2 });
+function realPlace(path) {
+  const rest = [];
+  for (let at3 = path; ; at3 = dirname9(at3)) {
+    try {
+      const real4 = realpathSync8(at3);
+      return isPlainDir2(real4) ? join26(real4, ...rest) : null;
+    } catch (e2) {
+      if (e2.code !== "ENOENT" || dirname9(at3) === at3) return null;
+      try {
+        lstatSync15(at3);
+        return null;
+      } catch {
+        rest.unshift(basename8(at3));
+      }
+    }
+  }
+}
+var inside2 = (root, path) => path === root || path.startsWith(root.endsWith(sep4) ? root : `${root}${sep4}`);
+function standing(path) {
+  try {
+    return lstatSync15(path).isDirectory() ? "folder" : "other";
+  } catch (e2) {
+    if (e2.code === "ENOENT") return "none";
+    throw e2;
+  }
+}
+function placeOf(root, path, bytes) {
+  const segments = path.split("/");
+  let at3 = root;
+  for (const s of segments.slice(0, -1)) {
+    const way = standing(at3 = join26(at3, s));
+    if (way !== "folder") return way === "none" ? "new" : "taken";
+  }
+  const file = join26(at3, segments.at(-1));
+  if (standing(file) === "none") return "new";
+  const there = readBounded(file, bytes.length);
+  return there !== null && !there.cut && sha256(there.bytes) === sha256(bytes) ? "same" : "taken";
+}
+var TAKEN = "a file of another content, or something that is no plain folder, is already there under one of their names";
+function copyKept(home, job, dest, roots, now_ms = Date.now()) {
+  const kept2 = readKept(home, job);
+  if (kept2 === null) return refuse3("no files of this job are kept here");
+  const to = realPlace(dest);
+  if (to === null) return refuse3("the folder to copy into is not a folder");
+  const root = roots.flatMap((r) => {
+    try {
+      return [realpathSync8(r)];
+    } catch {
+      return [];
+    }
+  }).find((r) => inside2(r, to));
+  if (root === void 0) return refuse3("the folder to copy into is outside the project and every adopted worktree root");
+  const under = to.slice(root.length).split(sep4).filter((s) => s !== "");
+  if (under.some((s) => s.toLowerCase() === ".git" || s.toLowerCase() === ".nuf")) return refuse3("the folder to copy into is inside a .git or .nuf folder");
+  const files = [];
+  for (const f of kept2.manifest.files) {
+    const read2 = isReturnPath(f.path) ? readBounded(join26(jobDir(home, job), f.step, f.path), f.bytes) : null;
+    if (read2 === null || read2.cut || read2.bytes.length !== f.bytes || sha256(read2.bytes) !== f.sha256) return refuse3("a kept file is not the one its manifest lists");
+    files.push({ path: `${f.step}/${f.path}`, bytes: read2.bytes });
+  }
+  try {
+    const places = files.map((f) => placeOf(root, [...under, f.path].join("/"), f.bytes));
+    if (places.includes("taken")) return refuse3(TAKEN);
+    let at3 = root;
+    for (const s of under) ensureDir2(at3 = join26(at3, s), 493);
+    for (const [i, f] of files.entries()) if (places[i] === "new") writeNew(to, f.path, f.bytes);
+    utimesSync(jobDir(home, job), new Date(now_ms), new Date(now_ms));
+  } catch (e2) {
+    const code = e2.code;
+    return refuse3(code === "EEXIST" ? TAKEN : `the files could not be written (${code ?? "error"})`);
+  }
+  return { kind: "yes", dir: to, files: files.length };
+}
+
 // src/acts/job-env-key.ts
 var NO_FILES = { shared: {}, platform: { section: null, env: {} } };
 function jobEnvFilesOf(deps, declaration) {
@@ -26158,8 +27185,8 @@ var StartNotTaken = class extends Error {
     this.reason = reason;
   }
 };
-var textOf = (e2) => e2 instanceof Error ? e2.message : String(e2);
-var foreignText = (e2) => plainText(textOf(e2));
+var textOf2 = (e2) => e2 instanceof Error ? e2.message : String(e2);
+var foreignText = (e2) => plainText(textOf2(e2));
 function vendorTimes(facts) {
   const read2 = (text5) => typeof text5 === "string" ? toInstant(text5) : null;
   const source = (v) => typeof v === "string" && VENDOR_TIME_SOURCES.includes(v) ? v : null;
@@ -26288,7 +27315,8 @@ function planOfRun(deps, job, pool, attempt, given) {
       args: [...s.args],
       limit_s: Math.min(s.limit_s, time_s),
       proves: s.proving,
-      ...s.privileged === true ? { privileged: true, env: { ...s.env ?? {} } } : {}
+      ...s.privileged === true ? { privileged: true, env: { ...s.env ?? {} } } : {},
+      ...s.returns === void 0 ? {} : { returns: s.returns }
     });
   }
   let resolvedPackages;
@@ -26311,8 +27339,7 @@ function planOfRun(deps, job, pool, attempt, given) {
         repos: verdict2.repos.map((r) => ({ repo: r.key, lockfile: r.lockfile }))
       };
       if (resolvedRuntime === void 0 && verdict2.repos[0] !== void 0) {
-        const rt = verdict2.repos[0].runtime;
-        resolvedRuntime = { node: rt.node, pnpm: rt.pnpm, ...rt.playwright_shell ? { playwright_shell: true } : {} };
+        resolvedRuntime = planRuntimeOf(verdict2.repos[0].runtime);
       }
     }
   }
@@ -26411,6 +27438,7 @@ function stagedPlanOf(deps, job, pool, attempt, relayPrivacy) {
   const tag2 = jobTag(job.id, attempt);
   const recorded = recordedRepositories(deps, job.id);
   const relay = relayOfPool(deps, pool);
+  const publish = job.stage_public_commit === true && channelOf(deps.data.pools, pool.channel)?.relay_visibility === "public";
   const folders = /* @__PURE__ */ new Map();
   const pins = [];
   for (const e2 of job.manifest.repos) {
@@ -26424,7 +27452,8 @@ function stagedPlanOf(deps, job, pool, attempt, relayPrivacy) {
       commit: e2.provenance.commit,
       privacy: hostPrivacyOf(deps, job, e2.repo),
       reachable: folder !== null && world2.reachable(folder, key, e2.provenance.commit),
-      base: rec?.base_branch ?? null
+      base: rec?.base_branch ?? null,
+      ...publish ? { stage_public: true } : {}
     });
   }
   const at3 = relay === null ? null : { key: relay.key, address: relayFetchAddress(relay.written, relay.key, mode), privacy: relayPrivacy };
@@ -26444,7 +27473,7 @@ function planFiles(deps, plan, digest2) {
   if (!linesHeld(plan, lines6.text, deps.sha256)) return cannot(`cannot judge: the plan of ${plan.tag} does not hold its line form's digest`);
   return { [PLAN_COMMIT_FILES.plan]: planText(plan), [PLAN_COMMIT_FILES.lines]: lines6.text, [PLAN_COMMIT_FILES.run]: deps.runScript.text };
 }
-var relayFile = (home, job) => join26(home, "jobs", job, "relay.json");
+var relayFile = (home, job) => join27(home, "jobs", job, "relay.json");
 function readRelayMarker(home, job) {
   try {
     const v = JSON.parse(readFileSync13(relayFile(home, job), "utf8"));
@@ -26455,10 +27484,10 @@ function readRelayMarker(home, job) {
   }
 }
 var relayHeld = (home, job) => readRelayMarker(home, job) !== null;
-var relayLeftFile = (home, job) => join26(home, "jobs", job, "relay-left.json");
+var relayLeftFile = (home, job) => join27(home, "jobs", job, "relay-left.json");
 function leaveRelay(home, job) {
   if (readRelayMarker(home, job) === null) return;
-  renameSync8(relayFile(home, job), relayLeftFile(home, job));
+  renameSync9(relayFile(home, job), relayLeftFile(home, job));
 }
 var relayLeft = (home, job) => {
   try {
@@ -26470,11 +27499,11 @@ var relayLeft = (home, job) => {
 };
 function addRelayMarker(home, job, address, refs) {
   const now2 = readRelayMarker(home, job) ?? [];
-  mkdirSync9(join26(home, "jobs", job), { recursive: true });
+  mkdirSync10(join27(home, "jobs", job), { recursive: true });
   const file = relayFile(home, job);
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
   writeFileSync9(temp, JSON.stringify([...now2, { address, refs: [...refs] }]));
-  renameSync8(temp, file);
+  renameSync9(temp, file);
 }
 async function releaseRelay(deps, home, job) {
   const marker = readRelayMarker(home, job);
@@ -26484,7 +27513,7 @@ async function releaseRelay(deps, home, job) {
     const gone = deps.relay.remove(m.address, m.refs);
     if (gone !== null) return `the refs of ${job} on the code relay are not removed: ${gone.why}`;
   }
-  rmSync6(relayFile(home, job), { force: true });
+  rmSync7(relayFile(home, job), { force: true });
   return null;
 }
 async function sweepRelay(deps) {
@@ -26531,19 +27560,19 @@ function relayPushes(s, files, planRef) {
   writes3.push({ kind: "plan", files, ref: planRef });
   return writes3;
 }
-var attemptDir = (home, job, attempt) => join26(home, "jobs", job, String(attempt));
+var attemptDir = (home, job, attempt) => join27(home, "jobs", job, String(attempt));
 function keepPlan(home, plan, record7) {
   const dir = attemptDir(home, plan.job, plan.attempt);
-  mkdirSync9(dir, { recursive: true });
-  writeFileSync9(join26(dir, "plan.json"), planText(plan));
-  writeFileSync9(join26(dir, "plan-record.json"), JSON.stringify(record7));
+  mkdirSync10(dir, { recursive: true });
+  writeFileSync9(join27(dir, "plan.json"), planText(plan));
+  writeFileSync9(join27(dir, "plan-record.json"), JSON.stringify(record7));
 }
-function readKeptPlan(home, job, attempt, sha2565, mode) {
+function readKeptPlan(home, job, attempt, sha2566, mode) {
   let planValue;
   let v;
   try {
-    planValue = JSON.parse(readFileSync13(join26(attemptDir(home, job, attempt), "plan.json"), "utf8"));
-    v = JSON.parse(readFileSync13(join26(attemptDir(home, job, attempt), "plan-record.json"), "utf8"));
+    planValue = JSON.parse(readFileSync13(join27(attemptDir(home, job, attempt), "plan.json"), "utf8"));
+    v = JSON.parse(readFileSync13(join27(attemptDir(home, job, attempt), "plan-record.json"), "utf8"));
   } catch {
     return null;
   }
@@ -26554,7 +27583,7 @@ function readKeptPlan(home, job, attempt, sha2565, mode) {
   if (typeof separation !== "string" || !SEPARATION_CLASSES.includes(separation)) return null;
   const repos = v["repos"];
   if (!isPlainObject(repos) || !Object.values(repos).every((r) => typeof r === "string")) return null;
-  if (planDigest(read2.plan, sha2565) !== v["plan"] || read2.plan.run_script !== v["run_script"]) return null;
+  if (planDigest(read2.plan, sha2566) !== v["plan"] || read2.plan.run_script !== v["run_script"]) return null;
   const drop = v["privilege_drop"];
   if (drop !== void 0 && typeof drop !== "boolean") return null;
   return {
@@ -26796,7 +27825,8 @@ async function collect(deps, d2, at3, handle2, e2, writer2) {
       // the vendor's count is judged against what nuf saw of the attempt's run on its own clock (its sightings: the floor, and whether
       // it was ever seen working, one of the known zero's two witnesses)
       end: (outcome, arrival, facts) => remoteJobReport(writer2, { outcome, arrival }, facts, vendorTimes(facts), seenOf(sightingsOf(home, e2.id, e2.attempt))),
-      noEnvelope: () => null
+      noEnvelope: () => null,
+      returning: returningSteps(plan.work)
     })
   );
 }
@@ -26850,7 +27880,9 @@ async function collectOnce(deps, home, c) {
     const result = outcome.kind === "green" || outcome.kind === "red";
     const cache = env.cache === void 0 ? {} : { cache: normalizeCacheResultStatus(env.cache) };
     const steps = env.checks.length === 0 ? {} : { steps: env.checks.map((ck) => ({ name: ck.name, exit: ck.exit, time_s: ck.time_s })) };
-    return { report: result ? { ...report, separation: c.separation, ...privilegesOf(c.privilege_drop), ...cache, ...steps } : { ...report, ...steps }, log };
+    const listed = (name) => env.files.some((f) => f.path === name) ? q2.read(`${LAYOUT.out}/${name}`) : null;
+    const artifacts = c.returning.length === 0 ? {} : { artifacts: await keepReturned(home, { job: ePlan.job, attempt: ePlan.attempt, manifest: listed(RETURNS_MANIFEST), pack: listed(RETURNS_PACK) }, c.returning) };
+    return { report: result ? { ...report, separation: c.separation, ...privilegesOf(c.privilege_drop), ...cache, ...artifacts, ...steps } : { ...report, ...artifacts, ...steps }, log };
   } finally {
     try {
       q2.remove();
@@ -26860,11 +27892,11 @@ async function collectOnce(deps, home, c) {
 }
 function keepLocalPlan(home, plan) {
   const dir = attemptDir(home, plan.job, plan.attempt);
-  mkdirSync9(dir, { recursive: true });
-  writeFileSync9(join26(dir, LOCAL_PLAN_FILE), localPlanText(plan));
+  mkdirSync10(dir, { recursive: true });
+  writeFileSync9(join27(dir, LOCAL_PLAN_FILE), localPlanText(plan));
 }
 function readKeptLocalPlan(home, job, attempt) {
-  const v = readJsonBounded(join26(attemptDir(home, job, attempt), LOCAL_PLAN_FILE));
+  const v = readJsonBounded(join27(attemptDir(home, job, attempt), LOCAL_PLAN_FILE));
   if (v === void 0) return null;
   const plan = readLocalPlan(v);
   return plan !== null && plan.job === job && plan.attempt === attempt ? plan : null;
@@ -26893,13 +27925,16 @@ async function collectLocal(deps, d2, ctx, handle2, e2, writer2) {
       privilege_drop: LOCAL_MANIFEST.type === "execution" && LOCAL_MANIFEST.privilege_drop === true,
       log: () => null,
       end: (outcome, arrival) => ({ ...details, outcome, arrival }),
-      noEnvelope: own2
+      noEnvelope: own2,
+      returning: []
     })
   );
 }
 var dropRefusal = (pool, driver) => pool.privilege_drop === true && driver.privilege_drop !== true ? `cannot judge: the pool ${pool.id} says privilege_drop, and the ${driver.id} driver's machines have no drop stage` : null;
 function remoteExec(deps, site, driver) {
-  const ctx = remoteCtx(deps, site.pool, driver.id);
+  const { wave } = deps;
+  const ctx = { ...remoteCtx(deps, site.pool, driver.id), ...wave === void 0 ? {} : { wave: wave.id } };
+  const shared = (key, read2) => wave === void 0 ? read2() : wave.shared(`${site.pool.channel} ${key}`, read2);
   const tagOf = (job, attempt) => jobTag(job, attempt ?? 1);
   const logs = /* @__PURE__ */ new Map();
   return {
@@ -26943,11 +27978,12 @@ function remoteExec(deps, site, driver) {
           fail: (why2) => failPublic(`cannot judge: public relay ${channel.id} refuses non-public repository: ${why2}`)
         });
       };
-      await verifyPublicSourcesLive(false);
+      await shared("sources", () => verifyPublicSourcesLive(false));
       let staged2 = null;
       if (deps.relay !== void 0) {
         const relay2 = relayOfPool(deps, site.pool);
-        const privacy = relay2 === null ? "unknown" : await deps.relay.privacy(relay2.key.key);
+        const world2 = deps.relay;
+        const privacy = relay2 === null ? "unknown" : await shared("relay", () => world2.privacy(relay2.key.key));
         if (channel?.relay_visibility !== void 0 && privacy !== channel.relay_visibility) {
           throw new Error(`cannot judge: relay-visibility-mismatch: channel ${channel.id} expects ${channel.relay_visibility} relay, but ${relay2?.key.key ?? "relay"} read as ${privacy}`);
         }
@@ -26972,7 +28008,7 @@ function remoteExec(deps, site, driver) {
         }
         const keyByRepoId = /* @__PURE__ */ new Map();
         for (const [k, rId] of Object.entries(repos)) keyByRepoId.set(rId, k);
-        await assertManifestReposLivePrivacy({
+        await shared("packages", () => assertManifestReposLivePrivacy({
           deps,
           job,
           want: "private",
@@ -26981,7 +28017,7 @@ function remoteExec(deps, site, driver) {
           fail: (why2) => {
             throw new Error(`cannot judge: private package auth refused: ${why2}`);
           }
-        });
+        }));
         for (const pkgRepo of plan.packages.repos) {
           const repoId = repos[pkgRepo.repo];
           const folder = repoId === void 0 ? void 0 : recorded.get(repoId)?.folder;
@@ -27005,7 +28041,8 @@ function remoteExec(deps, site, driver) {
       const refs = staged2 === null || relay === null ? [] : [...stagedRefs(staged2.staging), planRef];
       await deps.checkpoint?.("before-stage");
       const billingTarget = billingTargetOf(deps.data.pools, site.pool.provider);
-      if (!await stageOnce(deps, plan, billingTarget, digest2, refs, relay === null ? null : relay.key.key)) {
+      const intent = () => stageOnce(deps, plan, billingTarget, digest2, refs, relay === null ? null : relay.key.key);
+      if (!await (wave === void 0 ? intent() : wave.inTurn(intent))) {
         throw new Error(`${plan.tag} was staged already, and no second start is sent for one tag`);
       }
       await deps.checkpoint?.("after-stage");
@@ -27013,56 +28050,68 @@ function remoteExec(deps, site, driver) {
         keepPlan(home, plan, { plan: digest2, run_script: runScript2.digest, driver: driver.id, separation: driver.separation, privilege_drop: plan.machine.privilege_drop === true && driver.privilege_drop === true, repos });
         if (relay !== null && deps.relay !== void 0) addRelayMarker(home, plan.job, relay.written, refs.filter((r) => r.startsWith(attemptRefs(plan.tag))));
       } catch (err) {
-        throw new NotDispatched(textOf(err), "no-capacity", "before-send");
+        throw new NotDispatched(textOf2(err), "no-capacity", "before-send");
       }
       if (relay !== null && deps.relay !== void 0) {
         await deps.checkpoint?.("after-relay-staged");
-        try {
-          if (channel?.relay_visibility !== void 0) {
-            const now2 = await deps.relay.privacy(relay.key.key);
-            if (now2 !== channel.relay_visibility) {
-              throw new RelayNotPrivate(`cannot judge: relay-visibility-mismatch: channel ${channel.id} expects ${channel.relay_visibility} relay, but ${relay.key.key} read as ${now2}; nothing was staged there`);
+        const world2 = deps.relay;
+        const beforePush = async () => {
+          try {
+            if (channel?.relay_visibility !== void 0) {
+              const now2 = await world2.privacy(relay.key.key);
+              if (now2 !== channel.relay_visibility) {
+                throw new RelayNotPrivate(`cannot judge: relay-visibility-mismatch: channel ${channel.id} expects ${channel.relay_visibility} relay, but ${relay.key.key} read as ${now2}; nothing was staged there`);
+              }
+              await verifyPublicSourcesLive(true);
+            } else if (pushes.some((w) => w.kind === "code")) {
+              const now2 = await world2.privacy(relay.key.key);
+              if (now2 !== "private") throw new RelayNotPrivate(`cannot judge: relay-not-private: the pool's code relay is not read as private right before the push (${now2}), so nothing is staged there`);
             }
-            await verifyPublicSourcesLive(true);
-          } else if (pushes.some((w) => w.kind === "code")) {
-            const now2 = await deps.relay.privacy(relay.key.key);
-            if (now2 !== "private") throw new RelayNotPrivate(`cannot judge: relay-not-private: the pool's code relay is not read as private right before the push (${now2}), so nothing is staged there`);
+          } catch (err) {
+            throw new NotDispatched(textOf2(err), err instanceof RelayNotPrivate ? "vendor-unreachable" : "no-capacity", "before-send");
           }
-        } catch (err) {
-          throw new NotDispatched(textOf(err), err instanceof RelayNotPrivate ? "vendor-unreachable" : "no-capacity", "before-send");
-        }
+        };
         let pushed;
         try {
-          pushed = deps.relay.push(relay.written, pushes);
+          if (wave === void 0) {
+            await beforePush();
+            pushed = world2.push(relay.written, pushes);
+          } else {
+            pushed = await wave.push(relay.written, pushes, { key: site.pool.channel, run: beforePush });
+          }
         } catch (err) {
-          throw new NotDispatched(textOf(err), "no-capacity", readBack(deps.relay, relay.written, plan.tag));
+          if (err instanceof NotDispatched) throw err;
+          throw new NotDispatched(textOf2(err), "no-capacity", readBack(world2, relay.written, plan.tag));
         }
         if ("kind" in pushed) {
           throw new NotDispatched(pushed.why, "no-capacity", pushed.rejected === true ? "refused" : readBack(deps.relay, relay.written, plan.tag));
         }
       }
-      await secondLook(deps, plan.job, billingTarget);
-      const seenKey = ctx.connection.relay;
-      const gate = await gateForDispatch(deps, driver, ctx, billingTarget, deps.dispatchRules, seenKey !== void 0 && gateSeenOf(deps, seenKey));
-      if (gate !== null && gate.kind === "refused") {
-        if (gate.operator !== void 0) {
-          await recordWait(deps, plan, gate.operator);
-          throw new StartNotTaken({ kind: "needs-operator", reason: gate.operator }, gate.operator);
+      const dispatch = async () => {
+        await secondLook(deps, plan.job, billingTarget);
+        const seenKey = ctx.connection.relay;
+        const gate = await gateForDispatch(deps, driver, ctx, billingTarget, deps.dispatchRules, seenKey !== void 0 && gateSeenOf(deps, seenKey));
+        if (gate !== null && gate.kind === "refused") {
+          if (gate.operator !== void 0) {
+            await recordWait(deps, plan, gate.operator);
+            throw new StartNotTaken({ kind: "needs-operator", reason: gate.operator }, gate.operator);
+          }
+          await recordWait(deps, plan, "no-capacity");
+          throw new StartNotTaken({ kind: "not-now" }, "no-capacity", foreignText(new Error(gate.why)));
         }
-        await recordWait(deps, plan, "no-capacity");
-        throw new StartNotTaken({ kind: "not-now" }, "no-capacity", foreignText(new Error(gate.why)));
-      }
-      if (gate !== null) await secondLook(deps, plan.job, billingTarget);
-      const pins = { plan: digest2, run_script: runScript2.digest, ...gate === null ? {} : { gate_number: gate.number } };
-      const answer3 = startAnswer(driver.id, await foreign(() => driver.start(ctx, plan, pins)));
-      if (answer3.kind !== "started") {
-        const reason = waitOf2(answer3);
-        await recordWait(deps, plan, reason);
-        throw new StartNotTaken(answer3, reason);
-      }
-      const own2 = ownHandle(driver.id, answer3.handle);
-      if (own2 === null) throw new NotOwnHandle(`the ${driver.id} driver's start gave a handle that is not its own`);
-      return own2;
+        if (gate !== null) await secondLook(deps, plan.job, billingTarget);
+        const pins = { plan: digest2, run_script: runScript2.digest, ...gate === null ? {} : { gate_number: gate.number } };
+        const answer3 = startAnswer(driver.id, await foreign(() => driver.start(ctx, plan, pins)));
+        if (answer3.kind !== "started") {
+          const reason = waitOf2(answer3);
+          await recordWait(deps, plan, reason);
+          throw new StartNotTaken(answer3, reason);
+        }
+        const own2 = ownHandle(driver.id, answer3.handle);
+        if (own2 === null) throw new NotOwnHandle(`the ${driver.id} driver's start gave a handle that is not its own`);
+        return own2;
+      };
+      return wave === void 0 ? dispatch() : wave.dispatch(dispatch);
     },
     status: async (h) => {
       const { driver: d2, handle: handle2, ctx: at3 } = ownerOf2(deps, site.pool, h);
@@ -27173,7 +28222,7 @@ async function releaseDrivers(deps, tags, attempts = /* @__PURE__ */ new Map(), 
       freed.push(...r.freed);
       problems.push(...(r.problems ?? []).map((p) => `the local machine: ${p}`));
     } catch (e2) {
-      problems.push(`the local machine did not release: ${textOf(e2)}`);
+      problems.push(`the local machine did not release: ${textOf2(e2)}`);
     }
   }
   const connections = /* @__PURE__ */ new Map();
@@ -27585,7 +28634,7 @@ async function stopSweep(deps, targets, o) {
     x.seen = await limited("the status of an orphan", () => x.reach.status(x.h)).catch(() => null);
   };
   const take2 = async (reach2, listed) => {
-    let fresh4 = false;
+    let fresh5 = false;
     for (const l of listed) {
       const job = l.tag === null ? null : o.named(l.tag);
       const covered = l.tag !== null && tracks.some((k) => k.reach === reach2 && (k.t.tag === l.tag || reach2.provider === LOCAL && k.t.job === job));
@@ -27598,7 +28647,7 @@ async function stopSweep(deps, targets, o) {
             continue;
           }
         }
-        fresh4 = true;
+        fresh5 = true;
         if (!found.some((f) => f.tag === l.tag)) found.push({ tag: l.tag, job, provider: reach2.provider });
         const k = { t: { tag: l.tag, job, place: reach2.provider === LOCAL ? "local" : { pool: reach2.pools[0], provider: reach2.provider, driver: reach2.driver?.id ?? null }, limit_s: null }, reach: reach2, authoritativeNoReach: false, runs: /* @__PURE__ */ new Map(), current: [], blocked: null, whole: false, seen_working_at: null };
         tracks.push(k);
@@ -27607,12 +28656,12 @@ async function stopSweep(deps, targets, o) {
       }
       const key = JSON.stringify(l.handle);
       if (orphans.some((x2) => x2.reach === reach2 && JSON.stringify(x2.h) === key)) continue;
-      fresh4 = true;
+      fresh5 = true;
       const x = { reach: reach2, h: l.handle, cancel: "failed", seen: null, vendor_ends_by: l.vendor_ends_by === void 0 ? null : toInstant(l.vendor_ends_by) };
       orphans.push(x);
       await readOrphan(x);
     }
-    return fresh4;
+    return fresh5;
   };
   const listOf = async (reach2, fallback = false) => {
     let listed;
@@ -28092,7 +29141,7 @@ async function readChannelMeter(deps, pool, driver, limitMs) {
     const meter = driver.meter.bind(driver);
     const answered = foreign(() => meter(remoteCtx(deps, pool, driver.id))).then(
       (value) => ({ value }),
-      (e2) => ({ failed: textOf(e2) })
+      (e2) => ({ failed: textOf2(e2) })
     );
     const late = new Promise((done) => {
       timer = setTimeout(() => done({ late: true }), limitMs);
@@ -28197,39 +29246,39 @@ function meterWait(failed3, since2, now2, limits, frame = ZERO_FRAME) {
 }
 
 // src/acts/store-report.ts
-import { closeSync as closeSync6, fsyncSync as fsyncSync2, linkSync as linkSync5, mkdirSync as mkdirSync10, openSync as openSync6, readdirSync as readdirSync11, renameSync as renameSync9, rmSync as rmSync7, statSync as statSync7, unlinkSync as unlinkSync6, writeFileSync as writeFileSync10 } from "node:fs";
-import { join as join27 } from "node:path";
+import { closeSync as closeSync7, fsyncSync as fsyncSync2, linkSync as linkSync5, mkdirSync as mkdirSync11, openSync as openSync7, readdirSync as readdirSync12, renameSync as renameSync10, rmSync as rmSync8, statSync as statSync7, unlinkSync as unlinkSync6, writeFileSync as writeFileSync10 } from "node:fs";
+import { join as join28 } from "node:path";
 var tmpCount3 = 0;
 var flush2 = (file) => {
-  const fd = openSync6(file, "r");
+  const fd = openSync7(file, "r");
   try {
     fsyncSync2(fd);
   } finally {
-    closeSync6(fd);
+    closeSync7(fd);
   }
 };
 function flushDir(dir) {
-  const fd = openSync6(dir, "r");
+  const fd = openSync7(dir, "r");
   try {
     fsyncSync2(fd);
   } finally {
-    closeSync6(fd);
+    closeSync7(fd);
   }
 }
-function writeNew(file, text5) {
+function writeNew2(file, text5) {
   writeFileSync10(file, text5, { flag: "wx", mode: 292 });
   flush2(file);
 }
 function discardReport(home, report, why2) {
   const dir = runFolder(home, report.key, report.job);
   if (typeof dir !== "string") return dir;
-  const into = join27(dir, DISCARDED_DIR);
+  const into = join28(dir, DISCARDED_DIR);
   try {
-    mkdirSync10(into, { recursive: true });
-    const taken = readdirSync11(into).map((n3) => Number.parseInt(n3, 10)).filter(Number.isInteger);
+    mkdirSync11(into, { recursive: true });
+    const taken = readdirSync12(into).map((n3) => Number.parseInt(n3, 10)).filter(Number.isInteger);
     for (let n3 = taken.length === 0 ? 1 : Math.max(...taken) + 1; ; n3++) {
       try {
-        writeNew(join27(into, `${n3}.json`), `${JSON.stringify({ why: why2, report })}
+        writeNew2(join28(into, `${n3}.json`), `${JSON.stringify({ why: why2, report })}
 `);
         return { kind: "yes" };
       } catch (e2) {
@@ -28244,16 +29293,16 @@ function storeReport(home, report, log) {
   const dir = runFolder(home, report.key, report.job);
   if (typeof dir !== "string") return dir;
   try {
-    mkdirSync10(dir, { recursive: true });
-    const tmp = join27(dir, `.report-${process.pid}-${tmpCount3++}.tmp`);
+    mkdirSync11(dir, { recursive: true });
+    const tmp = join28(dir, `.report-${process.pid}-${tmpCount3++}.tmp`);
     writeFileSync10(tmp, `${JSON.stringify(report)}
 `, { flag: "wx", mode: 292 });
     flush2(tmp);
-    const logTmp = join27(dir, `.log-${process.pid}-${tmpCount3++}.tmp`);
+    const logTmp = join28(dir, `.log-${process.pid}-${tmpCount3++}.tmp`);
     try {
-      if (log !== null) writeNew(logTmp, withoutTokens(log));
+      if (log !== null) writeNew2(logTmp, withoutTokens(log));
       try {
-        linkSync5(tmp, join27(dir, REPORT_FILE));
+        linkSync5(tmp, join28(dir, REPORT_FILE));
       } catch (e2) {
         if (e2.code === "EEXIST") {
           discardReport(home, report, "a second write for the job id, after its report was stored");
@@ -28261,12 +29310,12 @@ function storeReport(home, report, log) {
         }
         throw e2;
       }
-      if (log !== null) renameSync9(logTmp, join27(dir, LOG_FILE));
-      else rmSync7(join27(dir, LOG_FILE), { force: true });
+      if (log !== null) renameSync10(logTmp, join28(dir, LOG_FILE));
+      else rmSync8(join28(dir, LOG_FILE), { force: true });
       flushDir(dir);
     } finally {
       unlinkSync6(tmp);
-      rmSync7(logTmp, { force: true });
+      rmSync8(logTmp, { force: true });
     }
     return { kind: "yes", dir };
   } catch (e2) {
@@ -28281,7 +29330,7 @@ function deleteLogs(files) {
     } catch {
       continue;
     }
-    rmSync7(file, { force: true });
+    rmSync8(file, { force: true });
     deleted++;
   }
   return deleted;
@@ -28290,13 +29339,13 @@ function oldLogs(home, nowSeconds, keepDays) {
   const files = [];
   const cutoff = nowSeconds - keepDays * 86400;
   try {
-    for (const shard of readdirSync11(join27(home, REPORTS_DIR), { withFileTypes: true })) {
+    for (const shard of readdirSync12(join28(home, REPORTS_DIR), { withFileTypes: true })) {
       if (!shard.isDirectory()) continue;
-      for (const key of readdirSync11(join27(home, REPORTS_DIR, shard.name), { withFileTypes: true })) {
+      for (const key of readdirSync12(join28(home, REPORTS_DIR, shard.name), { withFileTypes: true })) {
         if (!key.isDirectory()) continue;
-        for (const run3 of readdirSync11(join27(home, REPORTS_DIR, shard.name, key.name), { withFileTypes: true })) {
+        for (const run3 of readdirSync12(join28(home, REPORTS_DIR, shard.name, key.name), { withFileTypes: true })) {
           if (!run3.isDirectory()) continue;
-          const log = join27(home, REPORTS_DIR, shard.name, key.name, run3.name, LOG_FILE);
+          const log = join28(home, REPORTS_DIR, shard.name, key.name, run3.name, LOG_FILE);
           let mtime;
           try {
             mtime = statSync7(log).mtimeMs / 1e3;
@@ -28350,6 +29399,7 @@ var asked = (e2) => {
     workload: e2.workload,
     tried: excludedPools(e2),
     clearance: e2.clearance,
+    ...e2.failures.length === 0 ? {} : { failures: e2.failures },
     ...work === void 0 ? {} : { work },
     ...e2.wishes === void 0 ? {} : { wishes: e2.wishes },
     ...e2.packages === void 0 ? {} : { packages: e2.packages },
@@ -28390,10 +29440,9 @@ function decisionInput(deps, job, decl) {
   const cacheGate = privateCacheBlockedPools(deps, job);
   if (!cacheGate.ok) return cannotJudge("setup", `cannot judge: ${cacheGate.why}`);
   const blockedIds = [...cacheGate.blocked.keys()];
-  const priorTried = (job.tried ?? []).map((p) => resolvePoolId(deps.data.pools, p));
-  const tried = extraTried.length === 0 && blockedIds.length === 0 ? priorTried : [.../* @__PURE__ */ new Set([...priorTried, ...extraTried, ...blockedIds])];
+  const failedPools = (job.tried ?? []).map((p) => resolvePoolId(deps.data.pools, p));
   const work = job.work ?? (job.clearance !== void 0 && job.clearance !== null ? workKeyOf(decl.steps) : void 0);
-  return {
+  const input = {
     job: job.id,
     app: job.app,
     workload: job.workload,
@@ -28403,9 +29452,18 @@ function decisionInput(deps, job, decl) {
     // `M` of shared rule 2, Policy's: the worst case the caps are judged on and the reservation holds is `L + M`
     margin_s: limitsOf(deps).margin_s,
     needs: decl.requires,
-    tried,
+    tried: [],
     ...job.wishes ?? {}
   };
+  const again = samePoolRetry(
+    input,
+    forDecision(deps.data.pools),
+    (job.failures ?? []).map((f) => resolvePoolId(deps.data.pools, f.pool)),
+    /* @__PURE__ */ new Set([...extraTried, ...blockedIds])
+  );
+  const priorTried = again === null ? failedPools : failedPools.filter((p) => p !== again);
+  const tried = extraTried.length === 0 && blockedIds.length === 0 ? priorTried : [.../* @__PURE__ */ new Set([...priorTried, ...extraTried, ...blockedIds])];
+  return { ...input, tried };
 }
 function fullPoolsOf(policy, state, excludeJob) {
   const counts = /* @__PURE__ */ new Map();
@@ -28475,9 +29533,9 @@ function heldFailures(deps, reads, pools) {
 }
 var meterReadOnly = (reads) => reads.filter((r) => r.source !== "failed");
 var recordedReadings = (reads) => reads.flatMap((r) => r.source === "failed" ? [] : [recordOf(r)]);
-var carriedFile = (home, job) => join28(home, "jobs", job, "carried.json");
+var carriedFile = (home, job) => join29(home, "jobs", job, "carried.json");
 function writeCarried(home, carried) {
-  mkdirSync11(join28(home, "jobs", carried.job), { recursive: true });
+  mkdirSync12(join29(home, "jobs", carried.job), { recursive: true });
   writeFileSync11(carriedFile(home, carried.job), JSON.stringify(carried));
 }
 function readCarried(home, job) {
@@ -28498,11 +29556,11 @@ async function ensureCleaned(deps, home, job) {
   } catch (e2) {
     return `clean of ${job} failed: ${msg(e2)}`;
   }
-  rmSync8(carriedFile(home, job), { force: true });
+  rmSync9(carriedFile(home, job), { force: true });
   return null;
 }
 var STAGED_FILE = /^staged(?:\.([1-9][0-9]*))?\.json$/;
-var stagedFile = (home, job, attempt) => join28(home, "jobs", job, attempt === 1 ? "staged.json" : `staged.${attempt}.json`);
+var stagedFile = (home, job, attempt) => join29(home, "jobs", job, attempt === 1 ? "staged.json" : `staged.${attempt}.json`);
 var CANCEL_RESEND_S = 60;
 function shouldSendCancel(sentAt, now2, clock) {
   if (sentAt === void 0) return true;
@@ -28510,7 +29568,7 @@ function shouldSendCancel(sentAt, now2, clock) {
   return lastQuiet === null || keepOver(readingOf(lastQuiet, clock), readingOf(now2, clock));
 }
 function writeStaged(home, job, staged2) {
-  mkdirSync11(join28(home, "jobs", job), { recursive: true });
+  mkdirSync12(join29(home, "jobs", job), { recursive: true });
   writeFileSync11(stagedFile(home, job, staged2.attempt), JSON.stringify(staged2));
 }
 function readStaged(home, job, attempt) {
@@ -28537,7 +29595,7 @@ function readStaged(home, job, attempt) {
 function markers(home, job) {
   let names;
   try {
-    names = readdirSync12(join28(home, "jobs", job));
+    names = readdirSync13(join29(home, "jobs", job));
   } catch {
     return [];
   }
@@ -28671,7 +29729,7 @@ async function cleanMarker(deps, clock, home, job, s) {
   const problem = await sweepRun(reached.driver, job, s.attempt, s.handle);
   if (problem !== null) return `the run of ${job} is not cleaned: ${problem}`;
   if (s.handle === null && !pastUntil(deps, clock, job, s.attempt, s.until)) return null;
-  rmSync8(stagedFile(home, job, s.attempt), { force: true });
+  rmSync9(stagedFile(home, job, s.attempt), { force: true });
   return null;
 }
 var writer = (e2, pool, deps) => ({ job: e2.id, key: e2.key, app: e2.app, workload: e2.workload, kind: e2.kind, pool, nuf: deps.nuf });
@@ -28720,11 +29778,11 @@ var spendOf2 = (c) => {
   return { minutes: c.minutes, basis: c.basis, span: c.span, ...note === void 0 || note === "" ? {} : { note }, ...c.not_sent === void 0 ? {} : { not_sent: c.not_sent } };
 };
 async function countAfterCancel(deps, e2, site, driver, handle2, why2) {
-  const none = { count: { kind: "none", why: why2 }, vendor: {} };
+  const none2 = { count: { kind: "none", why: why2 }, vendor: {} };
   const state = await driver.status(handle2).then((s) => s.state, () => "unknown");
-  if (state !== "done") return none;
+  if (state !== "done") return none2;
   const report = await driver.result(handle2, resultOf(deps, e2, site)).catch(() => null);
-  if (report === null || report.job !== e2.id || report.key !== e2.key) return none;
+  if (report === null || report.job !== e2.id || report.key !== e2.key) return none2;
   if (site.place === "local") return { count: { kind: "measured", minutes: measuredMinutes2(report.stages_ms) }, vendor: {} };
   return { count: { kind: "judged", run_ms: report.stages_ms.run }, vendor: timesOf(report) };
 }
@@ -28758,6 +29816,8 @@ async function recordEnded(deps, home, report, count4) {
       ...report.privileges === void 0 ? {} : { privileges: report.privileges },
       // and per-layer input cache status when recorded (Tier C, Council §5 B3)
       ...report.cache === void 0 ? {} : { cache: report.cache },
+      // and what the steps handed back, as counts and a digest: the files are kept outside the ledger (src/adapters/artifact-store.ts)
+      ...report.artifacts === void 0 ? {} : { artifacts: report.artifacts },
       // and per-step timings recorded from accepted envelope checks[]
       ...report.steps === void 0 || report.steps.length === 0 ? {} : { steps: report.steps }
     };
@@ -28848,7 +29908,7 @@ async function probeLate(deps, home, e2, site, driver, handle2, clock) {
     return false;
   }
 }
-var watchFile = (home, job) => join28(home, "jobs", job, "watch-late.json");
+var watchFile = (home, job) => join29(home, "jobs", job, "watch-late.json");
 function readWatch(home, job) {
   try {
     const v = JSON.parse(readFileSync14(watchFile(home, job), "utf8"));
@@ -28868,7 +29928,7 @@ function startWatch(deps, home, e2, pool, handle2) {
   const limit = declOfJob(deps, e2)?.limit_min ?? 0;
   const until = clockPlus(deps.now(), limit * 60);
   if (until === null) return;
-  mkdirSync11(join28(home, "jobs", e2.id), { recursive: true });
+  mkdirSync12(join29(home, "jobs", e2.id), { recursive: true });
   writeFileSync11(watchFile(home, e2.id), JSON.stringify({ pool, handle: handle2, until }));
 }
 async function lookLate(deps, clock, home, e2) {
@@ -28877,7 +29937,7 @@ async function lookLate(deps, clock, home, e2) {
   const stored = readReport(home, e2.key, e2.id);
   const outcome = stored.kind === "yes" ? stored.report.outcome : e2.ended?.outcome ?? null;
   if (outcome === null || outcome.kind !== "did-not-run") {
-    if (outcome !== null) rmSync8(watchFile(home, e2.id), { force: true });
+    if (outcome !== null) rmSync9(watchFile(home, e2.id), { force: true });
     return null;
   }
   const site = siteOf(deps, watch2.pool);
@@ -28887,7 +29947,7 @@ async function lookLate(deps, clock, home, e2) {
   if (driver !== null && site !== null) {
     problem = await cancelled(driver, watch2.handle);
     if (await probeLate(deps, home, e2, site, driver, watch2.handle, clock)) {
-      rmSync8(watchFile(home, e2.id), { force: true });
+      rmSync9(watchFile(home, e2.id), { force: true });
       return problem ?? await ensureRunCleaned(deps, home, e2.id, clock);
     }
   }
@@ -28902,7 +29962,7 @@ async function lookLate(deps, clock, home, e2) {
       discardReport(home, stored2.report, `still running after its limit (${limit} min), though it was cancelled at each look`);
     }
   }
-  rmSync8(watchFile(home, e2.id), { force: true });
+  rmSync9(watchFile(home, e2.id), { force: true });
   return problem ?? await ensureRunCleaned(deps, home, e2.id, clock);
 }
 async function cancelled(driver, handle2) {
@@ -28926,7 +29986,7 @@ async function endDidNotRun(deps, home, e2, site, cause, why2, driver, handle2, 
   const report = { ...didNotRunReport(writer(e2, site.id, deps), cause, why2, extra), ...after.vendor };
   const kept2 = await finish(deps, home, e2, report, null, after.count);
   if (watched && await probeLate(deps, home, e2, site, driver, handle2)) {
-    rmSync8(watchFile(home, e2.id), { force: true });
+    rmSync9(watchFile(home, e2.id), { force: true });
     await ensureRunCleaned(deps, home, e2.id);
     await releaseIfSettled(deps, home, e2.id);
   }
@@ -29039,6 +30099,7 @@ var specOf = (e2, decl, limit_min) => ({
   ...e2.declaration === null ? {} : { declaration: e2.declaration },
   ...e2.clearance === null ? {} : { clearance: e2.clearance },
   ...e2.host_privacy === void 0 ? {} : { host_privacy: e2.host_privacy },
+  ...e2.stage_public_commit === void 0 ? {} : { stage_public_commit: e2.stage_public_commit },
   // and its recorded repository layer (nuf.yaml env:), which the key covered and a remote plan carries (plan-env card)
   ...e2.repo_env === void 0 ? {} : { repo_env: e2.repo_env },
   // and its recorded checkouts, which a local run's slot trees are made from (local-typed card)
@@ -29100,11 +30161,11 @@ async function startRun(deps, home, e2, site, frozen) {
     handle2 = await driver.start(specOf(e2, decl, limit), carried, e2.attempt);
   } catch (err) {
     if (err instanceof GateCannotJudge) {
-      rmSync8(stagedFile(home, e2.id, e2.attempt), { force: true });
+      rmSync9(stagedFile(home, e2.id, e2.attempt), { force: true });
       throw err;
     }
     if (err instanceof SentNothing) {
-      rmSync8(stagedFile(home, e2.id, e2.attempt), { force: true });
+      rmSync9(stagedFile(home, e2.id, e2.attempt), { force: true });
       const why2 = `${stopText(err.stop)}; ${err.message}`;
       await endDidNotRun(deps, home, e2, site, stopCauseOf(err.stop), why2, null, null, { step: SENT_NOTHING, stages: { run: 0 } }, { kind: "none", why: err.message });
       return;
@@ -29121,7 +30182,7 @@ async function startRun(deps, home, e2, site, frozen) {
         await requeueNotTaken(deps, home, e2, site, err.reason, { kind: "not-dispatched", witness: err.witness }, said);
         return;
       }
-      rmSync8(stagedFile(home, e2.id, e2.attempt), { force: true });
+      rmSync9(stagedFile(home, e2.id, e2.attempt), { force: true });
       await endDidNotRun(
         deps,
         home,
@@ -29157,10 +30218,10 @@ async function startRun(deps, home, e2, site, frozen) {
   await deps.checkpoint?.("after-started");
   const after = stopOf(deps, e2.id);
   if (after !== null && handle2 !== null) {
-    const fresh4 = readJobView(deps.folder);
-    const nowEntry = fresh4.kind === "yes" ? fresh4.state.jobs.get(e2.id) ?? { ...e2, handle: handle2, stop: after } : { ...e2, handle: handle2, stop: after };
-    if (fresh4.kind === "yes") {
-      await advanceStop(deps, home, fresh4.view, nowEntry, site, driver, clockFrame(fresh4.state.frame), fresh4.state.frame, after);
+    const fresh5 = readJobView(deps.folder);
+    const nowEntry = fresh5.kind === "yes" ? fresh5.state.jobs.get(e2.id) ?? { ...e2, handle: handle2, stop: after } : { ...e2, handle: handle2, stop: after };
+    if (fresh5.kind === "yes") {
+      await advanceStop(deps, home, fresh5.view, nowEntry, site, driver, clockFrame(fresh5.state.frame), fresh5.state.frame, after);
     } else {
       const problem = await cancelled(driver, handle2);
       await endDidNotRun(deps, home, nowEntry, site, stopCauseOf(after), withProblems(stopText(after), problem), driver, handle2);
@@ -29211,8 +30272,8 @@ async function recordStarted(deps, home, job, site, handle2, attempt) {
   });
 }
 var retried = (e2, site) => e2.form === "queued" && site.place === "remote";
-var sightingsFile = (home, job, attempt) => join28(home, "jobs", job, `sightings.${attempt}.json`);
-var olderWorkingFile = (home, job, attempt) => join28(home, "jobs", job, `working.${attempt}.json`);
+var sightingsFile = (home, job, attempt) => join29(home, "jobs", job, `sightings.${attempt}.json`);
+var olderWorkingFile = (home, job, attempt) => join29(home, "jobs", job, `working.${attempt}.json`);
 function readSightingsFile(home, job, attempt, frame = ZERO_FRAME) {
   for (const file of [sightingsFile(home, job, attempt), olderWorkingFile(home, job, attempt)]) {
     let text5;
@@ -29234,10 +30295,10 @@ function seenWorking(home, job, attempt) {
 function markSighted(clock, home, job, attempt, what, at3, answered = at3) {
   const next = sighted(readSightingsFile(home, job, attempt, clock) ?? {}, what, at3, answered, clock);
   const file = sightingsFile(home, job, attempt);
-  mkdirSync11(join28(home, "jobs", job), { recursive: true });
+  mkdirSync12(join29(home, "jobs", job), { recursive: true });
   const aside = `${file}.${process.pid}.tmp`;
   writeFileSync11(aside, JSON.stringify({ attempt, ...next }));
-  renameSync10(aside, file);
+  renameSync11(aside, file);
 }
 async function recordRunSeen(deps, view, e2, driver, handle2, done) {
   const recorded = (v) => v.runsSeen(e2.id).find((s) => s.attempt === e2.attempt) ?? null;
@@ -29297,7 +30358,7 @@ async function requeueNotTaken(deps, home, e2, site, reason, word, said = null, 
   const marker = stagedFile(home, e2.id, e2.attempt);
   if (checkCap && e2.not_taken + 1 >= NOT_TAKEN_CAP) {
     const why2 = `${NOT_TAKEN_CAP} starts in a row started nothing (the last answered ${reason}${said === null ? "" : `: ${said}`})`;
-    rmSync8(marker, { force: true });
+    rmSync9(marker, { force: true });
     await endDidNotRun(deps, home, e2, site, "start", why2, null, null, { stages: { run: 0 } }, notStartedCount(word, said));
     return null;
   }
@@ -29310,7 +30371,7 @@ async function requeueNotTaken(deps, home, e2, site, reason, word, said = null, 
     return { record: [...released, wait2], value: null };
   });
   if (done.kind === "cannot") return done.why;
-  if (done.value === null) rmSync8(marker, { force: true });
+  if (done.value === null) rmSync9(marker, { force: true });
   return done.value;
 }
 async function failAttempt(deps, home, e2, site, driver, cause, why2) {
@@ -29328,7 +30389,7 @@ async function failAttempt(deps, home, e2, site, driver, cause, why2) {
   const swept = await sweepRun(driver, e2.id, e2.attempt, e2.handle);
   if (swept !== null) return yes2(null, `${tag2} failed (${why2}), and is not cleaned yet: ${swept}`);
   const marker = readStaged(home, e2.id, e2.attempt);
-  if (marker === null || marker.handle !== null || pastUntil(deps, clock, e2.id, e2.attempt, marker.until)) rmSync8(stagedFile(home, e2.id, e2.attempt), { force: true });
+  if (marker === null || marker.handle !== null || pastUntil(deps, clock, e2.id, e2.attempt, marker.until)) rmSync9(stagedFile(home, e2.id, e2.attempt), { force: true });
   const carried = await ensureCleaned(deps, home, e2.id);
   if (carried !== null) return yes2(null, `${tag2} failed (${why2}), and is not cleaned yet: ${carried}`);
   const limits = limitsOf(deps);
@@ -29348,7 +30409,8 @@ async function failAttempt(deps, home, e2, site, driver, cause, why2) {
     return { record: [record7, ...released], value: null };
   });
   if (done.kind === "cannot") return done;
-  return yes2(null, done.value === null ? `${tag2} failed (${why2}): queued again, ${site.id} excluded` : `${tag2} failed (${why2}); ${done.value}`);
+  const excluded = requiresFree(e2.wishes?.requires) ? "" : `, ${site.id} excluded`;
+  return yes2(null, done.value === null ? `${tag2} failed (${why2}): queued again${excluded}` : `${tag2} failed (${why2}); ${done.value}`);
 }
 async function sweepEarlier(deps, clock, home, e2) {
   for (const s of markers(home, e2.id)) {
@@ -29370,7 +30432,7 @@ async function noRunYet(deps, home, view, e2, site, driver, note, frame) {
 async function notSent(deps, home, e2, site, why2, frame) {
   const carried = await ensureCleaned(deps, home, e2.id);
   if (carried !== null) return yes2(null, `${why2}; ${carried}`);
-  rmSync8(stagedFile(home, e2.id, e2.attempt), { force: true });
+  rmSync9(stagedFile(home, e2.id, e2.attempt), { force: true });
   const late = e2.placed_at === null ? null : overdue("launch", e2.placed_at, deps.now(), limitsOf(deps), null, frame);
   if (late === null) return yes2(null, `${why2}: started again at the next advance`);
   await endDidNotRun(deps, home, e2, site, "start", `${why2}, and could not be sent within the launch limit (${overdueText(late)})`, null, null, { stages: { run: 0 } });
@@ -29457,7 +30519,8 @@ async function placeQueued(deps, id2, given) {
     const last = e2.failures[e2.failures.length - 1];
     if ("kind" in chosen && last !== void 0) {
       const after = `${chosen.why}; after ${e2.failures.length} failed ${e2.failures.length === 1 ? "attempt" : "attempts"}`;
-      const other = chosen.removed.filter((r) => r.filter !== "already-tried");
+      const out = new Set(chosen.removed.filter((r) => r.filter === "already-tried" || UNFIT_FOR_JOB.has(r.filter)).map((r) => r.pool));
+      const other = chosen.removed.filter((r) => !out.has(r.pool));
       if (other.length === 0) return refused6(last.cause, after);
       return other.some((r) => r.filter === "budget") ? refused6("money", after) : refused6("refused", after);
     }
@@ -29510,7 +30573,7 @@ async function endUnplaced(deps, e2, cause, why2) {
   await releaseIfSettled(deps, home, e2.id);
 }
 async function replayUnplacedHeld(deps, home, e2, decl, reads, chosen, input, fallbackSite) {
-  let fresh4 = e2;
+  let fresh5 = e2;
   let activeChosen = chosen;
   const endFailure = async (cause, why2, count4) => {
     if (fallbackSite === null) {
@@ -29620,7 +30683,7 @@ async function replayUnplacedHeld(deps, home, e2, decl, reads, chosen, input, fa
     }
     activeChosen = reserved6.value.site;
     const again = readJobView(deps.folder);
-    fresh4 = again.kind === "yes" ? again.state.jobs.get(e2.id) ?? e2 : e2;
+    fresh5 = again.kind === "yes" ? again.state.jobs.get(e2.id) ?? e2 : e2;
   } else {
     const localChecked = await appendGatedView(deps, (state, ctx) => {
       const now2 = state.jobs.get(e2.id);
@@ -29679,12 +30742,18 @@ async function replayUnplacedHeld(deps, home, e2, decl, reads, chosen, input, fa
       return yes2();
     }
     const again = readJobView(deps.folder);
-    fresh4 = again.kind === "yes" ? again.state.jobs.get(e2.id) ?? e2 : e2;
+    fresh5 = again.kind === "yes" ? again.state.jobs.get(e2.id) ?? e2 : e2;
   }
-  await startRun(deps, home, fresh4, activeChosen, null);
+  await startRun(deps, home, fresh5, activeChosen, null);
   return yes2();
 }
 async function placeAndStart(deps, home, id2, frozen, readings) {
+  const placed = await placeOnly(deps, home, id2, readings);
+  if (placed.kind !== "placed") return placed;
+  await startRun(deps, home, placed.e, placed.site, frozen);
+  return yes2();
+}
+async function placeOnly(deps, home, id2, readings) {
   const placing2 = await placeQueued(deps, id2, readings);
   if (placing2.kind === "cannot") return placing2;
   if (placing2.kind === "gone") return yes2();
@@ -29700,8 +30769,18 @@ async function placeAndStart(deps, home, id2, frozen, readings) {
     return { kind: "refused", cause: placing2.cause, why: placing2.answer };
   }
   await checkpointAt2(deps, "after-placed");
-  await startRun(deps, home, e2, placing2.site, frozen);
-  return yes2();
+  return { kind: "placed", e: e2, site: placing2.site };
+}
+async function waitTogether(deps, ids, reason) {
+  if (ids.length === 0) return null;
+  const done = await appendWhenView(deps, (state) => {
+    const records = ids.flatMap((id2) => {
+      const e2 = state.jobs.get(id2);
+      return e2 === void 0 || e2.form !== "queued" || e2.placed || e2.ended !== null || e2.stop !== null || e2.wait !== null ? [] : [{ event: "job-waiting", job: id2, attempt: e2.attempt, reason, operator_only: operatorOnly(reason) }];
+    });
+    return { record: records.length === 0 ? null : records, value: null };
+  });
+  return done.kind === "cannot" ? done : null;
 }
 var yes2 = (busy = null, note = null) => ({ kind: "yes", busy, note });
 function unsettled(home, e2) {
@@ -30498,7 +31577,7 @@ function runningSeconds(ranMs, startedAt2, now2, launch_s, frame = ZERO_FRAME) {
 // src/acts/job-estimate.ts
 var DRY_JOB = "dry-run";
 function placementOfDryRun(deps, input) {
-  const read2 = readJobState(deps.folder);
+  const read2 = input.read ?? readJobState(deps.folder);
   if (read2.kind === "cannot") return read2;
   const { state, records } = read2;
   const { request, typed: typed2 } = input;
@@ -30556,13 +31635,13 @@ function waitOf3(view, state, e2) {
   if (view === null || e2.ended !== null) return null;
   return standingOf(state, e2, { five: view.five, starts: view.startWaits }).wait;
 }
-function lookReadFolder(folder, id2, read2) {
-  if (read2.kind === "cannot" || currentOf(read2.state, id2) !== null) return read2;
+function lookReadFolder(folder, ids, read2) {
+  if (read2.kind === "cannot" || ids.every((id2) => currentOf(read2.state, id2) !== null)) return read2;
   const whole2 = readJobState(folder);
   return whole2.kind === "cannot" ? whole2 : { kind: "yes", state: whole2.state, view: whole2.view, bad: whole2.bad };
 }
 function lookRead(deps, id2, read2) {
-  return lookReadFolder(deps.folder, id2, read2);
+  return lookReadFolder(deps.folder, [id2], read2);
 }
 var unplaced = (e2) => !isJobPlaced(e2) && e2.ended === null && e2.stop === null;
 function waitingState(e2, wait2) {
@@ -30570,6 +31649,13 @@ function waitingState(e2, wait2) {
   if (kind === "held" || kind === "needs-operator") return "held";
   return unplaced(e2) ? "queued" : "starting";
 }
+var artifactsShown = (home, job, s) => ({
+  count: s.count,
+  total_bytes: s.total_bytes,
+  available: s.count > 0 && readKept(home, job) !== null,
+  rejected: s.rejected,
+  ...s.fault === void 0 ? {} : { fault: s.fault }
+});
 function buildStatusBase(home, state, e2, id2, view, lock) {
   const ancestors = restartChainOf(state, e2).slice(1);
   const followers = lock === void 0 ? { kind: "unverified" } : readJobFollowers(home, e2.id, lock, ancestors);
@@ -30586,10 +31672,12 @@ function buildStatusBase(home, state, e2, id2, view, lock) {
     wait: waitOf3(view, state, e2),
     by: e2.by,
     item: e2.item,
+    ...e2.checks === void 0 ? {} : { checks: e2.checks },
     followed_by: followedBy,
     ...followedUnverified ? { followed_unverified: true } : {},
     // where its settings came from (card settings-source rule 11): the run's own, so a reuse shows the reused result's
-    ...e2.settings === void 0 ? {} : { settings: e2.settings }
+    ...e2.settings === void 0 ? {} : { settings: e2.settings },
+    ...e2.ended?.artifacts === void 0 ? {} : { artifacts: artifactsShown(home, e2.id, e2.ended.artifacts) }
   };
   return { base, ancestors };
 }
@@ -30600,7 +31688,7 @@ function elapsedMin(e2, state, now2) {
   return run3.kind === "span" ? run3.s / 60 : null;
 }
 function readLedgerProgress(folder, id2, now2, lock) {
-  const read2 = lookReadFolder(folder, id2, readJobView(folder));
+  const read2 = lookReadFolder(folder, [id2], readJobView(folder));
   if (read2.kind === "cannot") return read2;
   const asked2 = resolveJob(read2.state, id2);
   if (asked2.kind === "unknown") return cannot(`cannot judge: no job ${id2} in the ledger`);
@@ -30732,12 +31820,12 @@ function jobList(state, mine) {
     const by2 = requesterOf(state, e2);
     if (mine !== null && by2 !== mine) continue;
     const phase = e2.ended !== null ? stateOfOutcome(e2.ended.outcome) : e2.stop !== null ? "stopping" : e2.handle === null ? waitingState(e2, null) : "running";
-    rows2.push({ job: id2, state: phase, pool: placedPool(e2), app: e2.app, workload: e2.workload, by: by2, item: e2.item, outcome: e2.ended?.outcome ?? null, from: null });
+    rows2.push({ job: id2, state: phase, pool: placedPool(e2), app: e2.app, workload: e2.workload, ...e2.checks === void 0 ? {} : { checks: e2.checks }, by: by2, item: e2.item, outcome: e2.ended?.outcome ?? null, from: null });
   }
   for (const r of state.reuses.values()) {
     if (mine !== null && r.by !== mine) continue;
     const from = state.jobs.get(r.from);
-    rows2.push({ job: r.job, state: "reused", pool: from === void 0 ? null : placedPool(from), app: from?.app ?? "?", workload: from?.workload ?? "?", by: r.by, item: null, outcome: from?.ended?.outcome ?? null, from: r.from });
+    rows2.push({ job: r.job, state: "reused", pool: from === void 0 ? null : placedPool(from), app: from?.app ?? "?", workload: from?.workload ?? "?", ...from?.checks === void 0 ? {} : { checks: from.checks }, by: r.by, item: null, outcome: from?.ended?.outcome ?? null, from: r.from });
   }
   return rows2;
 }
@@ -30750,6 +31838,109 @@ function refreshStatusFollower(home, status2, lock, ancestors = []) {
     ...rest,
     followed_by,
     ...unverified ? { followed_unverified: true } : {}
+  };
+}
+
+// src/acts/start-wave.ts
+var WAVE_DISPATCHES = 4;
+function merged(group) {
+  const bases = /* @__PURE__ */ new Set();
+  return group.flatMap((g) => g.writes).filter((w) => {
+    if (w.kind !== "base") return true;
+    const key = JSON.stringify([w.folder, w.ref]);
+    if (bases.has(key)) return false;
+    bases.add(key);
+    return true;
+  });
+}
+function startWave(relay, size, width = WAVE_DISPATCHES) {
+  const id2 = {};
+  const reads = /* @__PURE__ */ new Map();
+  let turn2 = Promise.resolve();
+  let coming = size;
+  let waiting = [];
+  let free = width;
+  const queue = [];
+  const send = (group) => {
+    const [first2] = group;
+    if (first2 === void 0) return;
+    let answer3;
+    try {
+      if (relay === void 0) throw new Error("no code relay adapter is built here");
+      answer3 = relay.push(first2.address, merged(group));
+    } catch (e2) {
+      for (const g of group) g.reject(e2);
+      return;
+    }
+    if ("kind" in answer3 && answer3.rejected === true && group.length > 1) {
+      for (const g of group) send([g]);
+      return;
+    }
+    for (const g of group) g.resolve(answer3);
+  };
+  const flush3 = async () => {
+    const all = waiting;
+    waiting = [];
+    for (const address of new Set(all.map((w) => w.address))) {
+      const group = all.filter((w) => w.address === address);
+      const failed3 = /* @__PURE__ */ new Map();
+      const judged = /* @__PURE__ */ new Set();
+      for (const { verify } of group) {
+        if (judged.has(verify.key)) continue;
+        judged.add(verify.key);
+        try {
+          await verify.run();
+        } catch (e2) {
+          failed3.set(verify.key, e2);
+        }
+      }
+      for (const g of group) if (failed3.has(g.verify.key)) g.reject(failed3.get(g.verify.key));
+      send(group.filter((g) => !failed3.has(g.verify.key)));
+    }
+  };
+  const came = () => {
+    coming--;
+    if (coming === 0) void flush3();
+  };
+  return () => {
+    let counted = false;
+    const leave = () => {
+      if (counted) return;
+      counted = true;
+      came();
+    };
+    return {
+      id: id2,
+      leave,
+      shared: (key, read2) => {
+        const kept2 = reads.get(key);
+        if (kept2 !== void 0) return kept2;
+        const made2 = read2();
+        reads.set(key, made2);
+        return made2;
+      },
+      inTurn: (write) => {
+        const mine = turn2.then(write);
+        turn2 = mine.then(() => void 0, () => void 0);
+        return mine;
+      },
+      push: (address, writes3, verify) => new Promise((resolve9, reject) => {
+        waiting.push({ address, writes: writes3, verify, resolve: resolve9, reject });
+        leave();
+      }),
+      dispatch: async (call3) => {
+        leave();
+        if (free > 0) free--;
+        else await new Promise((go) => queue.push(go));
+        try {
+          return await call3();
+        } finally {
+          const next = queue.shift();
+          if (next === void 0) free++;
+          else next();
+        }
+      }
+    };
   };
 }
 
@@ -30779,6 +31970,13 @@ function removedOnlyByClearance(removed2) {
   }
   return false;
 }
+function privacyUnread(read2) {
+  if (read2.some((r) => r.privacy === "private")) return [];
+  return read2.filter((r) => r.privacy === "unknown").map((r) => r.key ?? r.repo);
+}
+var cannotJudgePrivacy = (unread3, why2) => cannot(
+  `cannot judge: repository privacy of ${unread3.join(", ")} could not be confirmed from the host API (rate-limited or unavailable), so public pools stay closed; retry later (${why2.replace(/^did not run: /, "")})`
+);
 var DID_NOT_RUN = "did not run: ";
 function placementRefusal(text5) {
   const message2 = text5.startsWith(DID_NOT_RUN) ? text5.slice(DID_NOT_RUN.length) : text5;
@@ -30809,9 +32007,13 @@ function declareTyped(deps, request, repos) {
   return localRefusal(deps, typed2.declaration) ?? typed2;
 }
 async function requestTyped(deps, input) {
-  const { request, by: by2, pinned } = input;
-  const stream = judgeStream(request, by2);
+  const stream = judgeStream(input.request, input.by);
   if (stream !== null) return stream;
+  const ask3 = askOf(deps, input);
+  return "kind" in ask3 ? ask3 : takeJob(deps, ask3);
+}
+function askOf(deps, input) {
+  const { request, by: by2, pinned } = input;
   if (input.repos.length !== request.pin.length) return cannot(`cannot judge: ${input.repos.length} repositories were read for ${request.pin.length} pins`);
   const typed2 = declareTyped(deps, request, input.repos);
   if (typed2.kind === "cannot") return typed2;
@@ -30822,7 +32024,7 @@ async function requestTyped(deps, input) {
   const keyed = jobKeyOf(deps, { name: request.job_type, typed: true, declaration: decl, manifest, repoEnv: typed2.repo_env });
   if ("kind" in keyed) return keyed;
   const key = keyed.key;
-  return takeJob(deps, {
+  return {
     decl,
     key,
     pinned,
@@ -30841,6 +32043,7 @@ async function requestTyped(deps, input) {
     fresh: request.fresh ?? null,
     wishes: wishesOf(request),
     ...input.clearance_hint === void 0 ? {} : { clearance_hint: input.clearance_hint },
+    ...input.unread_privacy === void 0 ? {} : { unread_privacy: input.unread_privacy },
     typed: {
       declaration: decl,
       clearance: typed2.clearance,
@@ -30853,7 +32056,7 @@ async function requestTyped(deps, input) {
       ...input.cache === void 0 ? {} : { cache: input.cache },
       ...input.lock_strips === void 0 ? {} : { lock_strips: input.lock_strips }
     }
-  });
+  };
 }
 function baseCopyNote(repositories) {
   const at3 = repositories.map((r) => repositories.length === 1 ? r.base_commit.slice(0, 7) : `${r.key}@${r.base_commit.slice(0, 7)}`);
@@ -30871,7 +32074,65 @@ async function submitJob(deps, input) {
   if (world2 === void 0) return cannot("cannot judge: this call has no identity checks wired, so a job request cannot be submitted");
   const decoded = decodeRequest(input.text, []);
   if (decoded.kind === "cannot") return refusedFrom(isMalformed(decoded) ? 64 : 1, decoded);
-  const request = decoded.request;
+  const { request } = decoded;
+  const checked2 = await preflight(deps, world2, input, request);
+  if (checked2.kind !== "ready") return checked2;
+  if (isBatch(request)) return submitBatch(deps, world2, input, request, checked2);
+  if (input.dry === true) {
+    const shown2 = dryRunOf(deps, input, request, checked2);
+    if ("why" in shown2) return shown2;
+    const { repo_env, ...own2 } = shown2;
+    return { kind: "checked", ...sharedOfDryRun(request, checked2, repo_env), ...own2 };
+  }
+  const pinned = pinRequest(checked2.pinned, world2.git);
+  if ("kind" in pinned) return pinned;
+  const asked2 = await requestTyped(deps, typedRequestOf(input, request, checked2, pinned));
+  if (asked2.kind === "cannot" && "reasons" in asked2) return refusedFrom(1, asked2);
+  return asked2;
+}
+var typedRequestOf = (input, request, checked2, pinned) => ({
+  request,
+  by: input.by,
+  ...input.actor === void 0 ? {} : { actor: input.actor },
+  pinned,
+  repos: checked2.repos,
+  recorded: checked2.recorded,
+  ...checked2.cache === void 0 ? {} : { cache: checked2.cache },
+  ...checked2.lock_strips.length === 0 ? {} : { lock_strips: checked2.lock_strips },
+  ...checked2.unpushed_hint === "" ? {} : { clearance_hint: checked2.unpushed_hint },
+  ...checked2.unread.length === 0 ? {} : { unread_privacy: checked2.unread }
+});
+var sharedOfDryRun = (request, checked2, repo_env) => ({
+  repositories: checked2.judged,
+  repo_env,
+  ledger_rules: "not-judged",
+  ledger_rules_judged: ["stream-not-caller", ...KEYLESS_RULES],
+  ledger_rules_not_judged: UNJUDGED_RULES,
+  job_type: request.job_type,
+  requires: request.requires ?? null,
+  prefers: request.prefers ?? null
+});
+function dryRunOf(deps, input, request, checked2, read2) {
+  const declared = declareTyped(deps, request, checked2.repos);
+  if (declared.kind === "cannot") return "reasons" in declared ? checked2.refusedOnBase(declared) : declared;
+  const placed = placementOfDryRun(deps, {
+    request,
+    by: input.by,
+    typed: declared,
+    ...checked2.cache === void 0 ? {} : { cache: checked2.cache },
+    ...read2 === void 0 ? {} : { read: read2 }
+  });
+  if (!("estimate" in placed)) return "reasons" in placed ? checked2.refusedOnBase(placed) : placed;
+  const estimate2 = checked2.unpushed_hint !== "" && placed.estimate.answer.kind === "refuse" && removedOnlyByClearance(placed.estimate.answer.removed) ? { ...placed.estimate, answer: { ...placed.estimate.answer, why: `${placed.estimate.answer.why}${checked2.unpushed_hint}` } } : placed.estimate;
+  const latched2 = placed.repeated === null ? latchedNow(deps, read2) : null;
+  if (latched2 !== null) return latched2;
+  const answer3 = estimate2.answer;
+  if (placed.repeated === null && checked2.unread.length > 0 && answer3.kind === "refuse" && removedOnlyByClearance(answer3.removed)) {
+    return cannotJudgePrivacy(checked2.unread, answer3.why);
+  }
+  return { repo_env: declared.repo_env, clearance: declared.clearance, repeated: placed.repeated, estimate: estimate2 };
+}
+async function preflight(deps, world2, input, request) {
   const stream = judgeStream(request, input.by);
   if (stream !== null) return refusedFrom(1, stream);
   const retired = (request.prefers?.pools ?? []).flatMap((id2, i) => {
@@ -30948,10 +32209,11 @@ async function submitJob(deps, input) {
   const judged = recorded.map((r, i) => ({ ...r, base_commit: baseCommits[i] }));
   const refusedOnBase = (r) => input.dry === true ? { ...refusedFrom(1, { ...r, why: `${r.why}; ${baseCopyNote(judged)}` }), repositories: judged } : refusedFrom(1, r);
   const needsPackages = repos.some((r) => r.base?.packages !== null && r.base?.packages !== void 0);
-  if (needsPackages && world2.livePrivacy === void 0) {
-    return cannot("cannot judge: private package auth requires a live host privacy reader, which is not wired");
+  const needsLive = needsPackages || stagesPublicCommit(request);
+  if (needsLive && world2.livePrivacy === void 0) {
+    return cannot(`cannot judge: ${needsPackages ? "private package auth" : "stage_public_commit"} requires a live host privacy reader, which is not wired`);
   }
-  const readPrivacy = needsPackages ? world2.livePrivacy : world2.privacy;
+  const readPrivacy = needsLive ? world2.livePrivacy : world2.privacy;
   const read2 = [];
   for (const [i, r] of repos.entries()) {
     let privacy = "unknown";
@@ -30964,8 +32226,9 @@ async function submitJob(deps, input) {
     const reachable = deps.relay === void 0 ? void 0 : deps.relay.reachable(pin2.folder, r.key, pin2.commit);
     read2.push({ ...r, privacy, ...reachable === void 0 ? {} : { reachable } });
   }
+  const unread3 = privacyUnread(read2);
   const inherentlyPrivate = read2.some((r) => privateFor(r.privacy));
-  const unreachablePublicKeys = inherentlyPrivate ? [] : read2.filter((r) => r.reachable === false).map((r) => r.key ?? r.repo);
+  const unreachablePublicKeys = inherentlyPrivate || stagesPublicCommit(request) ? [] : read2.filter((r) => r.reachable === false).map((r) => r.key ?? r.repo);
   const unpushedHint = unreachablePublicKeys.length === 0 ? "" : `; commit in ${unreachablePublicKeys.join(", ")} was not found on locally known remote-tracking refs (push it or refresh remote-tracking refs to use a public pool, or allow a private-relay pool)`;
   const grantedScopesByIdx = /* @__PURE__ */ new Map();
   if (needsPackages) {
@@ -31013,7 +32276,8 @@ async function submitJob(deps, input) {
     let playwrightVersion = null;
     const baseLockByIdx = /* @__PURE__ */ new Map();
     for (const [i, r] of read2.entries()) {
-      if (r.base?.runtime?.playwright_shell !== true) continue;
+      const runtime = r.base?.runtime ?? null;
+      if (r.base === null || runtime === null || browsersOf(runtime).length === 0) continue;
       const store2 = baseStores[i];
       const baseCommit = baseCommits[i];
       const lockfile = r.base.packages?.lockfile ?? PACKAGE_LOCKFILE;
@@ -31120,59 +32384,126 @@ async function submitJob(deps, input) {
       private_store: needsPackages
     };
   }
-  if (input.dry === true) {
-    const declared = declareTyped(deps, request, read2);
-    if (declared.kind === "cannot") return "reasons" in declared ? refusedOnBase(declared) : declared;
-    const placed = placementOfDryRun(deps, {
-      request,
-      by: input.by,
-      typed: declared,
-      ...recordedCache === void 0 ? {} : { cache: recordedCache }
-    });
-    if (!("estimate" in placed)) return "reasons" in placed ? refusedOnBase(placed) : placed;
-    const estimate2 = unpushedHint !== "" && placed.estimate.answer.kind === "refuse" && removedOnlyByClearance(placed.estimate.answer.removed) ? { ...placed.estimate, answer: { ...placed.estimate.answer, why: `${placed.estimate.answer.why}${unpushedHint}` } } : placed.estimate;
-    const latched2 = placed.repeated === null ? latchedNow(deps) : null;
-    if (latched2 !== null) return latched2;
-    return {
-      kind: "checked",
-      repositories: judged,
-      repo_env: declared.repo_env,
-      ledger_rules: "not-judged",
-      ledger_rules_judged: ["stream-not-caller", ...KEYLESS_RULES],
-      ledger_rules_not_judged: UNJUDGED_RULES,
-      job_type: request.job_type,
-      clearance: declared.clearance,
-      requires: request.requires ?? null,
-      prefers: request.prefers ?? null,
-      repeated: placed.repeated,
-      estimate: estimate2
-    };
-  }
-  const pinned = pinRequest(pinnedRepos, world2.git);
-  if ("kind" in pinned) return pinned;
-  const asked2 = await requestTyped(deps, {
-    request,
-    by: input.by,
-    ...input.actor === void 0 ? {} : { actor: input.actor },
-    pinned,
-    repos: read2,
+  return {
+    kind: "ready",
+    judged,
     recorded,
+    pinned: pinnedRepos,
+    repos: read2,
     ...recordedCache === void 0 ? {} : { cache: recordedCache },
-    ...lockStrips.length === 0 ? {} : { lock_strips: lockStrips },
-    ...unpushedHint === "" ? {} : { clearance_hint: unpushedHint }
-  });
-  if (asked2.kind === "cannot" && "reasons" in asked2) return refusedFrom(1, asked2);
-  return asked2;
+    lock_strips: lockStrips,
+    unpushed_hint: unpushedHint,
+    unread: unread3,
+    refusedOnBase
+  };
 }
-function latchedNow(deps) {
-  const read2 = readJobState(deps.folder);
+function latchedNow(deps, known) {
+  const read2 = known ?? readJobState(deps.folder);
   return (read2.kind === "yes" ? gateAnswer(read2.state.estop) : null) ?? proposalGate(deps);
 }
+var heldBy = (reason) => standingOfWait({ reason, operator_only: operatorOnly(reason) }) === "held";
 var proposalGate = (deps) => deps.data.proposal === void 0 || deps.data.proposal === null ? null : proposedAnswer(deps.data.proposal);
+function askedJobOf(ask3, id2) {
+  const privateCache = (ask3.typed?.cache?.private_store === true || ask3.typed?.cache === void 0 && ask3.typed?.packages !== void 0) && ask3.fresh !== "suspect-machine";
+  const work = ask3.typed === null ? void 0 : workKeyOf(ask3.decl.steps);
+  return {
+    id: id2,
+    app: ask3.app,
+    workload: ask3.workload,
+    clearance: ask3.typed?.clearance ?? null,
+    wishes: ask3.wishes,
+    ...work === void 0 ? {} : { work },
+    ...ask3.typed?.packages === void 0 ? {} : { packages: ask3.typed.packages },
+    ...privateCache ? { private_cache: true } : {}
+  };
+}
+function judgeAsk(deps, ask3, given, state, ctx) {
+  const { decl, key, pinned } = ask3;
+  const { id: id2, untracked, readings } = given;
+  const joined2 = (job, how) => ({
+    event: "job-joined",
+    job,
+    key,
+    app: ask3.app,
+    by: ask3.by,
+    item: ask3.item,
+    set: ask3.set,
+    landing: ask3.landing,
+    heads: pinned.heads,
+    stream: ask3.stream,
+    how,
+    ...ask3.typed === null || ask3.request_id === null ? {} : { request_id: ask3.request_id, request: ask3.request },
+    ...ask3.actor === void 0 ? {} : { actor: ask3.actor }
+  });
+  let rerun = false;
+  if (ask3.typed !== null) {
+    const rule = judgeSubmit(state, ctx.records, { request: ask3.request, request_id: ask3.request_id, key, follows: ask3.follows }, deps.data.sections.jobs.reruns);
+    if (rule.kind === "cannot") return rule;
+    if (rule.kind === "repeated") return { record: null, value: { how: "repeated", job: rule.job, was: rule.how } };
+    rerun = rule.rerun;
+  }
+  const own2 = rerun || ask3.fresh !== null;
+  const run3 = own2 ? null : reusableRun(state, key);
+  if (run3 !== null && readReport(homeOf(deps), key, run3.job).kind === "yes") return { record: joined2(run3.job, "reused"), value: { how: "reused", from: run3.job } };
+  const active2 = own2 ? null : joinableJobFor(state, key, ask3.wishes)?.id ?? given.queuing?.get(key) ?? null;
+  if (active2 !== null) return { record: joined2(active2, "joined"), value: { how: "joined", job: active2 } };
+  const latched2 = gateAnswer(state.estop);
+  if (latched2 !== null) return latched2;
+  const proposed = proposalGate(deps);
+  if (proposed !== null) return proposed;
+  const stale = stalePolicyOf(deps, lastAdopted(ctx.records));
+  if (stale !== null) return stale;
+  const held = paused(state);
+  if (untracked !== null && !held) return cannot(`cannot judge: ${untracked}; ask again once that is settled`);
+  const came = meterReadOnly(readings);
+  const chosen = chooseSite(deps, askedJobOf(ask3, id2), decl, state, { ...ctx, readings: came });
+  if ("kind" in chosen && chosen.kind !== "no-capacity") {
+    return "no_pool" in chosen && ask3.typed !== null ? { record: null, value: { how: "refused", why: chosen.why, clearance_only: removedOnlyByClearance(chosen.removed) } } : chosen;
+  }
+  if (!("kind" in chosen)) {
+    const reached = reach(deps, chosen.site);
+    if ("kind" in reached) return reached;
+    if (!held && chosen.place === "remote") {
+      const reservation = deps.money.planReservation({ job: chosen.input, pool: chosen.site.id, view: ctx.view, now: ctx.now, by: ask3.by, readings: came });
+      if (reservation.kind === "cannot") return reservation;
+    }
+  }
+  const queued = {
+    event: "job-queued",
+    job: id2,
+    attempt: 1,
+    key,
+    request_id: ask3.request_id,
+    by: ask3.by,
+    stream: ask3.stream,
+    request: ask3.request,
+    manifest: pinned.frozen.manifest,
+    limit_s: ask3.limit_s,
+    ...ask3.typed === null ? {} : {
+      declaration: ask3.typed.declaration,
+      privacy: ask3.typed.clearance,
+      ...ask3.typed.host_privacy !== void 0 && ask3.typed.host_privacy !== ask3.typed.clearance ? { host_privacy: ask3.typed.host_privacy } : {}
+    },
+    ...ask3.typed === null || Object.keys(ask3.typed.repo_env).length === 0 ? {} : { repo_env: { ...ask3.typed.repo_env } },
+    ...ask3.typed?.repositories === void 0 ? {} : { repositories: ask3.typed.repositories },
+    // where its settings came from (card settings-source rule 11): provenance for status, the report and the board, never keyed
+    ...ask3.typed === null ? {} : { settings: ask3.typed.settings },
+    // a fresh job's reason, on its first record (fresh-run ruling, rule 6): joining and reuse pass the job by from here on
+    ...ask3.fresh === null ? {} : { fresh: ask3.fresh },
+    ...ask3.actor === void 0 ? {} : { actor: ask3.actor },
+    ...ask3.typed?.runtime === void 0 ? {} : { runtime: ask3.typed.runtime },
+    ...ask3.typed?.packages === void 0 ? {} : { packages: ask3.typed.packages },
+    ...ask3.typed?.cache === void 0 ? {} : { cache: ask3.typed.cache },
+    ...ask3.typed?.lock_strips === void 0 ? {} : { lock_strips: ask3.typed.lock_strips }
+  };
+  return { record: queued, value: { how: "new", held } };
+}
+function noPoolAnswer(ask3, claim) {
+  if (claim.clearance_only && ask3.unread_privacy !== void 0) return cannotJudgePrivacy(ask3.unread_privacy, claim.why);
+  return placementRefusal(claim.clearance_only && ask3.clearance_hint !== void 0 ? `${claim.why}${ask3.clearance_hint}` : claim.why);
+}
 async function takeJob(deps, ask3) {
   const { decl, key, pinned } = ask3;
-  const req3 = ask3;
-  const manifest = pinned.frozen.manifest;
   const home = homeOf(deps);
   const before = readJobState(deps.folder);
   if (before.kind === "cannot") return before;
@@ -31182,103 +32513,11 @@ async function takeJob(deps, ask3) {
   if (!lock.ok) return cannot(`cannot judge: the job id ${id2} is taken`);
   let kept2 = false;
   try {
-    const privateCache = (ask3.typed?.cache?.private_store === true || ask3.typed?.cache === void 0 && ask3.typed?.packages !== void 0) && ask3.fresh !== "suspect-machine";
-    const work = ask3.typed === null ? void 0 : workKeyOf(decl.steps);
-    const asked2 = {
-      id: id2,
-      app: req3.app,
-      workload: req3.workload,
-      clearance: ask3.typed?.clearance ?? null,
-      wishes: ask3.wishes,
-      ...work === void 0 ? {} : { work },
-      ...ask3.typed?.packages === void 0 ? {} : { packages: ask3.typed.packages },
-      ...privateCache ? { private_cache: true } : {}
-    };
-    const readings = await readingsOf(deps, asked2, decl, before.state);
-    const claim = await appendWhen(deps, (state, ctx) => {
-      const joined = (job, how2) => ({
-        event: "job-joined",
-        job,
-        key,
-        app: req3.app,
-        by: req3.by,
-        item: req3.item,
-        set: req3.set,
-        landing: req3.landing,
-        heads: pinned.heads,
-        stream: req3.stream,
-        how: how2,
-        ...ask3.typed === null || ask3.request_id === null ? {} : { request_id: ask3.request_id, request: ask3.request },
-        ...ask3.actor === void 0 ? {} : { actor: ask3.actor }
-      });
-      let rerun = false;
-      if (ask3.typed !== null) {
-        const rule = judgeSubmit(state, ctx.records, { request: ask3.request, request_id: ask3.request_id, key, follows: ask3.follows }, deps.data.sections.jobs.reruns);
-        if (rule.kind === "cannot") return rule;
-        if (rule.kind === "repeated") return { record: null, value: { how: "repeated", job: rule.job, was: rule.how } };
-        rerun = rule.rerun;
-      }
-      const own2 = rerun || ask3.fresh !== null;
-      const run3 = own2 ? null : reusableRun(state, key);
-      if (run3 !== null && readReport(home, key, run3.job).kind === "yes") return { record: joined(run3.job, "reused"), value: { how: "reused", from: run3.job } };
-      const active2 = own2 ? null : joinableJobFor(state, key, ask3.wishes);
-      if (active2 !== null) return { record: joined(active2.id, "joined"), value: { how: "joined", job: active2.id } };
-      const latched2 = gateAnswer(state.estop);
-      if (latched2 !== null) return latched2;
-      const proposed = proposalGate(deps);
-      if (proposed !== null) return proposed;
-      const stale = stalePolicyOf(deps, lastAdopted(ctx.records));
-      if (stale !== null) return stale;
-      const held = paused(state);
-      if (untracked !== null && !held) return cannot(`cannot judge: ${untracked}; ask again once that is settled`);
-      const came = meterReadOnly(readings);
-      const chosen = chooseSite(deps, asked2, decl, state, { ...ctx, readings: came });
-      if ("kind" in chosen && chosen.kind !== "no-capacity") {
-        return "no_pool" in chosen && ask3.typed !== null ? { record: null, value: { how: "refused", why: chosen.why, clearance_only: removedOnlyByClearance(chosen.removed) } } : chosen;
-      }
-      if (!("kind" in chosen)) {
-        const reached = reach(deps, chosen.site);
-        if ("kind" in reached) return reached;
-        if (!held && chosen.place === "remote") {
-          const reservation = deps.money.planReservation({ job: chosen.input, pool: chosen.site.id, view: ctx.view, now: ctx.now, by: req3.by, readings: came });
-          if (reservation.kind === "cannot") return reservation;
-        }
-      }
-      const queued = {
-        event: "job-queued",
-        job: id2,
-        attempt: 1,
-        key,
-        request_id: ask3.request_id,
-        by: req3.by,
-        stream: ask3.stream,
-        request: ask3.request,
-        manifest,
-        limit_s: ask3.limit_s,
-        ...ask3.typed === null ? {} : {
-          declaration: ask3.typed.declaration,
-          privacy: ask3.typed.clearance,
-          ...ask3.typed.host_privacy !== void 0 && ask3.typed.host_privacy !== ask3.typed.clearance ? { host_privacy: ask3.typed.host_privacy } : {}
-        },
-        ...ask3.typed === null || Object.keys(ask3.typed.repo_env).length === 0 ? {} : { repo_env: { ...ask3.typed.repo_env } },
-        ...ask3.typed?.repositories === void 0 ? {} : { repositories: ask3.typed.repositories },
-        // where its settings came from (card settings-source rule 11): provenance for status, the report and the board, never keyed
-        ...ask3.typed === null ? {} : { settings: ask3.typed.settings },
-        // a fresh job's reason, on its first record (fresh-run ruling, rule 6): joining and reuse pass the job by from here on
-        ...ask3.fresh === null ? {} : { fresh: ask3.fresh },
-        ...ask3.actor === void 0 ? {} : { actor: ask3.actor },
-        ...ask3.typed?.runtime === void 0 ? {} : { runtime: ask3.typed.runtime },
-        ...ask3.typed?.packages === void 0 ? {} : { packages: ask3.typed.packages },
-        ...ask3.typed?.cache === void 0 ? {} : { cache: ask3.typed.cache },
-        ...ask3.typed?.lock_strips === void 0 ? {} : { lock_strips: ask3.typed.lock_strips }
-      };
-      return { record: queued, value: { how: "new", held } };
-    });
+    const readings = await readingsOf(deps, askedJobOf(ask3, id2), decl, before.state);
+    const claim = await appendWhen(deps, (state, ctx) => judgeAsk(deps, ask3, { id: id2, untracked, readings }, state, ctx));
     if (claim.kind === "cannot") return claim;
     const answer3 = claim.value;
-    if (answer3.how === "refused") {
-      return placementRefusal(answer3.clearance_only && ask3.clearance_hint !== void 0 ? `${answer3.why}${ask3.clearance_hint}` : answer3.why);
-    }
+    if (answer3.how === "refused") return noPoolAnswer(ask3, answer3);
     let onPause = false;
     if (answer3.how === "new") {
       kept2 = true;
@@ -31287,15 +32526,14 @@ async function takeJob(deps, ask3) {
       if (placed.kind === "cannot") return placed;
       const ownAnswer = placed.kind === "refused" && (placed.cause === "refused" || placed.cause === "decision");
       if (placed.kind === "refused" && (!ownAnswer || ask3.typed === null)) return cannot(placed.why);
-      onPause = placed.kind === "waiting" && standingOfWait({ reason: placed.reason, operator_only: operatorOnly(placed.reason) }) === "held";
-      if (placed.kind !== "waiting" && placed.kind !== "refused") await advanceLocked(deps, home, id2);
+      onPause = placed.kind === "waiting" && heldBy(placed.reason);
     }
     lock.release();
     if (answer3.how === "reused") await deps.bridge?.send(deps, { kind: "job", job: answer3.from });
     if (answer3.how === "joined" || answer3.how === "repeated") await advanceJob(deps, answer3.job);
     else if (answer3.how === "reused") await advanceJob(deps, answer3.from);
     const shown2 = answer3.how === "joined" || answer3.how === "repeated" ? answer3.job : answer3.how === "reused" ? answer3.from : id2;
-    const read2 = readJobView(deps.folder);
+    const read2 = lookReadFolder(deps.folder, [shown2], readJobView(deps.folder));
     if (read2.kind === "cannot") return read2;
     const status2 = await describeJob(deps, read2.state, shown2, null, read2.view);
     if (status2.kind === "cannot") return status2;
@@ -31306,13 +32544,186 @@ async function takeJob(deps, ask3) {
     return cannot(`cannot judge: ${msg(e2)}`);
   } finally {
     lock.release();
-    if (!kept2) rmSync9(join29(home, "jobs", id2), { recursive: true, force: true });
+    if (!kept2) rmSync10(join30(home, "jobs", id2), { recursive: true, force: true });
   }
+}
+function batchRefusal(found, sets) {
+  const keyOf4 = (r) => JSON.stringify([r.code, r.field, r.message]);
+  const said = /* @__PURE__ */ new Map();
+  for (const f of found) for (const r of f.reasons) said.set(keyOf4(r), (said.get(keyOf4(r)) ?? /* @__PURE__ */ new Set()).add(f.set));
+  const reasons = /* @__PURE__ */ new Map();
+  for (const f of found) {
+    for (const r of f.reasons) {
+      const shared = said.get(keyOf4(r))?.size === sets && !r.field.startsWith("$.work.checks");
+      const own2 = shared ? r : { ...r, field: `$.work.sets[${f.set}]` };
+      reasons.set(keyOf4(own2), own2);
+    }
+  }
+  const all = [...reasons.values()];
+  const shown2 = all.slice(0, REQUEST_REASONS_MAX);
+  const more = all.length - shown2.length;
+  return { why: `the request is not taken: ${shown2.map((r) => `${r.field}: ${r.message}`).join("; ")}${more > 0 ? `; and ${more} more` : ""}; no job of the batch was queued`, reasons: shown2 };
+}
+async function submitBatch(deps, world2, input, batch, checked2) {
+  const requests = requestsOfBatch(batch);
+  const { sets } = batch.work;
+  if (input.dry === true) {
+    const read2 = readJobState(deps.folder);
+    if (read2.kind === "cannot") return read2;
+    const shown2 = [];
+    const refused7 = [];
+    let repo_env = {};
+    for (const [i, request] of requests.entries()) {
+      const one2 = dryRunOf(deps, input, request, checked2, read2);
+      if ("why" in one2) {
+        if (one2.kind === "cannot") return one2;
+        refused7.push({ set: i, reasons: one2.reasons });
+        continue;
+      }
+      ({ repo_env } = one2);
+      shown2.push({ set: sets[i], request_id: request.request_id ?? null, clearance: one2.clearance, repeated: one2.repeated, estimate: one2.estimate });
+    }
+    if (refused7.length > 0) return checked2.refusedOnBase(batchRefusal(refused7, sets.length));
+    return { kind: "batch-checked", ...sharedOfDryRun(batch, checked2, repo_env), sets: shown2 };
+  }
+  const pinned = pinRequest(checked2.pinned, world2.git);
+  if ("kind" in pinned) return pinned;
+  const asks = [];
+  const refused6 = [];
+  for (const [i, request] of requests.entries()) {
+    const ask3 = askOf(deps, typedRequestOf(input, request, checked2, pinned));
+    if (!("kind" in ask3)) asks.push(ask3);
+    else if ("reasons" in ask3) refused6.push({ set: i, reasons: ask3.reasons });
+    else return ask3;
+  }
+  if (refused6.length > 0) return refusedFrom(1, batchRefusal(refused6, sets.length));
+  return takeBatch(deps, sets, asks);
+}
+async function takeBatch(deps, sets, asks) {
+  const home = homeOf(deps);
+  const before = readJobState(deps.folder);
+  if (before.kind === "cannot") return before;
+  const untracked = [];
+  for (const ask3 of asks) untracked.push(await keyRunMayExist(deps, home, before.state, ask3.key));
+  const members = [];
+  const kept2 = /* @__PURE__ */ new Set();
+  try {
+    for (const [i, ask3] of asks.entries()) {
+      const id2 = deps.newJobId();
+      const lock = tryJobLock(home, id2, deps.lock);
+      if (!lock.ok) return cannot(`cannot judge: the job id ${id2} is taken`);
+      members.push({ set: sets[i], ask: ask3, id: id2, lock });
+    }
+    const [first2] = members;
+    if (first2 === void 0) return cannot("cannot judge: a batch with no check set");
+    const readings = await readingsOf(deps, askedJobOf(first2.ask, first2.id), first2.ask.decl, before.state);
+    const written2 = await appendWhen(deps, (state, ctx) => {
+      const queuing = /* @__PURE__ */ new Map();
+      const claims2 = [];
+      const records = [];
+      const refused6 = [];
+      for (const [i, { ask: ask3, id: id2 }] of members.entries()) {
+        const step = judgeAsk(deps, ask3, { id: id2, untracked: untracked[i] ?? null, readings, queuing }, state, ctx);
+        const no3 = "kind" in step ? step : step.value.how === "refused" ? noPoolAnswer(ask3, step.value) : null;
+        if (no3 !== null) {
+          if (!("reasons" in no3)) return no3;
+          refused6.push({ set: i, reasons: no3.reasons });
+          continue;
+        }
+        const { record: record7, value } = step;
+        if (record7 !== null) records.push(record7);
+        if (value.how === "new" && ask3.fresh === null) queuing.set(ask3.key, id2);
+        claims2.push(value);
+      }
+      return refused6.length > 0 ? { record: null, value: { refused: refused6 } } : { record: records.length === 0 ? null : records, value: claims2 };
+    });
+    if (written2.kind === "cannot") return written2;
+    if ("refused" in written2.value) return refusedFrom(1, batchRefusal(written2.value.refused, members.length));
+    const claims = written2.value;
+    const made2 = members.filter((_, i) => claims[i]?.how === "new");
+    for (const m of made2) kept2.add(m.id);
+    const notes = /* @__PURE__ */ new Map();
+    const onPause = await startMade(deps, home, made2, readings, notes);
+    for (const from of new Set(claims.flatMap((c) => c.how === "reused" ? [c.from] : []))) await deps.bridge?.send(deps, { kind: "job", job: from });
+    const answered = members.map((m, i) => {
+      const claim = claims[i];
+      return { m, claim, job: claim.how === "reused" ? claim.from : claim.how === "new" ? m.id : claim.job };
+    });
+    const read2 = lookReadFolder(deps.folder, answered.map((a) => a.job), readJobView(deps.folder));
+    if (read2.kind === "cannot") return read2;
+    const said = /* @__PURE__ */ new Map();
+    const jobs = [];
+    for (const { m, claim, job } of answered) {
+      let status2 = said.get(job);
+      if (status2 === void 0) {
+        const described = await describeJob(deps, read2.state, job, null, read2.view);
+        if (described.kind === "cannot") return described;
+        ({ status: status2 } = described);
+        said.set(job, status2);
+      }
+      const how = claim.how === "repeated" ? claim.was : claim.how === "new" && onPause.has(job) ? "held" : claim.how;
+      const note = notes.get(job);
+      jobs.push({ set: m.set, request_id: m.ask.request_id, job, how, status: status2, ...note === void 0 ? {} : { note } });
+    }
+    return { kind: "batch", jobs };
+  } catch (e2) {
+    if (e2 instanceof GateCannotJudge) throw e2;
+    return cannot(`cannot judge: ${msg(e2)}`);
+  } finally {
+    for (const m of members) {
+      m.lock.release();
+      if (!kept2.has(m.id)) rmSync10(join30(home, "jobs", m.id), { recursive: true, force: true });
+    }
+  }
+}
+async function startMade(deps, home, made2, readings, notes) {
+  const placed = [];
+  const waiting = [];
+  let behind = null;
+  let stuck = null;
+  for (const m of made2) {
+    if (behind !== null || stuck !== null) {
+      waiting.push(m.id);
+      continue;
+    }
+    await checkpointAt2(deps, "after-queued");
+    const at3 = await placeOnly(deps, home, m.id, readings);
+    if (at3.kind === "placed") {
+      placed.push({ m, at: at3 });
+      continue;
+    }
+    if (at3.kind === "waiting") behind = at3.reason;
+    if (at3.kind === "cannot") stuck = at3.why;
+    if (at3.kind === "waiting" || at3.kind === "cannot") waiting.push(m.id);
+  }
+  if (behind !== null) stuck = (await waitTogether(deps, waiting, behind))?.why ?? null;
+  if (stuck !== null) for (const id2 of waiting) notes.set(id2, `not placed yet: ${stuck}`);
+  for (const m of made2) if (!placed.some((p) => p.m === m)) m.lock.release();
+  const join71 = startWave(deps.relay, placed.length);
+  const parts = placed.map((p) => ({ ...p, wave: join71() }));
+  const ended = await Promise.allSettled(parts.map(async ({ m, at: at3, wave }) => {
+    const start = () => startRun({ ...deps, wave }, home, at3.e, at3.site, m.ask.pinned.frozen);
+    try {
+      await (at3.site.place === "local" ? wave.dispatch(start) : start());
+    } finally {
+      wave.leave();
+      m.lock.release();
+    }
+  }));
+  for (const [i, e2] of ended.entries()) {
+    if (e2.status === "fulfilled") continue;
+    if (e2.reason instanceof GateCannotJudge) throw e2.reason;
+    notes.set(parts[i].m.id, `not started yet: ${msg(e2.reason)}`);
+  }
+  return new Set(behind !== null && heldBy(behind) ? waiting : []);
 }
 
 // src/acts/job-follow.ts
 var FIRST_SLEEP_MS = 2e3;
 var LONGEST_SLEEP_MS = 3e4;
+var BATCH_SLEEP_MS = 5e3;
+var rateLimited = (status2) => status2.note?.includes(RATE_LIMITED) === true;
+var afterFinish = (moving) => moving > 1 ? BATCH_SLEEP_MS : FIRST_SLEEP_MS;
 var SPREAD = 0.2;
 var unit = (u) => Number.isFinite(u) ? Math.min(1, Math.max(0, u)) : 0.5;
 var spreadMs = (ms2, u) => Math.max(1, Math.round(ms2 * (1 + SPREAD * (2 * unit(u) - 1))));
@@ -31373,6 +32784,7 @@ async function followUntil(deps, id2, options) {
       const elapsed_s = loopElapsed(start, secondsIn(deps.now(), clock), slept_s);
       if (elapsed_s >= options.timeout_s) return depart(status2, seen2.ancestors, "timeout", looks);
       track(status2.run);
+      if (rateLimited(status2)) sleep_ms = LONGEST_SLEEP_MS;
       const spread2 = deps.random === void 0 ? sleep_ms : spreadMs(sleep_ms, deps.random());
       const ms2 = Math.max(1, Math.min(spread2, Math.ceil((options.timeout_s - elapsed_s) * 1e3)));
       await deps.sleep(ms2);
@@ -31382,6 +32794,106 @@ async function followUntil(deps, id2, options) {
   } finally {
     release();
     track(null);
+  }
+}
+async function followMany(deps, ids, options) {
+  const wanted = [...new Set(ids)];
+  const lead = wanted[0];
+  if (lead === void 0) return { kind: "yes", items: [], end: "done", looks: 0 };
+  const began = deps.now();
+  let slept_s = 0;
+  if (deps.random !== void 0) {
+    const delay = startDelayMs(deps.random());
+    if (delay > 0) {
+      await deps.sleep(delay);
+      slept_s += delay / 1e3;
+    }
+  }
+  const left_ms = Math.max(0, Math.round((options.timeout_s - slept_s) * 1e3));
+  let give = deps.followGate === void 0 ? null : await deps.followGate.enter(lead, left_ms);
+  const release = () => {
+    const held = give;
+    give = null;
+    held?.();
+  };
+  const home = homeOf(deps);
+  const leases = /* @__PURE__ */ new Map();
+  const track = (id2, run3) => {
+    const held = leases.get(id2);
+    if (held?.run === run3) return;
+    const lease = registerFollower(home, run3, deps.lock);
+    held?.lease.release();
+    leases.set(id2, { run: run3, lease });
+  };
+  const untrack = (id2) => {
+    leases.get(id2)?.lease.release();
+    leases.delete(id2);
+  };
+  const untrackAll = () => {
+    for (const id2 of [...leases.keys()]) untrack(id2);
+  };
+  const left = /* @__PURE__ */ new Map();
+  try {
+    const first2 = readJobView(deps.folder);
+    const clock = clockFrame(first2.kind === "yes" ? first2.state.frame : ZERO_FRAME);
+    const start = secondsIn(began, clock);
+    const carried = /* @__PURE__ */ new Map();
+    if (first2.kind === "yes") {
+      for (const id2 of wanted) {
+        const tail2 = currentOf(first2.state, id2);
+        if (tail2 !== null && tail2.ended === null) track(id2, tail2.id);
+        carried.set(id2, { read: first2 });
+      }
+    }
+    let sleep_ms = FIRST_SLEEP_MS;
+    let looks = 0;
+    for (; ; ) {
+      looks++;
+      const moving = [];
+      let finished3 = false;
+      let limited = false;
+      for (const id2 of wanted) {
+        if (left.has(id2)) continue;
+        const seen2 = await followJob(deps, id2, carried.get(id2));
+        if (seen2.kind === "cannot") return seen2;
+        const { status: status2, ancestors } = seen2;
+        limited ||= rateLimited(status2);
+        carried.set(id2, { run: status2.run });
+        const end2 = status2.outcome !== null ? "done" : standingOfStatus(status2) === "needs-operator" ? "operator" : null;
+        if (end2 === null) {
+          track(id2, status2.run);
+          moving.push({ id: id2, status: status2, ancestors });
+          continue;
+        }
+        untrack(id2);
+        left.set(id2, { status: status2, ancestors, end: end2 });
+        if (end2 === "done") finished3 = true;
+      }
+      release();
+      if (moving.length === 0) break;
+      const elapsed_s = loopElapsed(start, secondsIn(deps.now(), clock), slept_s);
+      if (elapsed_s >= options.timeout_s) {
+        for (const m of moving) left.set(m.id, { status: m.status, ancestors: m.ancestors, end: "timeout" });
+        break;
+      }
+      if (finished3) sleep_ms = afterFinish(moving.length);
+      if (limited) sleep_ms = LONGEST_SLEEP_MS;
+      const spread2 = deps.random === void 0 ? sleep_ms : spreadMs(sleep_ms, deps.random());
+      const ms2 = Math.max(1, Math.min(spread2, Math.ceil((options.timeout_s - elapsed_s) * 1e3)));
+      await deps.sleep(ms2);
+      slept_s += ms2 / 1e3;
+      sleep_ms = Math.min(sleep_ms * 2, LONGEST_SLEEP_MS);
+    }
+    untrackAll();
+    const items = wanted.map((id2) => {
+      const l = left.get(id2);
+      return { status: refreshStatusFollower(home, l.status, deps.lock, l.ancestors), end: l.end };
+    });
+    const end = items.some((i) => i.end === "timeout") ? "timeout" : items.some((i) => i.end === "operator") ? "operator" : "done";
+    return { kind: "yes", items, end, looks };
+  } finally {
+    release();
+    untrackAll();
   }
 }
 
@@ -31614,7 +33126,7 @@ function foldBoard(records, options) {
   const frame = state.frame;
   const nowS = earliestIn(now2, frame);
   const since2 = nowS === null ? null : nowS - days * 86400;
-  const inside3 = (at3) => {
+  const inside4 = (at3) => {
     if (since2 === null) return true;
     const t = earliestIn(at3, frame);
     return t !== null && t >= since2;
@@ -31654,7 +33166,7 @@ function foldBoard(records, options) {
   }
   const unclaimed = [];
   for (const e2 of jobs) {
-    if (e2.ended === null || e2.superseded_by !== null || !inside3(e2.ended.at)) continue;
+    if (e2.ended === null || e2.superseded_by !== null || !inside4(e2.ended.at)) continue;
     const result = resultOf2(ix, five, e2);
     const chain = chainOf(state, e2);
     for (const h of holdersOf(ix, chain)) {
@@ -31679,7 +33191,8 @@ function foldBoard(records, options) {
       separation: res?.result === "check-result" ? res.separation : null,
       passed_on_rerun: res?.passed_on_rerun ?? false,
       // rule 12: shown for a pinned job only; under "base" it is always yes (review of item 6)
-      ...e2.settings?.source === "pinned" ? { equals_base: e2.settings.equals_base } : {}
+      ...e2.settings?.source === "pinned" ? { equals_base: e2.settings.equals_base } : {},
+      ...e2.checks === void 0 ? {} : { checks: e2.checks }
     };
     const stays = staysOf(steps, now2, frame);
     for (const pin2 of pinsOf(q2)) {
@@ -31695,7 +33208,7 @@ function foldBoard(records, options) {
     const open2 = d2.jobs.some((j) => j.e.ended === null);
     const dones = d2.jobs.flatMap((j) => j.e.ended === null ? [] : [j.e.ended.at]);
     const latestDone = latestOf(dones);
-    if (!open2 && (latestDone === null || !inside3(latestDone))) continue;
+    if (!open2 && (latestDone === null || !inside4(latestDone))) continue;
     const first2 = d2.jobs.reduce((least, j) => compareTimes(j.row.submitted, least, frame) < 0 ? j.row.submitted : least, d2.jobs[0].row.submitted);
     const results = d2.jobs.filter((j) => j.row.result === "green" || j.row.result === "red").map((j) => j.row.done);
     const last = open2 || results.length === 0 ? null : latestOf(results);
@@ -31758,26 +33271,26 @@ async function claimResult(deps, id2, by2, actor2) {
 }
 
 // src/acts/job-control.ts
-import { readdirSync as readdirSync13 } from "node:fs";
-import { join as join31 } from "node:path";
+import { readdirSync as readdirSync14 } from "node:fs";
+import { join as join32 } from "node:path";
 
 // src/adapters/redrive-mark.ts
-import { lstatSync as lstatSync15, mkdirSync as mkdirSync12, renameSync as renameSync11, unlinkSync as unlinkSync7, writeFileSync as writeFileSync12 } from "node:fs";
-import { join as join30 } from "node:path";
+import { lstatSync as lstatSync16, mkdirSync as mkdirSync13, renameSync as renameSync12, unlinkSync as unlinkSync7, writeFileSync as writeFileSync12 } from "node:fs";
+import { join as join31 } from "node:path";
 var MARK_DIR = "cache";
 var MARK_FILE = "estop-redrive.json";
 var MAX_FILE_BYTES2 = 1024;
 var MAX_AT = 64;
 var isLink2 = (path) => {
   try {
-    return lstatSync15(path).isSymbolicLink();
+    return lstatSync16(path).isSymbolicLink();
   } catch {
     return false;
   }
 };
 function redriveMark(folder) {
-  const dir = join30(stateOf(folder), MARK_DIR);
-  const file = join30(dir, MARK_FILE);
+  const dir = join31(stateOf(folder), MARK_DIR);
+  const file = join31(dir, MARK_FILE);
   return {
     last() {
       const read2 = readBounded(file, MAX_FILE_BYTES2);
@@ -31795,8 +33308,8 @@ function redriveMark(folder) {
       if (at3.length === 0 || at3.length > MAX_AT) return;
       try {
         if (isLink2(dir) || isLink2(file)) return;
-        mkdirSync12(dir, { recursive: true });
-        const tmp = join30(dir, `${MARK_FILE}.${process.pid}.tmp`);
+        mkdirSync13(dir, { recursive: true });
+        const tmp = join31(dir, `${MARK_FILE}.${process.pid}.tmp`);
         try {
           try {
             unlinkSync7(tmp);
@@ -31804,7 +33317,7 @@ function redriveMark(folder) {
           }
           writeFileSync12(tmp, `${JSON.stringify({ version: 1, at: at3 })}
 `, { flag: "wx", mode: 384 });
-          renameSync11(tmp, file);
+          renameSync12(tmp, file);
         } catch (error) {
           try {
             unlinkSync7(tmp);
@@ -32637,9 +34150,9 @@ async function stopAll(deps, by2, why2) {
     }
     let wrote = null;
     if (e2.stop === null) {
-      const fresh4 = deps.newJobId();
-      const lock = tryJobLock(home, fresh4, deps.lock);
-      if (!lock.ok) return cannot(`cannot judge: the job id ${fresh4} is taken`);
+      const fresh5 = deps.newJobId();
+      const lock = tryJobLock(home, fresh5, deps.lock);
+      if (!lock.ok) return cannot(`cannot judge: the job id ${fresh5} is taken`);
       try {
         const w = await appendWhen(deps, (state) => {
           const old = state.jobs.get(e2.id);
@@ -32650,13 +34163,13 @@ async function stopAll(deps, by2, why2) {
           if (other !== null && other.id !== old.id) return { record: stop, value: "stopped" };
           if (old.declaration !== null) return { record: stop, value: "stopped" };
           if (gateAnswer(state.estop) !== null) return { record: stop, value: "stopped" };
-          const restart = { event: "job-restart", job: fresh4, supersedes: old.id, key: old.key, by: by2, why: `${REQUEUE_WHY}: ${why2}` };
+          const restart = { event: "job-restart", job: fresh5, supersedes: old.id, key: old.key, by: by2, why: `${REQUEUE_WHY}: ${why2}` };
           const rawPool = placedPool(old) ?? old.pool;
           const canonicalPool = rawPool === "" ? "" : readSiteId(rawPool) === LOCAL ? LOCAL : resolvePoolId(deps.data.pools, rawPool);
           const starting = {
             // the copy is today's held request (`job-starting` with `held`), which hold-release replays; its site is decided again then
             event: "job-starting",
-            job: fresh4,
+            job: fresh5,
             key: old.key,
             app: old.app,
             workload: old.workload,
@@ -32673,7 +34186,7 @@ async function stopAll(deps, by2, why2) {
         });
         if (w.kind === "cannot") return w;
         wrote = w.value;
-        if (wrote === "requeued") requeued.push({ from: e2.id, job: fresh4 });
+        if (wrote === "requeued") requeued.push({ from: e2.id, job: fresh5 });
       } finally {
         lock.release();
       }
@@ -32703,6 +34216,7 @@ function statusOfRun(e2) {
     outcome: e2.ended?.outcome ?? null,
     followed_by: null,
     note: null,
+    ...e2.checks === void 0 ? {} : { checks: e2.checks },
     ...e2.settings === void 0 ? {} : { settings: e2.settings }
   };
 }
@@ -32788,7 +34302,7 @@ async function releaseAll(deps, by2, why2) {
 }
 var holds = (home, job, file) => {
   try {
-    const names = readdirSync13(join31(home, "jobs", job));
+    const names = readdirSync14(join32(home, "jobs", job));
     return typeof file === "string" ? names.includes(file) : names.some((n3) => file.test(n3));
   } catch {
     return false;
@@ -32802,7 +34316,7 @@ function stagedJobs(home) {
 }
 function jobsHolding(home, file) {
   try {
-    return readdirSync13(join31(home, "jobs"), { withFileTypes: true }).filter((d2) => d2.isDirectory() && holds(home, d2.name, file)).map((d2) => d2.name).sort();
+    return readdirSync14(join32(home, "jobs"), { withFileTypes: true }).filter((d2) => d2.isDirectory() && holds(home, d2.name, file)).map((d2) => d2.name).sort();
   } catch {
     return [];
   }
@@ -33515,27 +35029,27 @@ async function tell(n3, line2) {
 }
 
 // src/acts/run-job.ts
-import { appendFileSync as appendFileSync2, chmodSync as chmodSync2, lstatSync as lstatSync17, mkdirSync as mkdirSync14, mkdtempSync as mkdtempSync2, readdirSync as readdirSync15, readFileSync as readFileSync15, renameSync as renameSync12, rmSync as rmSync11, writeFileSync as writeFileSync13 } from "node:fs";
-import { join as join33 } from "node:path";
+import { appendFileSync as appendFileSync2, chmodSync as chmodSync2, lstatSync as lstatSync18, mkdirSync as mkdirSync15, mkdtempSync as mkdtempSync3, readdirSync as readdirSync16, readFileSync as readFileSync15, renameSync as renameSync13, rmSync as rmSync12, writeFileSync as writeFileSync13 } from "node:fs";
+import { join as join34 } from "node:path";
 
 // src/adapters/root-scratch.ts
-import { chmodSync, lstatSync as lstatSync16, mkdirSync as mkdirSync13, readdirSync as readdirSync14, rmSync as rmSync10 } from "node:fs";
-import { join as join32 } from "node:path";
+import { chmodSync, lstatSync as lstatSync17, mkdirSync as mkdirSync14, readdirSync as readdirSync15, rmSync as rmSync11 } from "node:fs";
+import { join as join33 } from "node:path";
 function rootScratch(root, n3) {
-  const scratch = join32(root, LAYOUT.scratch);
+  const scratch = join33(root, LAYOUT.scratch);
   try {
     let st;
     try {
-      st = lstatSync16(scratch);
+      st = lstatSync17(scratch);
     } catch {
       st = void 0;
     }
-    if (st === void 0) mkdirSync13(scratch, { mode: 448 });
+    if (st === void 0) mkdirSync14(scratch, { mode: 448 });
     else if (!st.isDirectory()) return { kind: "fault", why: `${LAYOUT.scratch}/ is no longer the layout's folder` };
     chmodSync(scratch, 448);
-    const path = join32(scratch, `root-${n3}`);
-    rmSync10(path, { recursive: true, force: true });
-    mkdirSync13(path, { mode: 448 });
+    const path = join33(scratch, `root-${n3}`);
+    rmSync11(path, { recursive: true, force: true });
+    mkdirSync14(path, { mode: 448 });
     chmodSync(path, 448);
     return { kind: "folder", path };
   } catch (e2) {
@@ -33543,18 +35057,18 @@ function rootScratch(root, n3) {
   }
 }
 function rootScratchSeal(root) {
-  const scratch = join32(root, LAYOUT.scratch);
+  const scratch = join33(root, LAYOUT.scratch);
   try {
     let st;
     try {
-      st = lstatSync16(scratch);
+      st = lstatSync17(scratch);
     } catch {
       return { kind: "sealed" };
     }
     if (!st.isDirectory()) return { kind: "fault", why: `${LAYOUT.scratch}/ is no longer the layout's folder` };
     chmodSync(scratch, 448);
-    for (const name of readdirSync14(scratch)) {
-      if (/^root-[0-9]+$/.test(name) && lstatSync16(join32(scratch, name)).isDirectory()) chmodSync(join32(scratch, name), 448);
+    for (const name of readdirSync15(scratch)) {
+      if (/^root-[0-9]+$/.test(name) && lstatSync17(join33(scratch, name)).isDirectory()) chmodSync(join33(scratch, name), 448);
     }
     return { kind: "sealed" };
   } catch (e2) {
@@ -33608,7 +35122,7 @@ var realGroupTools = {
     const own2 = groupOf(process.pid);
     return typeof own2 === "number" && pgid !== own2 && signalGroup(pgid, signal);
   },
-  sleep: (ms2) => new Promise((resolve8) => setTimeout(resolve8, ms2))
+  sleep: (ms2) => new Promise((resolve9) => setTimeout(resolve9, ms2))
 };
 
 // src/acts/run-job.ts
@@ -33617,14 +35131,14 @@ function labPortOf(range, slot3) {
   const port = range[0] + slot3;
   return port >= range[0] && port < range[1] ? port : null;
 }
-function keyAtRun(run3, decl, files, sha2565) {
+function keyAtRun(run3, decl, files, sha2566) {
   const layers = { ...files, repo: run3.repo_env ?? {} };
-  return { ...jobKey({ ...recordedKeyInputs(run3, decl), files: layers }, sha2565), layers };
+  return { ...jobKey({ ...recordedKeyInputs(run3, decl), files: layers }, sha2566), layers };
 }
 function writeAtomic(dir, name, text5) {
-  const tmp = join33(dir, `.${name}.${process.pid}.tmp`);
+  const tmp = join34(dir, `.${name}.${process.pid}.tmp`);
   writeFileSync13(tmp, text5);
-  renameSync12(tmp, join33(dir, name));
+  renameSync13(tmp, join34(dir, name));
 }
 var Stopped = class extends Error {
 };
@@ -33640,11 +35154,11 @@ async function runJob(deps, args) {
   }
   if (run3.workload !== args.workload) return { outcome: cannot(`run-job: --workload ${args.workload} is not the ${run3.workload} that ${args.manifest} was made for`) };
   try {
-    mkdirSync14(args.out, { recursive: true });
+    mkdirSync15(args.out, { recursive: true });
   } catch (e2) {
     return { outcome: cannot(`run-job: cannot make ${args.out}: ${e2 instanceof Error ? e2.message : String(e2)}`) };
   }
-  const log = join33(args.out, RUN_FILES.log);
+  const log = join34(args.out, RUN_FILES.log);
   const note = (text5) => appendFileSync2(log, `${text5}
 `);
   const progress = (step, why2 = null, group = null) => writeAtomic(args.out, RUN_FILES.progress, JSON.stringify({ step, note: why2, ...group === null || group.started === null ? {} : { pgid: group.pgid, started: group.started } }));
@@ -33780,9 +35294,9 @@ async function runJob(deps, args) {
     if (deps.abort.aborted) throw new Stopped();
   }
   function stopped() {
-    return new Promise((resolve8) => {
-      if (deps.abort.aborted) resolve8(null);
-      else deps.abort.addEventListener("abort", () => resolve8(null), { once: true });
+    return new Promise((resolve9) => {
+      if (deps.abort.aborted) resolve9(null);
+      else deps.abort.addEventListener("abort", () => resolve9(null), { once: true });
     });
   }
   async function runAll() {
@@ -33905,13 +35419,13 @@ async function runJob(deps, args) {
     return { kind: "green" };
   }
   function writeEnvelope() {
-    const dir = join33(args.out, RUN_RESULT.dir);
+    const dir = join34(args.out, RUN_RESULT.dir);
     try {
-      const there = lstatSync17(dir, { throwIfNoEntry: false });
+      const there = lstatSync18(dir, { throwIfNoEntry: false });
       if (there !== void 0) {
         if (there.isDirectory() && swept === null) chmodSync2(dir, 448);
-        const aside = mkdtempSync2(join33(args.out, `.${RUN_RESULT.dir}-left-`));
-        renameSync12(dir, join33(aside, RUN_RESULT.dir));
+        const aside = mkdtempSync3(join34(args.out, `.${RUN_RESULT.dir}-left-`));
+        renameSync13(dir, join34(aside, RUN_RESULT.dir));
         removeLeft(aside);
       }
     } catch (e2) {
@@ -33925,13 +35439,13 @@ async function runJob(deps, args) {
     if (work === null || run3.envelope === void 0) return;
     const text5 = envelopeLine(localEnvelope(run3, run3.envelope, checks, work));
     try {
-      mkdirSync14(dir);
-      const tmp = join33(dir, `.${RUN_RESULT.file}.tmp`);
+      mkdirSync15(dir);
+      const tmp = join34(dir, `.${RUN_RESULT.file}.tmp`);
       writeFileSync13(tmp, text5, { flag: "wx" });
-      renameSync12(tmp, join33(dir, RUN_RESULT.file));
+      renameSync13(tmp, join34(dir, RUN_RESULT.file));
     } catch (e2) {
       try {
-        rmSync11(dir, { recursive: true, force: true });
+        rmSync12(dir, { recursive: true, force: true });
       } catch {
       }
       note(`the envelope could not be written: ${e2 instanceof Error ? e2.message : String(e2)}`);
@@ -33939,14 +35453,14 @@ async function runJob(deps, args) {
   }
   function removeLeft(path) {
     const open2 = (p) => {
-      const st = lstatSync17(p, { throwIfNoEntry: false });
+      const st = lstatSync18(p, { throwIfNoEntry: false });
       if (st === void 0 || !st.isDirectory()) return;
       chmodSync2(p, 448);
-      for (const name of readdirSync15(p)) open2(join33(p, name));
+      for (const name of readdirSync16(p)) open2(join34(p, name));
     };
     try {
       if (swept === null) open2(path);
-      rmSync11(path, { recursive: true, force: true });
+      rmSync12(path, { recursive: true, force: true });
     } catch (e2) {
       note(`what a step left at ${RUN_RESULT.dir}/ was moved aside and not all of it could be removed: ${e2 instanceof Error ? e2.message : String(e2)}`);
     }
@@ -34044,13 +35558,13 @@ import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 
 // src/acts/tick.ts
 import { existsSync as existsSync3 } from "node:fs";
-import { join as join37 } from "node:path";
+import { join as join38 } from "node:path";
 
 // src/old-tool/history-read.ts
 import { readFileSync as readFileSync16 } from "node:fs";
-import { join as join34 } from "node:path";
+import { join as join35 } from "node:path";
 function readOldHistoryIfThere(fastlaneDir) {
-  const file = join34(fastlaneDir, "events.jsonl");
+  const file = join35(fastlaneDir, "events.jsonl");
   try {
     return readFileSync16(file, { encoding: "utf8", flag: "r" });
   } catch (error) {
@@ -34060,8 +35574,8 @@ function readOldHistoryIfThere(fastlaneDir) {
 }
 
 // src/old-tool/shadow-step.ts
-import { createHash as createHash11 } from "node:crypto";
-import { join as join35 } from "node:path";
+import { createHash as createHash12 } from "node:crypto";
+import { join as join36 } from "node:path";
 
 // src/adapters/data-b.ts
 function loadStageBData(folder) {
@@ -34089,8 +35603,6 @@ function settledByBatch(asked2, out) {
   return settled;
 }
 function withBatchedResolve(git, asked2) {
-  const wanted = [...new Set(asked2.filter((s) => PLAIN_ID.test(s)))];
-  const known = new Set(wanted);
   const made2 = /* @__PURE__ */ new Map();
   const once = (call3) => {
     const kept2 = /* @__PURE__ */ new Map();
@@ -34104,6 +35616,8 @@ function withBatchedResolve(git, asked2) {
     const hit = made2.get(dir);
     if (hit !== void 0) return hit;
     const inner = git(dir);
+    const wanted = [...new Set((typeof asked2 === "function" ? asked2(dir) : asked2).filter((s) => PLAIN_ID.test(s)))];
+    const known = new Set(wanted);
     let batch = null;
     const here2 = {
       ...inner,
@@ -34204,7 +35718,7 @@ function gitIn(dir) {
     const r = run3("merge-base", "--is-ancestor", a, b);
     return r === null ? null : r.status === 0 ? true : r.status === 1 ? false : null;
   };
-  const resolve8 = (sha2) => {
+  const resolve9 = (sha2) => {
     if (!/^[0-9a-f]{7,64}$/.test(sha2)) return null;
     const out = okOut("rev-parse", `--disambiguate=${sha2}`);
     if (out === null) return null;
@@ -34213,12 +35727,12 @@ function gitIn(dir) {
   };
   const resolveMany = (shas) => {
     const asked2 = [...new Set(shas.filter((s) => PLAIN_ID.test(s)))];
-    const none = () => new Map(asked2.map((s) => [s, null]));
+    const none2 = () => new Map(asked2.map((s) => [s, null]));
     if (asked2.length === 0) return /* @__PURE__ */ new Map();
-    if (!isFolder2) return none();
+    if (!isFolder2) return none2();
     const r = spawnSync6(bin, ["cat-file", "--batch-check"], { cwd: dir, encoding: "utf8", env: withoutHostMessaging(cleanEnv()), input: `${asked2.join("\n")}
 `, maxBuffer: 64 * 1024 * 1024 });
-    if (r.error || r.status !== 0) return none();
+    if (r.error || r.status !== 0) return none2();
     return settledByBatch(asked2, r.stdout);
   };
   const commitTime = (commit2) => {
@@ -34226,7 +35740,7 @@ function gitIn(dir) {
     const out = okOut("show", "-s", "--format=%ct", commit2)?.trim();
     return out !== void 0 && /^\d+$/.test(out) ? Number(out) : null;
   };
-  return { treeOf, parentsOf, merge, diffPaths, head, dirty, touches, touchesOwn, isAncestor, commitTime, resolve: resolve8, resolveMany };
+  return { treeOf, parentsOf, merge, diffPaths, head, dirty, touches, touchesOwn, isAncestor, commitTime, resolve: resolve9, resolveMany };
 }
 
 // src/old-tool/core/pyjson.ts
@@ -34743,7 +36257,7 @@ function readHistory(text5) {
 // src/old-tool/core/records.ts
 var str2 = (v) => typeof v === "string" ? v : null;
 var strs = (v) => isList(v) && v.every((x) => typeof x === "string") ? v : null;
-function readOldRecords(text5, sha2565) {
+function readOldRecords(text5, sha2566) {
   const picks = [];
   const landedAt = /* @__PURE__ */ new Map();
   const reviews = [];
@@ -34770,12 +36284,12 @@ function readOldRecords(text5, sha2565) {
       const [item, sha2] = [str2(e2.get("id")), str2(e2.get("sha"))];
       if (item === null || sha2 === null) continue;
       const at3 = str2(e2.get("at"));
-      guards.push({ line: line2, item, sha: sha2, id: sha2565(raw).slice(0, 12), at: at3 !== null && isNaiveTime2(at3) ? at3 : null, checks: strs(e2.get("checks")) ?? [], by: str2(e2.get("by")) });
+      guards.push({ line: line2, item, sha: sha2, id: sha2566(raw).slice(0, 12), at: at3 !== null && isNaiveTime2(at3) ? at3 : null, checks: strs(e2.get("checks")) ?? [], by: str2(e2.get("by")) });
     } else if (kind === "item-review") {
       const [item, verdict2, sha2, lane] = [str2(e2.get("id")), str2(e2.get("verdict")), str2(e2.get("sha")), str2(e2.get("lane"))];
       if (item === null || verdict2 === null || sha2 === null) continue;
       const at3 = str2(e2.get("at"));
-      reviews.push({ line: line2, at: at3 !== null && isNaiveTime2(at3) ? at3 : null, item, verdict: verdict2, lane: lane ?? "", sha: sha2, id: sha2565(raw).slice(0, 12) });
+      reviews.push({ line: line2, at: at3 !== null && isNaiveTime2(at3) ? at3 : null, item, verdict: verdict2, lane: lane ?? "", sha: sha2, id: sha2566(raw).slice(0, 12) });
     } else if (kind === "item-act") {
       const act2 = e2.get("act");
       if (act2 !== "landed" && act2 !== "landed-part") continue;
@@ -34841,21 +36355,21 @@ function planStep(app, tree, pick, ops) {
     current = beforeTree;
   }
   const theirs = pick.picked[pick.picked.length - 1];
-  const merged = ops.merge({ ours: current, theirs, since: before });
-  if (merged.kind === "cannot") {
-    records.push({ ...base, result: "cannot-compare", before, after, why: `cannot merge: ${merged.why}` });
+  const merged2 = ops.merge({ ours: current, theirs, since: before });
+  if (merged2.kind === "cannot") {
+    records.push({ ...base, result: "cannot-compare", before, after, why: `cannot merge: ${merged2.why}` });
     return { records, tree: afterTree };
   }
-  if (merged.kind === "conflict") {
-    records.push({ ...base, result: "left-out", before, after, paths: [...merged.paths], why: `does not merge cleanly: ${merged.paths.join(", ")}` });
+  if (merged2.kind === "conflict") {
+    records.push({ ...base, result: "left-out", before, after, paths: [...merged2.paths], why: `does not merge cleanly: ${merged2.paths.join(", ")}` });
     records.push({ event: "shadow-anchor", app, head: after, why: "difference" });
     return { records, tree: afterTree };
   }
-  if (merged.tree === afterTree) {
+  if (merged2.tree === afterTree) {
     records.push({ ...base, result: "equal", before, after });
     return { records, tree: afterTree };
   }
-  const paths = ops.diffPaths(merged.tree, afterTree);
+  const paths = ops.diffPaths(merged2.tree, afterTree);
   if (paths === null) {
     records.push({ ...base, result: "cannot-compare", before, after, why: "cannot list the paths in which the merge and the real pick differ" });
     return { records, tree: afterTree };
@@ -34981,7 +36495,7 @@ function planShadow(input) {
 }
 
 // src/old-tool/shadow-step.ts
-var sha256 = (text5) => createHash11("sha256").update(text5).digest("hex");
+var sha2562 = (text5) => createHash12("sha256").update(text5).digest("hex");
 function lineOf(r) {
   if (r["event"] === "shadow-anchor") return `shadow: ${String(r["app"])} ${r["why"] === "start" ? "started" : `re-anchored (${String(r["why"])})`} at ${String(r["head"]).slice(0, 8)}`;
   const paths = Array.isArray(r["paths"]) && r["paths"].length > 0 ? `: ${r["paths"].join(", ")}` : "";
@@ -34991,7 +36505,7 @@ function lineOf(r) {
 function shadowStep(folder, now2, oldHistory, git = gitIn) {
   const data2 = loadStageBData(folder);
   if (data2.kind === "cannot") return data2;
-  const ledger3 = readRecords2(join35(stateOf(folder), "ledger"));
+  const ledger3 = readRecords2(join36(stateOf(folder), "ledger"));
   if (ledger3.kind === "cannot") return ledger3;
   const landing = /* @__PURE__ */ new Map();
   for (const app of Object.keys(data2.data.apps.apps)) {
@@ -35001,7 +36515,7 @@ function shadowStep(folder, now2, oldHistory, git = gitIn) {
   const whole2 = oldHistory.slice(0, Math.max(oldHistory.lastIndexOf("\n"), oldHistory.lastIndexOf("\r")) + 1);
   const plan = planShadow({
     now: now2,
-    picks: readOldRecords(whole2, sha256).picks,
+    picks: readOldRecords(whole2, sha2562).picks,
     records: ledger3.records,
     apps: [...landing.keys()],
     lines: splitLines(whole2).length,
@@ -35044,35 +36558,35 @@ async function reapGoneLabs(deps) {
 }
 
 // src/acts/prune-runs.ts
-import { lstatSync as lstatSync18, readdirSync as readdirSync16, rmSync as rmSync12 } from "node:fs";
-import { basename as basename8, join as join36 } from "node:path";
+import { lstatSync as lstatSync19, readdirSync as readdirSync17, rmSync as rmSync13 } from "node:fs";
+import { basename as basename9, join as join37 } from "node:path";
 var RUN_KEEP_DAYS = 30;
 var RUNS_DIR = "runs";
 function oldRuns(home, nowSeconds, keepDays) {
-  const root = join36(home, RUNS_DIR);
+  const root = join37(home, RUNS_DIR);
   let names;
   try {
-    names = readdirSync16(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name);
+    names = readdirSync17(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name);
   } catch (e2) {
     return e2.code === "ENOENT" ? null : cannot(`cannot judge: cannot list the run folders: ${e2.message}`);
   }
   const cutoff = nowSeconds - keepDays * 86400;
   const old = names.filter((name) => {
     try {
-      return lstatSync18(join36(root, name)).mtimeMs / 1e3 < cutoff;
+      return lstatSync19(join37(root, name)).mtimeMs / 1e3 < cutoff;
     } catch {
       return false;
     }
   });
   if (old.length === 0) return { kind: "yes", dirs: [] };
-  const read2 = readRecords(join36(home, "ledger"));
+  const read2 = readRecords(join37(home, "ledger"));
   if (read2.kind === "cannot") return read2;
   const state = foldJobs(read2.records);
   const dirs = [];
   for (const name of old.sort()) {
-    const own2 = decodeLaunch(readJsonBounded(join36(root, name, RUN_FILES.launch)))?.job === name;
+    const own2 = decodeLaunch(readJsonBounded(join37(root, name, RUN_FILES.launch)))?.job === name;
     const e2 = state.jobs.get(name);
-    if (own2 && e2 !== void 0 && e2.ended !== null && readReport(home, e2.key, name).kind === "yes") dirs.push(join36(root, name));
+    if (own2 && e2 !== void 0 && e2.ended !== null && readReport(home, e2.key, name).kind === "yes") dirs.push(join37(root, name));
   }
   return { kind: "yes", dirs };
 }
@@ -35081,16 +36595,16 @@ function deleteRuns(dirs) {
   const left = [];
   for (const dir of dirs) {
     try {
-      lstatSync18(dir);
+      lstatSync19(dir);
     } catch {
       continue;
     }
     try {
-      rmSync12(dir, { recursive: true, force: true });
+      rmSync13(dir, { recursive: true, force: true });
       deleted++;
     } catch (e2) {
       const code = e2.code;
-      left.push({ job: basename8(dir), code: typeof code === "string" && /^[A-Z][A-Z0-9_]{0,31}$/.test(code) ? code : "unknown" });
+      left.push({ job: basename9(dir), code: typeof code === "string" && /^[A-Z][A-Z0-9_]{0,31}$/.test(code) ? code : "unknown" });
     }
   }
   return { deleted, left };
@@ -35099,7 +36613,7 @@ function deleteRuns(dirs) {
 // src/acts/tick.ts
 function oldList(folder, now2) {
   const home = stateOf(folder);
-  if (!existsSync3(join37(home, REPORTS_DIR))) return null;
+  if (!existsSync3(join38(home, REPORTS_DIR))) return null;
   const at3 = pruneSeconds(now2);
   if (at3 === null) return null;
   const listed = oldLogs(home, at3, LOG_KEEP_DAYS);
@@ -35379,7 +36893,7 @@ function mayLandVerdict(i) {
 
 // src/adapters/item-heads.ts
 function readItemHeads(i) {
-  const none = (why2) => ({ heads: null, why: why2, from: null, dirs: {}, sets: i.sets });
+  const none2 = (why2) => ({ heads: null, why: why2, from: null, dirs: {}, sets: i.sets });
   if (i.sets.length > 0) {
     const heads = {};
     const dirs = {};
@@ -35387,7 +36901,7 @@ function readItemHeads(i) {
       for (const repo of set.repos) {
         const path = set.worktrees[repo];
         const head = i.git(path).head();
-        if (head === null) return none(`cannot read the head of ${repo} at ${path}`);
+        if (head === null) return none2(`cannot read the head of ${repo} at ${path}`);
         heads[repo] = head;
         dirs[repo] = path;
       }
@@ -35396,12 +36910,12 @@ function readItemHeads(i) {
   }
   const missing2 = "no open work set in the ledger (nuf set new records one), and the old history has no guard or review sha for it";
   const sha2 = latestOldSha(i.item, i.old.reviews, i.old.guards, i.old.withdrawn);
-  if (sha2 === null) return none(missing2);
-  if (i.app === null) return none("the old history gives the change no app, so its repo is not known");
+  if (sha2 === null) return none2(missing2);
+  if (i.app === null) return none2("the old history gives the change no app, so its repo is not known");
   const place2 = appRepoOf(i.app, i.data.apps, i.data.repos);
-  if (place2.kind === "cannot") return none(place2.why);
+  if (place2.kind === "cannot") return none2(place2.why);
   const full = i.git(place2.landing).resolve(sha2);
-  if (full === null) return none(`the old history's sha ${sha2} is not a commit of ${place2.repo} (read in ${place2.landing})`);
+  if (full === null) return none2(`the old history's sha ${sha2} is not a commit of ${place2.repo} (read in ${place2.landing})`);
   return { heads: { [place2.repo]: full }, why: null, from: "old history", dirs: { [place2.repo]: place2.landing }, sets: i.sets };
 }
 
@@ -35695,21 +37209,21 @@ function labStrays(input) {
 }
 
 // src/acts/init-folder.ts
-import { chmodSync as chmodSync3, lstatSync as lstatSync19, mkdirSync as mkdirSync15, readdirSync as readdirSync17, realpathSync as realpathSync8, renameSync as renameSync13, rmSync as rmSync13, statSync as statSync9, writeFileSync as writeFileSync14 } from "node:fs";
-import { dirname as dirname9, join as join38, sep as sep4 } from "node:path";
+import { chmodSync as chmodSync3, lstatSync as lstatSync20, mkdirSync as mkdirSync16, readdirSync as readdirSync18, realpathSync as realpathSync9, renameSync as renameSync14, rmSync as rmSync14, statSync as statSync9, writeFileSync as writeFileSync14 } from "node:fs";
+import { dirname as dirname10, join as join39, sep as sep5 } from "node:path";
 var SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 var GITIGNORE = "node_modules/\nstate/\nconfig/local/\n";
 var YARNRC = "nodeLinker: node-modules\n";
-var refuse2 = (why2) => cannot(`cannot judge: ${why2}; nothing was written`);
+var refuse4 = (why2) => cannot(`cannot judge: ${why2}; nothing was written`);
 var exists2 = (path) => {
   try {
-    lstatSync19(path);
+    lstatSync20(path);
     return true;
   } catch {
     return false;
   }
 };
-var within2 = (path, folder) => path === folder || path.startsWith(folder.endsWith(sep4) ? folder : folder + sep4);
+var within3 = (path, folder) => path === folder || path.startsWith(folder.endsWith(sep5) ? folder : folder + sep5);
 function startPolicy(text5) {
   const read2 = readYaml(text5, "the example Policy");
   if (!read2.ok) return read2;
@@ -35743,88 +37257,88 @@ function startPolicy(text5) {
 function checkedProject(req3) {
   let project;
   try {
-    project = realpathSync8.native(req3.project);
-    if (!statSync9(project).isDirectory()) return refuse2(`${req3.project} is not a folder`);
+    project = realpathSync9.native(req3.project);
+    if (!statSync9(project).isDirectory()) return refuse4(`${req3.project} is not a folder`);
   } catch {
-    return refuse2(`${req3.project} is not a folder that is there: the project folder is the one that holds the repositories, and init does not make it`);
+    return refuse4(`${req3.project} is not a folder that is there: the project folder is the one that holds the repositories, and init does not make it`);
   }
   const home = homeFolder(req3.userHome);
-  if (typeof home !== "string") return refuse2(home.why.replace(/^cannot judge: /, ""));
-  if (home === "" || within2(home, project)) return refuse2(`the project folder ${project} is the home folder (by the system's user record) or holds it: a nuf folder sits beside the repositories it serves, in a folder of their own`);
-  for (let at3 = project; ; at3 = dirname9(at3)) {
-    if (exists2(join38(at3, ".git"))) return refuse2(`the project folder ${project} is inside a Git work tree (${join38(at3, ".git")}): a nuf folder is shared by the repositories beside it, not kept in one`);
-    if (at3 !== project && exists2(join38(at3, NUF_FOLDER_NAME))) {
-      return refuse2(`the project folder ${project} is inside the project folder of ${join38(at3, NUF_FOLDER_NAME)}: that one would refuse every call from here as a planted nuf folder`);
+  if (typeof home !== "string") return refuse4(home.why.replace(/^cannot judge: /, ""));
+  if (home === "" || within3(home, project)) return refuse4(`the project folder ${project} is the home folder (by the system's user record) or holds it: a nuf folder sits beside the repositories it serves, in a folder of their own`);
+  for (let at3 = project; ; at3 = dirname10(at3)) {
+    if (exists2(join39(at3, ".git"))) return refuse4(`the project folder ${project} is inside a Git work tree (${join39(at3, ".git")}): a nuf folder is shared by the repositories beside it, not kept in one`);
+    if (at3 !== project && exists2(join39(at3, NUF_FOLDER_NAME))) {
+      return refuse4(`the project folder ${project} is inside the project folder of ${join39(at3, NUF_FOLDER_NAME)}: that one would refuse every call from here as a planted nuf folder`);
     }
-    if (dirname9(at3) === at3) break;
+    if (dirname10(at3) === at3) break;
   }
-  const nuf = join38(project, NUF_FOLDER_NAME);
-  if (exists2(nuf) && !lstatSync19(nuf).isDirectory()) return refuse2(`${nuf} is there and is not a folder`);
-  if (exists2(join38(nuf, CONFIG_DIR))) return refuse2(`${join38(nuf, CONFIG_DIR)}/ exists: this project folder has a nuf folder already; init never changes one`);
+  const nuf = join39(project, NUF_FOLDER_NAME);
+  if (exists2(nuf) && !lstatSync20(nuf).isDirectory()) return refuse4(`${nuf} is there and is not a folder`);
+  if (exists2(join39(nuf, CONFIG_DIR))) return refuse4(`${join39(nuf, CONFIG_DIR)}/ exists: this project folder has a nuf folder already; init never changes one`);
   return { project };
 }
 function filesUnder(dir) {
   const out = [];
-  for (const name of readdirSync17(dir, { recursive: true })) {
-    const path = join38(dir, name);
+  for (const name of readdirSync18(dir, { recursive: true })) {
+    const path = join39(dir, name);
     if (!statSync9(path).isDirectory()) out.push(path);
   }
   return out.sort();
 }
 async function initFolder(req3) {
   if (!SEMVER.test(req3.version)) {
-    return refuse2(`this build has no release version (${JSON.stringify(req3.version)}), so it cannot pin itself in package.json: run init from a built bundle (npm run build)`);
+    return refuse4(`this build has no release version (${JSON.stringify(req3.version)}), so it cannot pin itself in package.json: run init from a built bundle (npm run build)`);
   }
   const checked2 = checkedProject(req3);
   if ("kind" in checked2) return checked2;
   const { project } = checked2;
-  const nuf = join38(project, NUF_FOLDER_NAME);
+  const nuf = join39(project, NUF_FOLDER_NAME);
   const policy = startPolicy(req3.assets.policy);
-  if (!policy.ok) return refuse2(policy.why);
-  const local2 = join38(nuf, CONFIG_DIR, LOCAL_DIR);
+  if (!policy.ok) return refuse4(policy.why);
+  const local2 = join39(nuf, CONFIG_DIR, LOCAL_DIR);
   const files = [
-    [join38(nuf, LAUNCHER_NAME), req3.assets.launcher, 493, true],
-    [join38(nuf, ".gitignore"), GITIGNORE, 420, true],
-    [join38(nuf, "package.json"), `${JSON.stringify({ private: true, dependencies: { "@n-uf/nuf": req3.version } }, null, 2)}
+    [join39(nuf, LAUNCHER_NAME), req3.assets.launcher, 493, true],
+    [join39(nuf, ".gitignore"), GITIGNORE, 420, true],
+    [join39(nuf, "package.json"), `${JSON.stringify({ private: true, dependencies: { "@n-uf/nuf": req3.version } }, null, 2)}
 `, 420, true],
-    [join38(nuf, ".yarnrc.yml"), YARNRC, 420, true],
-    [join38(nuf, CONFIG_DIR, "policy.yaml"), policy.text, 420, false],
-    [join38(nuf, CONFIG_DIR, "machine.yaml"), req3.assets.machine, 420, false],
+    [join39(nuf, ".yarnrc.yml"), YARNRC, 420, true],
+    [join39(nuf, CONFIG_DIR, "policy.yaml"), policy.text, 420, false],
+    [join39(nuf, CONFIG_DIR, "machine.yaml"), req3.assets.machine, 420, false],
     // the job environment's shared layer, from the made-up setup: a comment and one harmless name
-    [join38(nuf, CONFIG_DIR, "env.yaml"), req3.assets.env, 420, false],
-    [join38(local2, "machine.yaml"), req3.assets.localMachine, 420, false],
-    [join38(local2, "apps.json"), req3.assets.apps, 420, false],
-    [join38(local2, "repos.json"), req3.assets.repos, 420, false],
-    [join38(local2, "workloads.json"), req3.assets.workloads, 420, false],
-    [join38(local2, "eyes.json"), req3.assets.eyes, 420, false]
+    [join39(nuf, CONFIG_DIR, "env.yaml"), req3.assets.env, 420, false],
+    [join39(local2, "machine.yaml"), req3.assets.localMachine, 420, false],
+    [join39(local2, "apps.json"), req3.assets.apps, 420, false],
+    [join39(local2, "repos.json"), req3.assets.repos, 420, false],
+    [join39(local2, "workloads.json"), req3.assets.workloads, 420, false],
+    [join39(local2, "eyes.json"), req3.assets.eyes, 420, false]
   ];
   const kept2 = files.filter(([path, , , keep]) => keep && exists2(path)).map(([path]) => path);
   const todo = files.filter(([path]) => !kept2.includes(path));
   if (req3.dryRun) {
-    const state = join38(nuf, STATE_DIR);
+    const state = join39(nuf, STATE_DIR);
     const day = dayOf(req3.now());
-    const ledger3 = day === null ? [] : [join38(state, "ledger", `${day}.jsonl`)];
-    return { kind: "yes", project, nuf, written: [...todo.map(([path]) => path), ...ledger3, join38(state, "lock")], kept: kept2, policy_hash: null };
+    const ledger3 = day === null ? [] : [join39(state, "ledger", `${day}.jsonl`)];
+    return { kind: "yes", project, nuf, written: [...todo.map(([path]) => path), ...ledger3, join39(state, "lock")], kept: kept2, policy_hash: null };
   }
   const madeFiles = [];
   const madeDirs = [];
   const undo = () => {
-    for (const file of madeFiles.reverse()) rmSync13(file, { force: true });
-    for (const dir of madeDirs.reverse()) rmSync13(dir, { recursive: true, force: true });
+    for (const file of madeFiles.reverse()) rmSync14(file, { force: true });
+    for (const dir of madeDirs.reverse()) rmSync14(dir, { recursive: true, force: true });
   };
   const dirOf = (dir) => {
-    const first2 = mkdirSync15(dir, { recursive: true });
+    const first2 = mkdirSync16(dir, { recursive: true });
     if (first2 !== void 0) madeDirs.push(first2);
   };
   const put = (file, text5, mode) => {
-    dirOf(dirname9(file));
+    dirOf(dirname10(file));
     const tmp = `${file}.${process.pid}.tmp`;
     try {
       writeFileSync14(tmp, text5, { flag: "wx", mode });
       chmodSync3(tmp, mode);
-      renameSync13(tmp, file);
+      renameSync14(tmp, file);
     } catch (error) {
-      rmSync13(tmp, { force: true });
+      rmSync14(tmp, { force: true });
       throw error;
     }
     madeFiles.push(file);
@@ -35835,32 +37349,32 @@ async function initFolder(req3) {
     const loaded = loadPolicy(nuf);
     if (loaded.kind === "cannot") {
       undo();
-      return refuse2(`the Policy init wrote does not load (${loaded.why})`);
+      return refuse4(`the Policy init wrote does not load (${loaded.why})`);
     }
     if (loaded.pools.pools.length > 0 || loaded.pools.billing_systems.length > 0 || loaded.pools.channels.length > 0) {
       undo();
-      return refuse2("the Policy init wrote enables an outside pool, and a new folder cannot spend");
+      return refuse4("the Policy init wrote enables an outside pool, and a new folder cannot spend");
     }
     if (Object.keys(loaded.sections.repositories.owners).length > 0 || loaded.sections.repositories.merge_guard_waived.length > 0) {
       undo();
-      return refuse2("the Policy init wrote lists a remote owner or a waiver, and a new folder pushes nowhere");
+      return refuse4("the Policy init wrote lists a remote owner or a waiver, and a new folder pushes nowhere");
     }
-    dirOf(join38(nuf, STATE_DIR, "ledger"));
+    dirOf(join39(nuf, STATE_DIR, "ledger"));
     keepAdopted({ nuf }, loaded);
     const done = await appendUnderLock({ folder: { nuf }, env: req3.env, now: req3.now }, (facts) => planRecord(facts, { event: "policy-adopted", hash: loaded.hash, by: req3.by }));
     if (done.kind === "cannot") {
       undo();
       return done;
     }
-    return { kind: "yes", project, nuf, written: [...madeFiles.filter((f) => !within2(f, join38(nuf, STATE_DIR))), ...filesUnder(join38(nuf, STATE_DIR))], kept: kept2, policy_hash: loaded.hash };
+    return { kind: "yes", project, nuf, written: [...madeFiles.filter((f) => !within3(f, join39(nuf, STATE_DIR))), ...filesUnder(join39(nuf, STATE_DIR))], kept: kept2, policy_hash: loaded.hash };
   } catch (error) {
     undo();
-    return refuse2(`init could not write ${nuf}: ${error instanceof Error ? error.message : String(error)}`);
+    return refuse4(`init could not write ${nuf}: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
 // src/acts/policy-change.ts
-import { join as join39 } from "node:path";
+import { join as join40 } from "node:path";
 function policyAccountingOf(records, now2, machine, calendarOffsets = [0], unknownPreviousOffset = false) {
   const offsetSet = new Set(calendarOffsets.length === 0 ? [0] : calendarOffsets);
   if (unknownPreviousOffset) {
@@ -36618,7 +38132,7 @@ function droppedRefusal(unfinished) {
 }
 async function policyChange(deps, args) {
   const { hash, by: by2, unstated = [] } = args;
-  const ledger3 = join39(stateOf(deps.folder), "ledger");
+  const ledger3 = join40(stateOf(deps.folder), "ledger");
   const prepareKept = (kept2) => {
     const decoded = decodeWorktreeRoots(kept2.sections_written.worktree_roots);
     if (!decoded.ok) return cannot(`policy change: ${decoded.errors[0]}; nothing was adopted`);
@@ -36760,10 +38274,10 @@ async function policyChange(deps, args) {
 
 // src/acts/guard-merge.ts
 import { spawnSync as spawnSync7 } from "node:child_process";
-import { createHash as createHash12 } from "node:crypto";
-import { mkdirSync as mkdirSync16 } from "node:fs";
+import { createHash as createHash13 } from "node:crypto";
+import { mkdirSync as mkdirSync17 } from "node:fs";
 import { hostname as osHostname } from "node:os";
-import { join as join40 } from "node:path";
+import { join as join41 } from "node:path";
 var PRE_GATE_TIMEOUT_MS = 6e4;
 async function defaultPreGateRunner(argv, cwd, env) {
   const [cmd2, ...args] = argv;
@@ -36785,8 +38299,8 @@ async function defaultPreGateRunner(argv, cwd, env) {
   return { exitCode: r.status, ...detail === void 0 ? {} : { detail } };
 }
 function mergeLockPath(folder, lockKey) {
-  const digest2 = createHash12("sha256").update(lockKey).digest("hex").slice(0, 16);
-  return join40(stateOf(folder), "locks", `merge-${digest2}.lock`);
+  const digest2 = createHash13("sha256").update(lockKey).digest("hex").slice(0, 16);
+  return join41(stateOf(folder), "locks", `merge-${digest2}.lock`);
 }
 async function guardMergeExec(deps, input) {
   const { folder, cwd, env, now: now2, host } = deps;
@@ -36802,7 +38316,7 @@ async function guardMergeExec(deps, input) {
   const lockKey = key === null ? "unknown" : key.key;
   const lockFile = mergeLockPath(folder, lockKey);
   try {
-    mkdirSync16(join40(stateOf(folder), "locks"), { recursive: true, mode: 493 });
+    mkdirSync17(join41(stateOf(folder), "locks"), { recursive: true, mode: 493 });
   } catch (error) {
     return { kind: "cannot", message: `cannot prepare merge lock directory: ${error instanceof Error ? error.message : String(error)}` };
   }
@@ -37030,7 +38544,7 @@ function withoutLinks(env) {
   return out;
 }
 function runAsGroupLeader(program, args, env, limitMs, onLeader) {
-  return new Promise((resolve8) => {
+  return new Promise((resolve9) => {
     let output2 = "";
     let settled = false;
     const done = (r) => {
@@ -37040,7 +38554,7 @@ function runAsGroupLeader(program, args, env, limitMs, onLeader) {
       child.stdout?.destroy();
       child.stderr?.destroy();
       child.unref();
-      resolve8(r);
+      resolve9(r);
     };
     const child = spawn2(program, [...args], { detached: true, env: withoutHostMessaging(env), stdio: ["ignore", "pipe", "pipe"] });
     const leader = child.pid ?? null;
@@ -37070,14 +38584,14 @@ function labTools(scriptPath, limitMs = SCRIPT_LIMIT_MS) {
       const own2 = groupOf(process.pid);
       return typeof own2 === "number" && pgid !== own2 && signalGroup(pgid, signal);
     },
-    sleep: (ms2) => new Promise((resolve8) => setTimeout(resolve8, ms2))
+    sleep: (ms2) => new Promise((resolve9) => setTimeout(resolve9, ms2))
   };
 }
 
 // src/adapters/job-world.ts
-import { createHash as createHash19, randomBytes as randomBytes3 } from "node:crypto";
-import { readFileSync as readFileSync24 } from "node:fs";
-import { dirname as dirname12, join as join53 } from "node:path";
+import { createHash as createHash20, randomBytes as randomBytes3 } from "node:crypto";
+import { readFileSync as readFileSync25 } from "node:fs";
+import { dirname as dirname13, join as join55 } from "node:path";
 
 // src/core/heap.ts
 var READ_HEAP_MB = 256;
@@ -37093,8 +38607,8 @@ function heapFinding(reading3, readLimitMb = READ_HEAP_MB) {
 var heapFindingText = (f) => `heap: reading the ledger holds ${f.used_mb} MB, past ${f.warn_at_mb} MB (half of ${f.read_limit_mb} MB, the limit of a follower and a read): a read is near dying of its limit; the ledger's day snapshot (memory-council.md, stage 2) is the fix`;
 
 // src/adapters/relay.ts
-import { mkdirSync as mkdirSync17 } from "node:fs";
-import { join as join41 } from "node:path";
+import { mkdirSync as mkdirSync18 } from "node:fs";
+import { join as join42 } from "node:path";
 var RELAY_LIMIT_MS = 12e4;
 var JOB_PUSH_RETRIES = 2;
 var BASE_PUSH_RETRIES = 1;
@@ -37103,10 +38617,10 @@ function rejectedPush(stdout) {
   return stdout.split("\n").some((line2) => line2.startsWith("!	"));
 }
 function relayStore(git, scratch) {
-  const store2 = join41(scratch, "relay.git");
-  if (isDirectory(store2) && isDirectory(join41(store2, "objects"))) return store2;
+  const store2 = join42(scratch, "relay.git");
+  if (isDirectory(store2) && isDirectory(join42(store2, "objects"))) return store2;
   try {
-    mkdirSync17(store2, { recursive: true });
+    mkdirSync18(store2, { recursive: true });
   } catch {
     return cannot("cannot judge: nuf's scratch repository for the relay could not be made");
   }
@@ -37148,10 +38662,10 @@ function realRelay(c) {
     const judged = judgeRelayAddress(g, address, c.mode);
     return judged ?? g;
   };
-  const push = (g, address, refspecs) => g("", [...NETWORK_GUARDS, "push", "--no-verify", "--porcelain", "--no-follow-tags", "--no-signed", "--no-recurse-submodules", "--", address, ...refspecs], net);
+  const push2 = (g, address, refspecs) => g("", [...NETWORK_GUARDS, "push", "--no-verify", "--porcelain", "--no-follow-tags", "--no-signed", "--no-recurse-submodules", "--", address, ...refspecs], net);
   const pushRetried = (g, address, refspecs, retries) => {
-    let r = push(g, address, refspecs);
-    for (let n3 = 0; n3 < retries && !r.ok && rejectedPush(r.stdout); n3++) r = push(g, address, refspecs);
+    let r = push2(g, address, refspecs);
+    for (let n3 = 0; n3 < retries && !r.ok && rejectedPush(r.stdout); n3++) r = push2(g, address, refspecs);
     return r;
   };
   const pushRefs = (g, address, refspecs, what) => {
@@ -37230,12 +38744,14 @@ function realRelay(c) {
         if (typeof store2 !== "string") return store2;
         const g = toRelay(store2, address);
         if (typeof g !== "function") return g;
+        const specs = [];
         for (const p of plans) {
           const made2 = planCommit(g, p.files);
           if (typeof made2 !== "string") return made2;
-          const failed3 = pushRefs(g, address, [`${made2}:${p.ref}`], "the job's plan");
-          if (failed3 !== null) return failed3;
+          specs.push(`${made2}:${p.ref}`);
         }
+        const failed3 = pushRefs(g, address, specs, specs.length === 1 ? "the job's plan" : "the jobs' plans");
+        if (failed3 !== null) return failed3;
       }
       return { refused: refused6 };
     },
@@ -37249,7 +38765,7 @@ function realRelay(c) {
       if (typeof store2 !== "string") return store2;
       const g = toRelay(store2, address);
       if (typeof g !== "function") return g;
-      const r = push(g, address, gone.map((ref) => `:${ref}`));
+      const r = push2(g, address, gone.map((ref) => `:${ref}`));
       return r.ok ? null : cannot(`cannot judge: the job's refs could not be removed from the code relay (${gitWhy(r)})`);
     }
   };
@@ -37278,8 +38794,8 @@ function planCommit(g, files) {
 }
 
 // src/adapters/privacy-cache.ts
-import { lstatSync as lstatSync20, mkdirSync as mkdirSync18, readFileSync as readFileSync17, renameSync as renameSync14, unlinkSync as unlinkSync8, writeFileSync as writeFileSync15 } from "node:fs";
-import { join as join42 } from "node:path";
+import { lstatSync as lstatSync21, mkdirSync as mkdirSync19, readFileSync as readFileSync17, renameSync as renameSync15, unlinkSync as unlinkSync8, writeFileSync as writeFileSync15 } from "node:fs";
+import { join as join43 } from "node:path";
 var CACHE_DIR2 = "cache";
 var CACHE_FILE2 = "privacy.json";
 var CACHE_TTL_MS = 10 * 60 * 1e3;
@@ -37309,20 +38825,20 @@ function encodeEntries2(entries) {
 }
 function isLink3(path) {
   try {
-    return lstatSync20(path).isSymbolicLink();
+    return lstatSync21(path).isSymbolicLink();
   } catch {
     return false;
   }
 }
 function trusted2(path) {
-  const st = lstatSync20(path);
+  const st = lstatSync21(path);
   if (!st.isFile()) return false;
   if (typeof process.getuid === "function" && st.uid !== process.getuid()) return false;
   return (st.mode & 18) === 0;
 }
 function privacyCacheIn(state) {
-  const dir = join42(state, CACHE_DIR2);
-  const file = join42(dir, CACHE_FILE2);
+  const dir = join43(state, CACHE_DIR2);
+  const file = join43(dir, CACHE_FILE2);
   const read2 = () => {
     try {
       if (!trusted2(file)) return {};
@@ -37343,15 +38859,15 @@ function privacyCacheIn(state) {
         const kept2 = {};
         for (const [k, e2] of Object.entries(read2())) if (fresh3(e2.read_at_ms, now2)) kept2[k] = e2;
         kept2[key] = { answer: answer3, read_at_ms: now2 };
-        mkdirSync18(dir, { recursive: true });
-        const tmp = join42(dir, `${CACHE_FILE2}.${process.pid}.tmp`);
+        mkdirSync19(dir, { recursive: true });
+        const tmp = join43(dir, `${CACHE_FILE2}.${process.pid}.tmp`);
         try {
           try {
             unlinkSync8(tmp);
           } catch {
           }
           writeFileSync15(tmp, encodeEntries2(kept2), { flag: "wx", mode: 384 });
-          renameSync14(tmp, file);
+          renameSync15(tmp, file);
         } catch (error) {
           try {
             unlinkSync8(tmp);
@@ -37765,7 +39281,7 @@ function stopWorldOver(folder, env, now2, wiring) {
       drivers: driverTable(wiring.local, wiring.executors),
       // the adopted secret table: a key name is read as the adopted Policy maps it, through the store program it names
       secrets: wiring.store(found.sections.secret_store),
-      sleep: (ms2) => new Promise((resolve8) => setTimeout(resolve8, ms2))
+      sleep: (ms2) => new Promise((resolve9) => setTimeout(resolve9, ms2))
     },
     source: found.source,
     skipped: found.skipped,
@@ -37773,11 +39289,11 @@ function stopWorldOver(folder, env, now2, wiring) {
   };
 }
 function withNoConnections(jobs) {
-  const none = {
+  const none2 = {
     get: (ref) => Promise.resolve({ ok: false, why: "secret-unavailable", item: ref, case: "policy-not-adopted" }),
     forget: () => void 0
   };
-  return { ...jobs, data: { ...jobs.data, pools: { warn_at: jobs.data.pools.warn_at, billing_systems: [], channels: [], pools: [] }, sections: { ...jobs.data.sections, secret_store: DEFAULT_SECRETS } }, secrets: none };
+  return { ...jobs, data: { ...jobs.data, pools: { warn_at: jobs.data.pools.warn_at, billing_systems: [], channels: [], pools: [] }, sections: { ...jobs.data.sections, secret_store: DEFAULT_SECRETS } }, secrets: none2 };
 }
 function withAdoptedConnections(jobs, stop) {
   const current = jobs.data.pools;
@@ -37808,14 +39324,14 @@ function withAdoptedConnections(jobs, stop) {
 }
 
 // src/adapters/drivers/actions/install.ts
-import { readFileSync as readFileSync19 } from "node:fs";
+import { readFileSync as readFileSync20 } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // src/adapters/drivers/actions/api.ts
 import { execFile, spawn as spawn3 } from "node:child_process";
 
 // src/adapters/drivers/actions/launcher.ts
-import { createHash as createHash13 } from "node:crypto";
+import { createHash as createHash14 } from "node:crypto";
 
 // src/adapters/drivers/actions/profile.ts
 var RELAY_PROFILE = {
@@ -37832,7 +39348,8 @@ var RELAY_PROFILE = {
 var PUBLIC_RELAY_PROFILE = {
   ceiling_min: 30,
   pools: [
-    { key: "ghpub2", runs_on: "ubuntu-24.04", slots: 18 }
+    { key: "ghpub2", runs_on: "ubuntu-24.04", slots: 18 },
+    { key: "ghpubmac", runs_on: "macos-26", slots: 5 }
   ]
 };
 var RELAY_PROFILES = {
@@ -37868,7 +39385,7 @@ function checked(profile) {
   if (faults.length > 0) throw new Error(`the relay profile is refused: ${faults.join("; ")}`);
   return profile;
 }
-function textOf2(value) {
+function textOf3(value) {
   if (value === void 0 || value === null) return "";
   if (typeof value === "string") return value;
   if (typeof value === "boolean") return value ? "true" : "false";
@@ -37877,7 +39394,7 @@ function textOf2(value) {
 }
 var foldCase = (text5) => text5.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
 function poolOf2(value, profile = RELAY_PROFILE) {
-  const text5 = foldCase(textOf2(value));
+  const text5 = foldCase(textOf3(value));
   return checked(profile).pools.find((p) => foldCase(p.runs_on) === text5) ?? null;
 }
 var groupName = (pool, slot3) => `nuf-${pool.key}-${slot3}`;
@@ -38028,7 +39545,7 @@ function lookup(target, key) {
     return Number.isInteger(n3) && n3 >= 0 && n3 < target.length ? target[n3] : null;
   }
   if (typeof key !== "string" && typeof key !== "number") return null;
-  const want = foldCase(textOf2(key));
+  const want = foldCase(textOf3(key));
   const hit = Object.keys(target).find((k) => foldCase(k) === want);
   return hit === void 0 ? null : target[hit];
 }
@@ -38041,7 +39558,7 @@ function format(args) {
     if (n3 === void 0) throw new Error("expression: format has an unmatched brace");
     const i = Number(n3);
     if (i >= rest.length) throw new Error("expression: format names an argument it was not given");
-    return textOf2(rest[i]);
+    return textOf3(rest[i]);
   });
 }
 function evaluate(text5, context) {
@@ -38162,8 +39679,8 @@ function launcher() {
 #     holds \`GH_PKG_TOKEN\` ONLY in the isolated pre-drop \`pkg-fetch\` step \`env:\`, never in \`steps\` or any other step.
 # Both jobs run \`start check\` first, cross-check \`plan.json\` / \`plan-lines\` against \`inputs.pkg_auth\` and cache invariants in \`fetch\`
 # (fail closed), perform strictly pre-\`steps\` SHA-pinned \`actions/cache/restore\` and \`actions/cache/save\` (ZERO post-\`steps\` writes)
-# for immutable external inputs (\`runtime\`, base-pinned \`chromium-headless-shell\`, and \`pnpm-store\` with exact 2-key lookup and
-# AEAD-wrapped private stores in \`run-pkg\`), seal read-only dirs and write immutable telemetry in \`cache-finalize\` before \`steps\`,
+# for immutable external inputs (\`runtime\`, base-pinned Playwright browsers, the system libraries they need as archives keyed by the
+# machine's image, installed again with no download, and \`pnpm-store\` with exact 2-key lookup and AEAD-wrapped private stores in \`run-pkg\`), seal read-only dirs and write immutable telemetry in \`cache-finalize\` before \`steps\`,
 # and run \`run steps\` and \`run result\`.
 name: nuf launcher
 run-name: \${{ inputs.tag }}
@@ -38427,7 +39944,7 @@ jobs:
           grep -F -q "\\"lines\\":\\"$nuf_body\\"" "$nuf/plan.json" || { nuf_say "the line form is not the plan's"; exit 1; }
 
           # Cross-check plan.json / plan-lines against run job invariants: refuse gh-pkg and private_store fail-closed
-          nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_plan_pkg_auth=none
+          nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_rt_browsers= nuf_rt_named=0 nuf_plan_pkg_auth=none
           nuf_cache_mode= nuf_cache_write= nuf_cache_priv= nuf_cache_base_sha= nuf_cache_pinned_sha= nuf_cache_remote_hash= nuf_cache_pw_ver=
           nuf_code_keys=
           nuf_nl='
@@ -38437,7 +39954,8 @@ jobs:
               'code '*) nuf_code_keys="$nuf_code_keys\${nuf_pl#code }$nuf_nl" ;;
               'runtime_node '*) nuf_rt_node=\${nuf_pl#runtime_node } ;;
               'runtime_pnpm '*) nuf_rt_pnpm=\${nuf_pl#runtime_pnpm } ;;
-              'runtime_playwright_shell true') nuf_rt_pw=true ;;
+              'runtime_playwright_shell true') nuf_rt_pw=true nuf_rt_browsers=chromium-headless-shell ;;
+              'runtime_playwright_browsers '*) nuf_rt_named=1 nuf_rt_browsers=\${nuf_pl#runtime_playwright_browsers } ;;
               'pkg_auth '*) nuf_plan_pkg_auth=\${nuf_pl#pkg_auth } ;;
               'cache_mode '*) nuf_cache_mode=\${nuf_pl#cache_mode } ;;
               'cache_write '*) nuf_cache_write=\${nuf_pl#cache_write } ;;
@@ -38469,6 +39987,20 @@ jobs:
             if [ "$nuf_cache_write" = true ]; then
               [ -n "$nuf_cache_base_sha" ] && [ "$nuf_cache_pinned_sha" = "$nuf_cache_base_sha" ] || { nuf_say "cache_write requires matching base and pinned lock sha"; exit 1; }
             fi
+          fi
+
+          # the browsers: names of the closed list, in its order and each once, at the version of the plan's cache facts. The headless shell
+          # alone runs on what the image holds; any other browser gets its system libraries
+          [ -z "$nuf_cache_pw_ver" ] || [ -n "$nuf_rt_browsers" ] || nuf_rt_browsers=chromium-headless-shell
+          nuf_rt_sysdeps=false
+          if [ -n "$nuf_rt_browsers" ]; then
+            nuf_br_rest=$nuf_rt_browsers+
+            for nuf_br in chromium chromium-headless-shell firefox webkit; do
+              case $nuf_br_rest in "$nuf_br+"*) nuf_br_rest=\${nuf_br_rest#"$nuf_br+"} ;; esac
+            done
+            [ -z "$nuf_br_rest" ] || { nuf_say "invalid runtime_playwright_browsers"; exit 1; }
+            [ "$nuf_rt_named" -eq 0 ] || [ -n "$nuf_cache_pw_ver" ] || { nuf_say "runtime_playwright_browsers without cache_playwright_version"; exit 1; }
+            if [ -n "$nuf_cache_pw_ver" ] && [ "$nuf_rt_browsers" != chromium-headless-shell ]; then nuf_rt_sysdeps=true; fi
           fi
 
           nuf_cache_os=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -38513,6 +40045,8 @@ jobs:
             printf 'rt_node=%s\\n' "$nuf_rt_node"
             printf 'rt_pnpm=%s\\n' "$nuf_rt_pnpm"
             printf 'rt_pw=%s\\n' "$nuf_rt_pw"
+            printf 'rt_browsers=%s\\n' "$nuf_rt_browsers"
+            printf 'rt_sysdeps=%s\\n' "$nuf_rt_sysdeps"
             printf 'cache_os=%s\\n' "$nuf_cache_os"
             printf 'cache_arch=%s\\n' "$nuf_cache_arch"
             printf 'cache_mode=%s\\n' "$nuf_cache_mode"
@@ -38876,7 +40410,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: \${{ runner.temp }}/nuf/ms-playwright
-          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
 
       - name: browser
         id: browser
@@ -38885,6 +40419,7 @@ jobs:
         env:
           NUF_RT_BIN: \${{ steps.runtime.outputs.bin }}
           NUF_PW_VERSION: \${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_PW_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
           NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
           NUF_CACHE_HIT: \${{ steps.cache_browser_restore.outputs.cache-hit }}
         run: |
@@ -38976,7 +40511,7 @@ jobs:
               };
               walk(rootReal, "");
               if (files < 1) process.exit(5);
-              const text = "playwright=" + ver + "\\ntarget=chromium-headless-shell\\nos=" + osName + "\\narch=" + archName + "\\n---\\n" + entries.join("\\n") + "\\n";
+              const text = "playwright=" + ver + "\\ntarget=" + process.argv[6] + "\\nos=" + osName + "\\narch=" + archName + "\\n---\\n" + entries.join("\\n") + "\\n";
               if (mode === "write") {
                 fs.writeFileSync(manifestFile, text, { mode: 0o644 });
               } else if (mode === "verify") {
@@ -38987,7 +40522,7 @@ jobs:
               } else {
                 process.exit(8);
               }
-            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch"
+            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch" "$NUF_PW_BROWSERS"
           }
 
           nuf_pw_hit=0
@@ -39031,8 +40566,8 @@ jobs:
                 "HOME=$nuf_pw_tmp/home" \\
                 "TMPDIR=$nuf_pw_tmp/tmp" \\
                 "PLAYWRIGHT_BROWSERS_PATH=$nuf_pw" \\
-                "$NUF_RT_BIN/node" "$nuf_pw_cli" install chromium-headless-shell
-            ) || { nuf_say "failed to install chromium-headless-shell"; exit 1; }
+                "$NUF_RT_BIN/node" "$nuf_pw_cli" install $(printf '%s' "$NUF_PW_BROWSERS" | tr + ' ')
+            ) || { nuf_say "failed to install $NUF_PW_BROWSERS"; exit 1; }
             rm -rf "$nuf_pw_tmp"
             nuf_pw_manifest write || { nuf_say "failed to write browser manifest"; exit 1; }
           fi
@@ -39058,7 +40593,187 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: \${{ runner.temp }}/nuf/ms-playwright
-          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
+
+      - name: sysdeps-key
+        id: sysdeps_key
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_sysdeps == 'true'
+        shell: sh {0}
+        run: |
+          set -u
+          nuf_say() { printf 'nuf launcher: %s\\n' "$1" >&2; }
+          # the archives missing from a machine depend on what its image holds: its image's name and version, and the two base libraries
+          # every other one is built against. A new image gives a new key, and its first run resolves the archives again
+          command -v dpkg-query >/dev/null 2>&1 || { nuf_say "the browsers' system libraries need a machine with dpkg"; exit 70; }
+          nuf_libs=$(dpkg-query -W -f '\${Package} \${Version} \${Architecture}\\n' libc6 libstdc++6) || { nuf_say "the machine's base libraries cannot be read"; exit 70; }
+          nuf_id=$(printf '%s\\n' "\${ImageOS-}" "\${ImageVersion-}" "$nuf_libs" | sha256sum) || { nuf_say "no sha256 tool"; exit 70; }
+          nuf_id=\${nuf_id%% *}
+          case $nuf_id in '' | *[!0-9a-f]*) nuf_say "the machine's image has no id"; exit 70 ;; esac
+          printf 'image_id=%s\\n' "$nuf_id" >>"$GITHUB_OUTPUT"
+
+      - name: cache-sysdeps-restore
+        id: cache_sysdeps_restore
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.rt_sysdeps == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: \${{ runner.temp }}/nuf/apt-debs
+          key: nuf-v1-sysdeps-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-\${{ steps.sysdeps_key.outputs.image_id }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
+
+      - name: sysdeps
+        id: sysdeps
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_sysdeps == 'true'
+        shell: sh {0}
+        env:
+          NUF_RT_BIN: \${{ steps.runtime.outputs.bin }}
+          NUF_PW_VERSION: \${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_PW_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
+          NUF_IMAGE_ID: \${{ steps.sysdeps_key.outputs.image_id }}
+          NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
+          NUF_CACHE_HIT: \${{ steps.cache_sysdeps_restore.outputs.cache-hit }}
+        run: |
+          set -u
+          umask 022
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy \\
+            NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_PATH LD_PRELOAD DYLD_INSERT_LIBRARIES APT_CONFIG 2>/dev/null || true
+          nuf_say() {
+            printf 'nuf launcher: %s\\n' "$1" >&2
+            if [ -n "\${RUNNER_TEMP-}" ] && [ -d "$RUNNER_TEMP/nuf/job/log" ] && [ ! -L "$RUNNER_TEMP/nuf/job/log" ]; then
+              nuf_ll=$RUNNER_TEMP/nuf/job/log/0-launcher
+              if [ ! -L "$nuf_ll" ] && { [ ! -e "$nuf_ll" ] || [ -f "$nuf_ll" ]; }; then
+                ( umask 022 && printf 'nuf launcher: %s\\n' "$1" >>"$nuf_ll" ) 2>/dev/null || true
+              fi
+            fi
+          }
+          [ -n "\${NUF_RT_BIN-}" ] && [ -x "$NUF_RT_BIN/node" ] && [ -x "$NUF_RT_BIN/pnpm" ] || { nuf_say "provisioned runtime binaries missing for the system libraries"; exit 70; }
+          for nuf_x in sudo apt-get dpkg-query sha256sum; do
+            command -v "$nuf_x" >/dev/null 2>&1 || { nuf_say "the browsers' system libraries cannot be installed: there is no $nuf_x"; exit 70; }
+          done
+          sudo -n true 2>/dev/null || { nuf_say "the browsers' system libraries cannot be installed: sudo asks for a password"; exit 70; }
+
+          nuf=\${RUNNER_TEMP:?}/nuf
+          nuf_debs=$nuf/apt-debs
+          nuf_sd_tmp=$nuf/sysdeps-tmp
+          nuf_sd_cleanup() { rm -rf "$nuf_sd_tmp" 2>/dev/null || true; }
+          trap nuf_sd_cleanup EXIT HUP INT TERM
+
+          # every call of the package tool: no question asked, and an index or a package that is not signed is refused
+          nuf_apt() {
+            sudo -n env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -y -q -o DPkg::Lock::Timeout=120 -o APT::Sandbox::User=root \\
+              -o APT::Get::AllowUnauthenticated=false -o Acquire::AllowInsecureRepositories=false "$@" </dev/null
+          }
+          # the folder as text: what it was resolved for, then every file of it by its sha256. A link, a second name, any folder but debs/
+          # (find's \`*\` matches a \`/\` too, so an archive in a folder below it would pass as one of debs/), or any file but the list of
+          # packages and the archives gives none
+          nuf_sd_manifest() {
+            [ -d "$nuf_debs/debs" ] && [ ! -L "$nuf_debs/debs" ] && [ -f "$nuf_debs/packages" ] || return 1
+            nuf_sd_odd=$(find "$nuf_debs" -mindepth 1 \\( -type l -o \\( -type d ! -path "$nuf_debs/debs" \\) -o \\( ! -type d ! -type f \\) -o \\( -type f -links +1 \\) \\) -print) || return 1
+            nuf_sd_more=$(find "$nuf_debs" -type f ! -path "$nuf_debs/packages" ! -path "$nuf_debs/.nuf-sysdeps-manifest" ! -path "$nuf_debs/debs/*.deb" -print) || return 1
+            [ -z "$nuf_sd_odd$nuf_sd_more" ] || return 1
+            printf 'playwright=%s\\nbrowsers=%s\\nimage=%s\\n---\\n' "$NUF_PW_VERSION" "$NUF_PW_BROWSERS" "$NUF_IMAGE_ID"
+            ( cd "$nuf_debs" && find packages debs -type f -print | LC_ALL=C sort | while IFS= read -r nuf_f; do sha256sum -- "$nuf_f" || exit 1; done )
+          }
+          # installs the archives of the folder, with no download: the same call after a restore and after a first resolve, so what a
+          # first run proves is what every later run does. Then every package asked for must be there
+          nuf_sd_install() {
+            set --
+            for nuf_f in "$nuf_debs"/debs/*.deb; do
+              [ ! -f "$nuf_f" ] || set -- "$@" "$nuf_f"
+            done
+            if [ $# -gt 0 ]; then nuf_apt install --no-download --no-install-recommends "$@" || return 1; fi
+            while IFS= read -r nuf_p; do
+              [ "$(dpkg-query -W -f '\${db:Status-Status}' "$nuf_p" 2>/dev/null)" = installed ] || { nuf_say "the package $nuf_p is not installed"; return 1; }
+            done <"$nuf_debs/packages"
+          }
+
+          nuf_sd_hit=0
+          if [ "\${NUF_CACHE_MODE-}" = use ] && [ "\${NUF_CACHE_HIT-}" = true ] && [ -d "$nuf_debs" ] && [ ! -L "$nuf_debs" ] && [ -f "$nuf_debs/.nuf-sysdeps-manifest" ]; then
+            if nuf_sd_now=$(nuf_sd_manifest) && [ "$nuf_sd_now" = "$(cat "$nuf_debs/.nuf-sysdeps-manifest")" ] && nuf_sd_install; then
+              nuf_sd_hit=1
+            else
+              nuf_say "the kept system libraries do not fit this machine; resolving them again"
+            fi
+          fi
+
+          if [ "$nuf_sd_hit" -ne 1 ]; then
+            # a kept layer comes back with the modes it was kept with: a folder that is read-only gives up nothing in it
+            [ -L "$nuf_debs" ] || chmod -R u+w "$nuf_debs" 2>/dev/null || true
+            rm -rf "$nuf_debs" "$nuf_sd_tmp"
+            mkdir -p "$nuf_debs/debs/partial" && mkdir -m 0700 "$nuf_sd_tmp" "$nuf_sd_tmp/home" "$nuf_sd_tmp/tmp" "$nuf_sd_tmp/store" || { nuf_say "the system libraries' folder cannot be made"; exit 70; }
+            printf '{"private":true}\\n' >"$nuf_sd_tmp/package.json" || exit 70
+            nuf_sys_path=$(getconf PATH 2>/dev/null || true)
+            if [ -n "$nuf_sys_path" ]; then nuf_clean_path="$NUF_RT_BIN:$nuf_sys_path"; else nuf_clean_path="$NUF_RT_BIN"; fi
+            (
+              cd "$nuf_sd_tmp" || exit 70
+              env -i \\
+                "PATH=$nuf_clean_path" \\
+                "HOME=$nuf_sd_tmp/home" \\
+                "TMPDIR=$nuf_sd_tmp/tmp" \\
+                "NPM_CONFIG_USERCONFIG=/dev/null" \\
+                "npm_config_userconfig=/dev/null" \\
+                "NPM_CONFIG_GLOBALCONFIG=/dev/null" \\
+                "npm_config_globalconfig=/dev/null" \\
+                "npm_config_registry=https://registry.npmjs.org/" \\
+                "npm_config_strict_ssl=true" \\
+                "pnpm_config_manage_package_manager_versions=false" \\
+                "$NUF_RT_BIN/pnpm" add --ignore-scripts --store-dir "$nuf_sd_tmp/store" "playwright-core@$NUF_PW_VERSION"
+            ) || { nuf_say "failed to install playwright-core@$NUF_PW_VERSION"; exit 1; }
+            nuf_pw_cli="$nuf_sd_tmp/node_modules/playwright-core/cli.js"
+            [ -f "$nuf_pw_cli" ] && [ ! -L "$nuf_pw_cli" ] || { nuf_say "playwright-core cli missing after install"; exit 1; }
+            # the signed index first: from 1.64 on playwright-core simulates the install to answer, which reads the index
+            nuf_apt -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update || { nuf_say "the package index cannot be fetched"; exit 1; }
+            # only asked which packages it would install, never let install them. Up to 1.63 it answers with a command and exit 0: the words
+            # after --no-install-recommends are the packages. From 1.64 on it counts and lists the missing ones, one a line, with exit 1, or
+            # says with exit 0 that none is missing, and the list is empty. Any other answer is a failure of its own; one that does not read
+            # to its end, or names what is no plain package name, is refused whole
+            nuf_sd_rc=0
+            nuf_sd_asked=$(cd "$nuf_sd_tmp" && env -i "PATH=$nuf_clean_path" "HOME=$nuf_sd_tmp/home" "TMPDIR=$nuf_sd_tmp/tmp" \\
+              "$NUF_RT_BIN/node" "$nuf_pw_cli" install-deps --dry-run $(printf '%s' "$NUF_PW_BROWSERS" | tr + ' ')) || nuf_sd_rc=$?
+            case "$nuf_sd_rc:$nuf_sd_asked" in
+              "0:All system dependencies are installed.") : >"$nuf_sd_tmp/named" ;;
+              "1:Missing system dependencies ("*)
+                printf '%s\\n' "$nuf_sd_asked" | LC_ALL=C awk '
+                  NR == 1 { if ($0 !~ /^Missing system dependencies \\([1-9][0-9]*\\):$/) { bad = 1; exit }; n = $0; gsub(/[^0-9]/, "", n); next }
+                  { if (substr($0, 1, 2) != "  ") { bad = 1; exit }; print substr($0, 3) }
+                  END { exit (bad || NR != n + 1) ? 1 : 0 }' >"$nuf_sd_tmp/named" ;;
+              0:*"--no-install-recommends "*)
+                printf '%s\\n' "$nuf_sd_asked" | LC_ALL=C awk '
+                  !c && (i = index($0, "--no-install-recommends ")) { s = substr($0, i + 24); sub(/"$/, "", s); c = split(s, w, " "); for (k = 1; k <= c; k++) print w[k] }
+                  END { exit c ? 0 : 1 }' >"$nuf_sd_tmp/named" ;;
+              *) nuf_say "playwright-core names no system packages for this machine"; exit 1 ;;
+            esac && LC_ALL=C sort -u "$nuf_sd_tmp/named" >"$nuf_debs/packages" && { LC_ALL=C grep -Evq '^[a-z0-9][a-z0-9.+-]+$' "$nuf_debs/packages"; [ $? -eq 1 ]; } ||
+              { nuf_say "playwright-core's list of system packages does not read"; exit 1; }
+
+            # the archives alone, checked against the signed index; what is installed already is not upgraded, so no compiler comes along
+            if [ -s "$nuf_debs/packages" ]; then
+              nuf_apt -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o "Dir::Cache::archives=$nuf_debs/debs" \\
+                install --download-only --no-upgrade --no-install-recommends $(cat "$nuf_debs/packages") || { nuf_say "the system libraries cannot be downloaded"; exit 1; }
+            fi
+            sudo -n rm -rf -- "$nuf_debs/debs/partial" "$nuf_debs/debs/lock" && sudo -n chown -R -h "$(id -u):$(id -g)" -- "$nuf_debs/debs" || exit 70
+            nuf_sd_install || { nuf_say "the browsers' system libraries cannot be installed"; exit 1; }
+            nuf_sd_now=$(nuf_sd_manifest) && printf '%s\\n' "$nuf_sd_now" >"$nuf_debs/.nuf-sysdeps-manifest" || { nuf_say "the system libraries' manifest cannot be written"; exit 1; }
+          fi
+
+          chmod -R go-w,a+rX "$nuf_debs" || exit 70
+          nuf_sd_status= nuf_sd_save=false
+          if [ "\${NUF_CACHE_MODE-}" = bypass ]; then
+            nuf_sd_status=bypass
+          elif [ "\${NUF_CACHE_MODE-}" = use ]; then
+            if [ "$nuf_sd_hit" -eq 1 ]; then nuf_sd_status=hit
+            else nuf_sd_status=miss; nuf_sd_save=true
+            fi
+          fi
+          {
+            printf 'status=%s\\n' "$nuf_sd_status"
+            printf 'save=%s\\n' "$nuf_sd_save"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: cache-sysdeps-save
+        id: cache_sysdeps_save
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.cache_base_write == 'true' && steps.sysdeps.outputs.save == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: \${{ runner.temp }}/nuf/apt-debs
+          key: nuf-v1-sysdeps-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-\${{ steps.sysdeps_key.outputs.image_id }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
 
       - name: cache-pnpm-restore
         id: cache_pnpm_restore
@@ -39421,6 +41136,7 @@ jobs:
           NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
           NUF_RT_STATUS: \${{ steps.runtime.outputs.status }}
           NUF_PW_STATUS: \${{ steps.browser.outputs.status }}
+          NUF_SD_STATUS: \${{ steps.sysdeps.outputs.status }}
           NUF_PNPM_STATUS: \${{ steps.pnpm_prep.outputs.status }}
         run: |
           set -u
@@ -39451,6 +41167,11 @@ jobs:
           if [ -d "$nuf/ms-playwright" ] && [ ! -L "$nuf/ms-playwright" ]; then
             chmod -R a-w,a+rX "$nuf/ms-playwright" || exit 70
           fi
+          if [ -d "$nuf/apt-debs" ] && [ ! -L "$nuf/apt-debs" ]; then
+            chmod -R a-w,a+rX "$nuf/apt-debs" || exit 70
+          fi
+          # the browsers and their system libraries are one layer to a reader: a hit only when both were kept
+          if [ "\${NUF_PW_STATUS-}" = hit ] && [ "\${NUF_SD_STATUS-}" = miss ]; then NUF_PW_STATUS=miss; fi
           nuf_cs_file= nuf_cs_digest=
           if [ -n "\${NUF_CACHE_MODE-}" ]; then
             nuf_cs_path=$nuf/cache-status
@@ -39478,6 +41199,7 @@ jobs:
           NUF_LINES_DIGEST: \${{ steps.fetch.outputs.lines }}
           NUF_RUNTIME_BIN: \${{ steps.runtime.outputs.bin }}
           NUF_PLAYWRIGHT_BROWSERS_PATH: \${{ steps.browser.outputs.path }}
+          NUF_PLAYWRIGHT_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
           NUF_PNPM_STORE: \${{ steps.pnpm_prep.outputs.store }}
           NUF_CACHE_STATUS_FILE: \${{ steps.cache_finalize.outputs.status_file }}
           NUF_CACHE_STATUS_DIGEST: \${{ steps.cache_finalize.outputs.status_digest }}
@@ -39756,7 +41478,7 @@ jobs:
           grep -F -q "\\"lines\\":\\"$nuf_body\\"" "$nuf/plan.json" || { nuf_say "the line form is not the plan's"; exit 1; }
 
           # Cross-check plan.json / plan-lines pkg_auth against inputs.pkg_auth: run-pkg requires gh-pkg + privilege_drop + runtime + scopes + lockfile
-          nuf_drop=0 nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_plan_pkg_auth=none nuf_pkg_scopes=0 nuf_pkg_locks=0
+          nuf_drop=0 nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_rt_browsers= nuf_rt_named=0 nuf_plan_pkg_auth=none nuf_pkg_scopes=0 nuf_pkg_locks=0
           nuf_cache_mode= nuf_cache_write= nuf_cache_priv= nuf_cache_base_sha= nuf_cache_pinned_sha= nuf_cache_remote_hash= nuf_cache_pw_ver=
           nuf_code_keys=
           nuf_nl='
@@ -39767,7 +41489,8 @@ jobs:
               'code '*) nuf_code_keys="$nuf_code_keys\${nuf_pl#code }$nuf_nl" ;;
               'runtime_node '*) nuf_rt_node=\${nuf_pl#runtime_node } ;;
               'runtime_pnpm '*) nuf_rt_pnpm=\${nuf_pl#runtime_pnpm } ;;
-              'runtime_playwright_shell true') nuf_rt_pw=true ;;
+              'runtime_playwright_shell true') nuf_rt_pw=true nuf_rt_browsers=chromium-headless-shell ;;
+              'runtime_playwright_browsers '*) nuf_rt_named=1 nuf_rt_browsers=\${nuf_pl#runtime_playwright_browsers } ;;
               'pkg_auth '*) nuf_plan_pkg_auth=\${nuf_pl#pkg_auth } ;;
               'pkg_scope '*) nuf_pkg_scopes=$((nuf_pkg_scopes + 1)) ;;
               'pkg_lock '*) nuf_pkg_locks=$((nuf_pkg_locks + 1)) ;;
@@ -39798,6 +41521,20 @@ jobs:
             if [ "$nuf_cache_write" = true ]; then
               [ -n "$nuf_cache_base_sha" ] && [ "$nuf_cache_pinned_sha" = "$nuf_cache_base_sha" ] || { nuf_say "cache_write requires matching base and pinned lock sha"; exit 1; }
             fi
+          fi
+
+          # the browsers: names of the closed list, in its order and each once, at the version of the plan's cache facts. The headless shell
+          # alone runs on what the image holds; any other browser gets its system libraries
+          [ -z "$nuf_cache_pw_ver" ] || [ -n "$nuf_rt_browsers" ] || nuf_rt_browsers=chromium-headless-shell
+          nuf_rt_sysdeps=false
+          if [ -n "$nuf_rt_browsers" ]; then
+            nuf_br_rest=$nuf_rt_browsers+
+            for nuf_br in chromium chromium-headless-shell firefox webkit; do
+              case $nuf_br_rest in "$nuf_br+"*) nuf_br_rest=\${nuf_br_rest#"$nuf_br+"} ;; esac
+            done
+            [ -z "$nuf_br_rest" ] || { nuf_say "invalid runtime_playwright_browsers"; exit 1; }
+            [ "$nuf_rt_named" -eq 0 ] || [ -n "$nuf_cache_pw_ver" ] || { nuf_say "runtime_playwright_browsers without cache_playwright_version"; exit 1; }
+            if [ -n "$nuf_cache_pw_ver" ] && [ "$nuf_rt_browsers" != chromium-headless-shell ]; then nuf_rt_sysdeps=true; fi
           fi
 
           nuf_cache_os=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -39846,6 +41583,8 @@ jobs:
             printf 'rt_node=%s\\n' "$nuf_rt_node"
             printf 'rt_pnpm=%s\\n' "$nuf_rt_pnpm"
             printf 'rt_pw=%s\\n' "$nuf_rt_pw"
+            printf 'rt_browsers=%s\\n' "$nuf_rt_browsers"
+            printf 'rt_sysdeps=%s\\n' "$nuf_rt_sysdeps"
             printf 'cache_os=%s\\n' "$nuf_cache_os"
             printf 'cache_arch=%s\\n' "$nuf_cache_arch"
             printf 'cache_mode=%s\\n' "$nuf_cache_mode"
@@ -40206,7 +41945,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: \${{ runner.temp }}/nuf/ms-playwright
-          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
 
       - name: browser
         id: browser
@@ -40215,6 +41954,7 @@ jobs:
         env:
           NUF_RT_BIN: \${{ steps.runtime.outputs.bin }}
           NUF_PW_VERSION: \${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_PW_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
           NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
           NUF_CACHE_HIT: \${{ steps.cache_browser_restore.outputs.cache-hit }}
         run: |
@@ -40306,7 +42046,7 @@ jobs:
               };
               walk(rootReal, "");
               if (files < 1) process.exit(5);
-              const text = "playwright=" + ver + "\\ntarget=chromium-headless-shell\\nos=" + osName + "\\narch=" + archName + "\\n---\\n" + entries.join("\\n") + "\\n";
+              const text = "playwright=" + ver + "\\ntarget=" + process.argv[6] + "\\nos=" + osName + "\\narch=" + archName + "\\n---\\n" + entries.join("\\n") + "\\n";
               if (mode === "write") {
                 fs.writeFileSync(manifestFile, text, { mode: 0o644 });
               } else if (mode === "verify") {
@@ -40317,7 +42057,7 @@ jobs:
               } else {
                 process.exit(8);
               }
-            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch"
+            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch" "$NUF_PW_BROWSERS"
           }
 
           nuf_pw_hit=0
@@ -40361,8 +42101,8 @@ jobs:
                 "HOME=$nuf_pw_tmp/home" \\
                 "TMPDIR=$nuf_pw_tmp/tmp" \\
                 "PLAYWRIGHT_BROWSERS_PATH=$nuf_pw" \\
-                "$NUF_RT_BIN/node" "$nuf_pw_cli" install chromium-headless-shell
-            ) || { nuf_say "failed to install chromium-headless-shell"; exit 1; }
+                "$NUF_RT_BIN/node" "$nuf_pw_cli" install $(printf '%s' "$NUF_PW_BROWSERS" | tr + ' ')
+            ) || { nuf_say "failed to install $NUF_PW_BROWSERS"; exit 1; }
             rm -rf "$nuf_pw_tmp"
             nuf_pw_manifest write || { nuf_say "failed to write browser manifest"; exit 1; }
           fi
@@ -40388,7 +42128,187 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: \${{ runner.temp }}/nuf/ms-playwright
-          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
+
+      - name: sysdeps-key
+        id: sysdeps_key
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_sysdeps == 'true'
+        shell: sh {0}
+        run: |
+          set -u
+          nuf_say() { printf 'nuf launcher: %s\\n' "$1" >&2; }
+          # the archives missing from a machine depend on what its image holds: its image's name and version, and the two base libraries
+          # every other one is built against. A new image gives a new key, and its first run resolves the archives again
+          command -v dpkg-query >/dev/null 2>&1 || { nuf_say "the browsers' system libraries need a machine with dpkg"; exit 70; }
+          nuf_libs=$(dpkg-query -W -f '\${Package} \${Version} \${Architecture}\\n' libc6 libstdc++6) || { nuf_say "the machine's base libraries cannot be read"; exit 70; }
+          nuf_id=$(printf '%s\\n' "\${ImageOS-}" "\${ImageVersion-}" "$nuf_libs" | sha256sum) || { nuf_say "no sha256 tool"; exit 70; }
+          nuf_id=\${nuf_id%% *}
+          case $nuf_id in '' | *[!0-9a-f]*) nuf_say "the machine's image has no id"; exit 70 ;; esac
+          printf 'image_id=%s\\n' "$nuf_id" >>"$GITHUB_OUTPUT"
+
+      - name: cache-sysdeps-restore
+        id: cache_sysdeps_restore
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.rt_sysdeps == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: \${{ runner.temp }}/nuf/apt-debs
+          key: nuf-v1-sysdeps-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-\${{ steps.sysdeps_key.outputs.image_id }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
+
+      - name: sysdeps
+        id: sysdeps
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_sysdeps == 'true'
+        shell: sh {0}
+        env:
+          NUF_RT_BIN: \${{ steps.runtime.outputs.bin }}
+          NUF_PW_VERSION: \${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_PW_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
+          NUF_IMAGE_ID: \${{ steps.sysdeps_key.outputs.image_id }}
+          NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
+          NUF_CACHE_HIT: \${{ steps.cache_sysdeps_restore.outputs.cache-hit }}
+        run: |
+          set -u
+          umask 022
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy \\
+            NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_PATH LD_PRELOAD DYLD_INSERT_LIBRARIES APT_CONFIG 2>/dev/null || true
+          nuf_say() {
+            printf 'nuf launcher: %s\\n' "$1" >&2
+            if [ -n "\${RUNNER_TEMP-}" ] && [ -d "$RUNNER_TEMP/nuf/job/log" ] && [ ! -L "$RUNNER_TEMP/nuf/job/log" ]; then
+              nuf_ll=$RUNNER_TEMP/nuf/job/log/0-launcher
+              if [ ! -L "$nuf_ll" ] && { [ ! -e "$nuf_ll" ] || [ -f "$nuf_ll" ]; }; then
+                ( umask 022 && printf 'nuf launcher: %s\\n' "$1" >>"$nuf_ll" ) 2>/dev/null || true
+              fi
+            fi
+          }
+          [ -n "\${NUF_RT_BIN-}" ] && [ -x "$NUF_RT_BIN/node" ] && [ -x "$NUF_RT_BIN/pnpm" ] || { nuf_say "provisioned runtime binaries missing for the system libraries"; exit 70; }
+          for nuf_x in sudo apt-get dpkg-query sha256sum; do
+            command -v "$nuf_x" >/dev/null 2>&1 || { nuf_say "the browsers' system libraries cannot be installed: there is no $nuf_x"; exit 70; }
+          done
+          sudo -n true 2>/dev/null || { nuf_say "the browsers' system libraries cannot be installed: sudo asks for a password"; exit 70; }
+
+          nuf=\${RUNNER_TEMP:?}/nuf
+          nuf_debs=$nuf/apt-debs
+          nuf_sd_tmp=$nuf/sysdeps-tmp
+          nuf_sd_cleanup() { rm -rf "$nuf_sd_tmp" 2>/dev/null || true; }
+          trap nuf_sd_cleanup EXIT HUP INT TERM
+
+          # every call of the package tool: no question asked, and an index or a package that is not signed is refused
+          nuf_apt() {
+            sudo -n env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -y -q -o DPkg::Lock::Timeout=120 -o APT::Sandbox::User=root \\
+              -o APT::Get::AllowUnauthenticated=false -o Acquire::AllowInsecureRepositories=false "$@" </dev/null
+          }
+          # the folder as text: what it was resolved for, then every file of it by its sha256. A link, a second name, any folder but debs/
+          # (find's \`*\` matches a \`/\` too, so an archive in a folder below it would pass as one of debs/), or any file but the list of
+          # packages and the archives gives none
+          nuf_sd_manifest() {
+            [ -d "$nuf_debs/debs" ] && [ ! -L "$nuf_debs/debs" ] && [ -f "$nuf_debs/packages" ] || return 1
+            nuf_sd_odd=$(find "$nuf_debs" -mindepth 1 \\( -type l -o \\( -type d ! -path "$nuf_debs/debs" \\) -o \\( ! -type d ! -type f \\) -o \\( -type f -links +1 \\) \\) -print) || return 1
+            nuf_sd_more=$(find "$nuf_debs" -type f ! -path "$nuf_debs/packages" ! -path "$nuf_debs/.nuf-sysdeps-manifest" ! -path "$nuf_debs/debs/*.deb" -print) || return 1
+            [ -z "$nuf_sd_odd$nuf_sd_more" ] || return 1
+            printf 'playwright=%s\\nbrowsers=%s\\nimage=%s\\n---\\n' "$NUF_PW_VERSION" "$NUF_PW_BROWSERS" "$NUF_IMAGE_ID"
+            ( cd "$nuf_debs" && find packages debs -type f -print | LC_ALL=C sort | while IFS= read -r nuf_f; do sha256sum -- "$nuf_f" || exit 1; done )
+          }
+          # installs the archives of the folder, with no download: the same call after a restore and after a first resolve, so what a
+          # first run proves is what every later run does. Then every package asked for must be there
+          nuf_sd_install() {
+            set --
+            for nuf_f in "$nuf_debs"/debs/*.deb; do
+              [ ! -f "$nuf_f" ] || set -- "$@" "$nuf_f"
+            done
+            if [ $# -gt 0 ]; then nuf_apt install --no-download --no-install-recommends "$@" || return 1; fi
+            while IFS= read -r nuf_p; do
+              [ "$(dpkg-query -W -f '\${db:Status-Status}' "$nuf_p" 2>/dev/null)" = installed ] || { nuf_say "the package $nuf_p is not installed"; return 1; }
+            done <"$nuf_debs/packages"
+          }
+
+          nuf_sd_hit=0
+          if [ "\${NUF_CACHE_MODE-}" = use ] && [ "\${NUF_CACHE_HIT-}" = true ] && [ -d "$nuf_debs" ] && [ ! -L "$nuf_debs" ] && [ -f "$nuf_debs/.nuf-sysdeps-manifest" ]; then
+            if nuf_sd_now=$(nuf_sd_manifest) && [ "$nuf_sd_now" = "$(cat "$nuf_debs/.nuf-sysdeps-manifest")" ] && nuf_sd_install; then
+              nuf_sd_hit=1
+            else
+              nuf_say "the kept system libraries do not fit this machine; resolving them again"
+            fi
+          fi
+
+          if [ "$nuf_sd_hit" -ne 1 ]; then
+            # a kept layer comes back with the modes it was kept with: a folder that is read-only gives up nothing in it
+            [ -L "$nuf_debs" ] || chmod -R u+w "$nuf_debs" 2>/dev/null || true
+            rm -rf "$nuf_debs" "$nuf_sd_tmp"
+            mkdir -p "$nuf_debs/debs/partial" && mkdir -m 0700 "$nuf_sd_tmp" "$nuf_sd_tmp/home" "$nuf_sd_tmp/tmp" "$nuf_sd_tmp/store" || { nuf_say "the system libraries' folder cannot be made"; exit 70; }
+            printf '{"private":true}\\n' >"$nuf_sd_tmp/package.json" || exit 70
+            nuf_sys_path=$(getconf PATH 2>/dev/null || true)
+            if [ -n "$nuf_sys_path" ]; then nuf_clean_path="$NUF_RT_BIN:$nuf_sys_path"; else nuf_clean_path="$NUF_RT_BIN"; fi
+            (
+              cd "$nuf_sd_tmp" || exit 70
+              env -i \\
+                "PATH=$nuf_clean_path" \\
+                "HOME=$nuf_sd_tmp/home" \\
+                "TMPDIR=$nuf_sd_tmp/tmp" \\
+                "NPM_CONFIG_USERCONFIG=/dev/null" \\
+                "npm_config_userconfig=/dev/null" \\
+                "NPM_CONFIG_GLOBALCONFIG=/dev/null" \\
+                "npm_config_globalconfig=/dev/null" \\
+                "npm_config_registry=https://registry.npmjs.org/" \\
+                "npm_config_strict_ssl=true" \\
+                "pnpm_config_manage_package_manager_versions=false" \\
+                "$NUF_RT_BIN/pnpm" add --ignore-scripts --store-dir "$nuf_sd_tmp/store" "playwright-core@$NUF_PW_VERSION"
+            ) || { nuf_say "failed to install playwright-core@$NUF_PW_VERSION"; exit 1; }
+            nuf_pw_cli="$nuf_sd_tmp/node_modules/playwright-core/cli.js"
+            [ -f "$nuf_pw_cli" ] && [ ! -L "$nuf_pw_cli" ] || { nuf_say "playwright-core cli missing after install"; exit 1; }
+            # the signed index first: from 1.64 on playwright-core simulates the install to answer, which reads the index
+            nuf_apt -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update || { nuf_say "the package index cannot be fetched"; exit 1; }
+            # only asked which packages it would install, never let install them. Up to 1.63 it answers with a command and exit 0: the words
+            # after --no-install-recommends are the packages. From 1.64 on it counts and lists the missing ones, one a line, with exit 1, or
+            # says with exit 0 that none is missing, and the list is empty. Any other answer is a failure of its own; one that does not read
+            # to its end, or names what is no plain package name, is refused whole
+            nuf_sd_rc=0
+            nuf_sd_asked=$(cd "$nuf_sd_tmp" && env -i "PATH=$nuf_clean_path" "HOME=$nuf_sd_tmp/home" "TMPDIR=$nuf_sd_tmp/tmp" \\
+              "$NUF_RT_BIN/node" "$nuf_pw_cli" install-deps --dry-run $(printf '%s' "$NUF_PW_BROWSERS" | tr + ' ')) || nuf_sd_rc=$?
+            case "$nuf_sd_rc:$nuf_sd_asked" in
+              "0:All system dependencies are installed.") : >"$nuf_sd_tmp/named" ;;
+              "1:Missing system dependencies ("*)
+                printf '%s\\n' "$nuf_sd_asked" | LC_ALL=C awk '
+                  NR == 1 { if ($0 !~ /^Missing system dependencies \\([1-9][0-9]*\\):$/) { bad = 1; exit }; n = $0; gsub(/[^0-9]/, "", n); next }
+                  { if (substr($0, 1, 2) != "  ") { bad = 1; exit }; print substr($0, 3) }
+                  END { exit (bad || NR != n + 1) ? 1 : 0 }' >"$nuf_sd_tmp/named" ;;
+              0:*"--no-install-recommends "*)
+                printf '%s\\n' "$nuf_sd_asked" | LC_ALL=C awk '
+                  !c && (i = index($0, "--no-install-recommends ")) { s = substr($0, i + 24); sub(/"$/, "", s); c = split(s, w, " "); for (k = 1; k <= c; k++) print w[k] }
+                  END { exit c ? 0 : 1 }' >"$nuf_sd_tmp/named" ;;
+              *) nuf_say "playwright-core names no system packages for this machine"; exit 1 ;;
+            esac && LC_ALL=C sort -u "$nuf_sd_tmp/named" >"$nuf_debs/packages" && { LC_ALL=C grep -Evq '^[a-z0-9][a-z0-9.+-]+$' "$nuf_debs/packages"; [ $? -eq 1 ]; } ||
+              { nuf_say "playwright-core's list of system packages does not read"; exit 1; }
+
+            # the archives alone, checked against the signed index; what is installed already is not upgraded, so no compiler comes along
+            if [ -s "$nuf_debs/packages" ]; then
+              nuf_apt -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o "Dir::Cache::archives=$nuf_debs/debs" \\
+                install --download-only --no-upgrade --no-install-recommends $(cat "$nuf_debs/packages") || { nuf_say "the system libraries cannot be downloaded"; exit 1; }
+            fi
+            sudo -n rm -rf -- "$nuf_debs/debs/partial" "$nuf_debs/debs/lock" && sudo -n chown -R -h "$(id -u):$(id -g)" -- "$nuf_debs/debs" || exit 70
+            nuf_sd_install || { nuf_say "the browsers' system libraries cannot be installed"; exit 1; }
+            nuf_sd_now=$(nuf_sd_manifest) && printf '%s\\n' "$nuf_sd_now" >"$nuf_debs/.nuf-sysdeps-manifest" || { nuf_say "the system libraries' manifest cannot be written"; exit 1; }
+          fi
+
+          chmod -R go-w,a+rX "$nuf_debs" || exit 70
+          nuf_sd_status= nuf_sd_save=false
+          if [ "\${NUF_CACHE_MODE-}" = bypass ]; then
+            nuf_sd_status=bypass
+          elif [ "\${NUF_CACHE_MODE-}" = use ]; then
+            if [ "$nuf_sd_hit" -eq 1 ]; then nuf_sd_status=hit
+            else nuf_sd_status=miss; nuf_sd_save=true
+            fi
+          fi
+          {
+            printf 'status=%s\\n' "$nuf_sd_status"
+            printf 'save=%s\\n' "$nuf_sd_save"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: cache-sysdeps-save
+        id: cache_sysdeps_save
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.cache_base_write == 'true' && steps.sysdeps.outputs.save == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: \${{ runner.temp }}/nuf/apt-debs
+          key: nuf-v1-sysdeps-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-\${{ steps.sysdeps_key.outputs.image_id }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
 
       - name: cache-pnpm-restore
         id: cache_pnpm_restore
@@ -40953,6 +42873,7 @@ jobs:
           NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
           NUF_RT_STATUS: \${{ steps.runtime.outputs.status }}
           NUF_PW_STATUS: \${{ steps.browser.outputs.status }}
+          NUF_SD_STATUS: \${{ steps.sysdeps.outputs.status }}
           NUF_PNPM_STATUS: \${{ steps.pkg_fetch.outputs.status }}
         run: |
           set -u
@@ -40983,6 +42904,11 @@ jobs:
           if [ -d "$nuf/ms-playwright" ] && [ ! -L "$nuf/ms-playwright" ]; then
             chmod -R a-w,a+rX "$nuf/ms-playwright" || exit 70
           fi
+          if [ -d "$nuf/apt-debs" ] && [ ! -L "$nuf/apt-debs" ]; then
+            chmod -R a-w,a+rX "$nuf/apt-debs" || exit 70
+          fi
+          # the browsers and their system libraries are one layer to a reader: a hit only when both were kept
+          if [ "\${NUF_PW_STATUS-}" = hit ] && [ "\${NUF_SD_STATUS-}" = miss ]; then NUF_PW_STATUS=miss; fi
           nuf_cs_file= nuf_cs_digest=
           if [ -n "\${NUF_CACHE_MODE-}" ]; then
             nuf_cs_path=$nuf/cache-status
@@ -41010,6 +42936,7 @@ jobs:
           NUF_LINES_DIGEST: \${{ steps.fetch.outputs.lines }}
           NUF_RUNTIME_BIN: \${{ steps.runtime.outputs.bin }}
           NUF_PLAYWRIGHT_BROWSERS_PATH: \${{ steps.browser.outputs.path }}
+          NUF_PLAYWRIGHT_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
           NUF_PNPM_STORE: \${{ steps.pkg_fetch.outputs.store }}
           NUF_CACHE_STATUS_FILE: \${{ steps.cache_finalize.outputs.status_file }}
           NUF_CACHE_STATUS_DIGEST: \${{ steps.cache_finalize.outputs.status_digest }}
@@ -41072,7 +42999,7 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 ` : readLauncher(new URL("../../../../", import.meta.url));
-  return { text: text5, digest: createHash13("sha256").update(text5).digest("hex") };
+  return { text: text5, digest: createHash14("sha256").update(text5).digest("hex") };
 }
 function publicLauncher() {
   const text5 = true ? `# nuf's public launcher for the Actions driver (src/adapters/drivers/actions/README.md; Phase 2c public-relay design).
@@ -41082,8 +43009,8 @@ function publicLauncher() {
 
 # Started by dispatch only, with seven required inputs plus optional \`gate_number\` (no \`pkg_auth\` input, no \`run-pkg\` job, zero
 # secret references anywhere).
-# Single job \`run\` on \`PUBLIC_RELAY_PROFILE\` (\`ghpub2\`, \`ubuntu-24.04\`, 18 slots, 30m ceiling), \`concurrency.group\`
-# (\`nuf-ghpub2-<slot>\`), and \`queue: max\`. Runs \`start check\` against the shared \`-gate\` repository (\`nuf_base=\${GITHUB_REPOSITORY%-public}\`),
+# Single job \`run\` on \`PUBLIC_RELAY_PROFILE\` (\`ghpub2\`, \`ubuntu-24.04\`, 18 slots; \`ghpubmac\`, \`macos-26\`, 5 slots; 30m ceiling),
+# \`concurrency.group\` (\`nuf-ghpub2-<slot>\`, \`nuf-ghpubmac-<slot>\`), and \`queue: max\`. Runs \`start check\` against the shared \`-gate\` repository (\`nuf_base=\${GITHUB_REPOSITORY%-public}\`),
 # cross-checks \`plan.json\` / \`plan-lines\` to refuse \`gh-pkg\` and \`cache_private_store\` fail-closed in \`fetch\`, performs strictly
 # pre-\`steps\` SHA-pinned \`actions/cache/restore\` and \`actions/cache/save\` for public immutable stores, seals read-only dirs and
 # writes telemetry in \`cache-finalize\` before \`steps\`, and runs \`run steps\` and \`run result\`.
@@ -41128,19 +43055,19 @@ permissions:
   contents: read
 jobs:
   run:
-    name: \${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
-    if: \${{ (fromJSON('{"ubuntu-24.04":true}')[format('{0}', inputs.runs_on)] || false) }}
-    runs-on: \${{ fromJSON('{"ubuntu-24.04":"ubuntu-24.04"}')[format('{0}', inputs.runs_on)] || 'ubuntu-24.04' }}
+    name: \${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18","macos-26/1":"nuf-ghpubmac-1","macos-26/2":"nuf-ghpubmac-2","macos-26/3":"nuf-ghpubmac-3","macos-26/4":"nuf-ghpubmac-4","macos-26/5":"nuf-ghpubmac-5"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1","macos-26":"nuf-ghpubmac-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+    if: \${{ (fromJSON('{"ubuntu-24.04":true,"macos-26":true}')[format('{0}', inputs.runs_on)] || false) }}
+    runs-on: \${{ fromJSON('{"ubuntu-24.04":"ubuntu-24.04","macos-26":"macos-26"}')[format('{0}', inputs.runs_on)] || 'ubuntu-24.04' }}
     timeout-minutes: \${{ fromJSON('{"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"11":11,"12":12,"13":13,"14":14,"15":15,"16":16,"17":17,"18":18,"19":19,"20":20,"21":21,"22":22,"23":23,"24":24,"25":25,"26":26,"27":27,"28":28,"29":29,"30":30}')[format('{0}', inputs.limit_min)] || 30 }}
     concurrency:
-      group: \${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+      group: \${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18","macos-26/1":"nuf-ghpubmac-1","macos-26/2":"nuf-ghpubmac-2","macos-26/3":"nuf-ghpubmac-3","macos-26/4":"nuf-ghpubmac-4","macos-26/5":"nuf-ghpubmac-5"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1","macos-26":"nuf-ghpubmac-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
       queue: max
     steps:
       - name: start check
         id: gate
         shell: sh {0}
         env:
-          NUF_POOL: \${{ fromJSON('{"ubuntu-24.04":"ghpub2"}')[format('{0}', inputs.runs_on)] || '' }}
+          NUF_POOL: \${{ fromJSON('{"ubuntu-24.04":"ghpub2","macos-26":"ghpubmac"}')[format('{0}', inputs.runs_on)] || '' }}
           NUF_GATE_NUMBER: \${{ inputs.gate_number }}
         run: |
           set -u
@@ -41343,7 +43270,7 @@ jobs:
           grep -F -q "\\"lines\\":\\"$nuf_body\\"" "$nuf/plan.json" || { nuf_say "the line form is not the plan's"; exit 1; }
 
           # Cross-check plan.json / plan-lines against run job invariants: refuse gh-pkg and private_store fail-closed
-          nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_plan_pkg_auth=none
+          nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_rt_browsers= nuf_rt_named=0 nuf_plan_pkg_auth=none
           nuf_cache_mode= nuf_cache_write= nuf_cache_priv= nuf_cache_base_sha= nuf_cache_pinned_sha= nuf_cache_remote_hash= nuf_cache_pw_ver=
           nuf_code_keys=
           nuf_nl='
@@ -41353,7 +43280,8 @@ jobs:
               'code '*) nuf_code_keys="$nuf_code_keys\${nuf_pl#code }$nuf_nl" ;;
               'runtime_node '*) nuf_rt_node=\${nuf_pl#runtime_node } ;;
               'runtime_pnpm '*) nuf_rt_pnpm=\${nuf_pl#runtime_pnpm } ;;
-              'runtime_playwright_shell true') nuf_rt_pw=true ;;
+              'runtime_playwright_shell true') nuf_rt_pw=true nuf_rt_browsers=chromium-headless-shell ;;
+              'runtime_playwright_browsers '*) nuf_rt_named=1 nuf_rt_browsers=\${nuf_pl#runtime_playwright_browsers } ;;
               'pkg_auth '*) nuf_plan_pkg_auth=\${nuf_pl#pkg_auth } ;;
               'cache_mode '*) nuf_cache_mode=\${nuf_pl#cache_mode } ;;
               'cache_write '*) nuf_cache_write=\${nuf_pl#cache_write } ;;
@@ -41385,6 +43313,20 @@ jobs:
             if [ "$nuf_cache_write" = true ]; then
               [ -n "$nuf_cache_base_sha" ] && [ "$nuf_cache_pinned_sha" = "$nuf_cache_base_sha" ] || { nuf_say "cache_write requires matching base and pinned lock sha"; exit 1; }
             fi
+          fi
+
+          # the browsers: names of the closed list, in its order and each once, at the version of the plan's cache facts. The headless shell
+          # alone runs on what the image holds; any other browser gets its system libraries
+          [ -z "$nuf_cache_pw_ver" ] || [ -n "$nuf_rt_browsers" ] || nuf_rt_browsers=chromium-headless-shell
+          nuf_rt_sysdeps=false
+          if [ -n "$nuf_rt_browsers" ]; then
+            nuf_br_rest=$nuf_rt_browsers+
+            for nuf_br in chromium chromium-headless-shell firefox webkit; do
+              case $nuf_br_rest in "$nuf_br+"*) nuf_br_rest=\${nuf_br_rest#"$nuf_br+"} ;; esac
+            done
+            [ -z "$nuf_br_rest" ] || { nuf_say "invalid runtime_playwright_browsers"; exit 1; }
+            [ "$nuf_rt_named" -eq 0 ] || [ -n "$nuf_cache_pw_ver" ] || { nuf_say "runtime_playwright_browsers without cache_playwright_version"; exit 1; }
+            if [ -n "$nuf_cache_pw_ver" ] && [ "$nuf_rt_browsers" != chromium-headless-shell ]; then nuf_rt_sysdeps=true; fi
           fi
 
           nuf_cache_os=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -41429,6 +43371,8 @@ jobs:
             printf 'rt_node=%s\\n' "$nuf_rt_node"
             printf 'rt_pnpm=%s\\n' "$nuf_rt_pnpm"
             printf 'rt_pw=%s\\n' "$nuf_rt_pw"
+            printf 'rt_browsers=%s\\n' "$nuf_rt_browsers"
+            printf 'rt_sysdeps=%s\\n' "$nuf_rt_sysdeps"
             printf 'cache_os=%s\\n' "$nuf_cache_os"
             printf 'cache_arch=%s\\n' "$nuf_cache_arch"
             printf 'cache_mode=%s\\n' "$nuf_cache_mode"
@@ -41792,7 +43736,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: \${{ runner.temp }}/nuf/ms-playwright
-          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
 
       - name: browser
         id: browser
@@ -41801,6 +43745,7 @@ jobs:
         env:
           NUF_RT_BIN: \${{ steps.runtime.outputs.bin }}
           NUF_PW_VERSION: \${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_PW_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
           NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
           NUF_CACHE_HIT: \${{ steps.cache_browser_restore.outputs.cache-hit }}
         run: |
@@ -41892,7 +43837,7 @@ jobs:
               };
               walk(rootReal, "");
               if (files < 1) process.exit(5);
-              const text = "playwright=" + ver + "\\ntarget=chromium-headless-shell\\nos=" + osName + "\\narch=" + archName + "\\n---\\n" + entries.join("\\n") + "\\n";
+              const text = "playwright=" + ver + "\\ntarget=" + process.argv[6] + "\\nos=" + osName + "\\narch=" + archName + "\\n---\\n" + entries.join("\\n") + "\\n";
               if (mode === "write") {
                 fs.writeFileSync(manifestFile, text, { mode: 0o644 });
               } else if (mode === "verify") {
@@ -41903,7 +43848,7 @@ jobs:
               } else {
                 process.exit(8);
               }
-            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch"
+            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch" "$NUF_PW_BROWSERS"
           }
 
           nuf_pw_hit=0
@@ -41947,8 +43892,8 @@ jobs:
                 "HOME=$nuf_pw_tmp/home" \\
                 "TMPDIR=$nuf_pw_tmp/tmp" \\
                 "PLAYWRIGHT_BROWSERS_PATH=$nuf_pw" \\
-                "$NUF_RT_BIN/node" "$nuf_pw_cli" install chromium-headless-shell
-            ) || { nuf_say "failed to install chromium-headless-shell"; exit 1; }
+                "$NUF_RT_BIN/node" "$nuf_pw_cli" install $(printf '%s' "$NUF_PW_BROWSERS" | tr + ' ')
+            ) || { nuf_say "failed to install $NUF_PW_BROWSERS"; exit 1; }
             rm -rf "$nuf_pw_tmp"
             nuf_pw_manifest write || { nuf_say "failed to write browser manifest"; exit 1; }
           fi
@@ -41974,7 +43919,189 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: \${{ runner.temp }}/nuf/ms-playwright
-          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+          key: nuf-v1-browser-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
+
+      # The four steps of the system libraries run only where the package tools they call are (\`runner.os\`). On the other pool's system
+      # they are skipped, and the browsers run on what its image holds.
+      - name: sysdeps-key
+        id: sysdeps_key
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_sysdeps == 'true' && runner.os == 'Linux'
+        shell: sh {0}
+        run: |
+          set -u
+          nuf_say() { printf 'nuf launcher: %s\\n' "$1" >&2; }
+          # the archives missing from a machine depend on what its image holds: its image's name and version, and the two base libraries
+          # every other one is built against. A new image gives a new key, and its first run resolves the archives again
+          command -v dpkg-query >/dev/null 2>&1 || { nuf_say "the browsers' system libraries need a machine with dpkg"; exit 70; }
+          nuf_libs=$(dpkg-query -W -f '\${Package} \${Version} \${Architecture}\\n' libc6 libstdc++6) || { nuf_say "the machine's base libraries cannot be read"; exit 70; }
+          nuf_id=$(printf '%s\\n' "\${ImageOS-}" "\${ImageVersion-}" "$nuf_libs" | sha256sum) || { nuf_say "no sha256 tool"; exit 70; }
+          nuf_id=\${nuf_id%% *}
+          case $nuf_id in '' | *[!0-9a-f]*) nuf_say "the machine's image has no id"; exit 70 ;; esac
+          printf 'image_id=%s\\n' "$nuf_id" >>"$GITHUB_OUTPUT"
+
+      - name: cache-sysdeps-restore
+        id: cache_sysdeps_restore
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.rt_sysdeps == 'true' && runner.os == 'Linux'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: \${{ runner.temp }}/nuf/apt-debs
+          key: nuf-v1-sysdeps-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-\${{ steps.sysdeps_key.outputs.image_id }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
+
+      - name: sysdeps
+        id: sysdeps
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_sysdeps == 'true' && runner.os == 'Linux'
+        shell: sh {0}
+        env:
+          NUF_RT_BIN: \${{ steps.runtime.outputs.bin }}
+          NUF_PW_VERSION: \${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_PW_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
+          NUF_IMAGE_ID: \${{ steps.sysdeps_key.outputs.image_id }}
+          NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
+          NUF_CACHE_HIT: \${{ steps.cache_sysdeps_restore.outputs.cache-hit }}
+        run: |
+          set -u
+          umask 022
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy \\
+            NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_PATH LD_PRELOAD DYLD_INSERT_LIBRARIES APT_CONFIG 2>/dev/null || true
+          nuf_say() {
+            printf 'nuf launcher: %s\\n' "$1" >&2
+            if [ -n "\${RUNNER_TEMP-}" ] && [ -d "$RUNNER_TEMP/nuf/job/log" ] && [ ! -L "$RUNNER_TEMP/nuf/job/log" ]; then
+              nuf_ll=$RUNNER_TEMP/nuf/job/log/0-launcher
+              if [ ! -L "$nuf_ll" ] && { [ ! -e "$nuf_ll" ] || [ -f "$nuf_ll" ]; }; then
+                ( umask 022 && printf 'nuf launcher: %s\\n' "$1" >>"$nuf_ll" ) 2>/dev/null || true
+              fi
+            fi
+          }
+          [ -n "\${NUF_RT_BIN-}" ] && [ -x "$NUF_RT_BIN/node" ] && [ -x "$NUF_RT_BIN/pnpm" ] || { nuf_say "provisioned runtime binaries missing for the system libraries"; exit 70; }
+          for nuf_x in sudo apt-get dpkg-query sha256sum; do
+            command -v "$nuf_x" >/dev/null 2>&1 || { nuf_say "the browsers' system libraries cannot be installed: there is no $nuf_x"; exit 70; }
+          done
+          sudo -n true 2>/dev/null || { nuf_say "the browsers' system libraries cannot be installed: sudo asks for a password"; exit 70; }
+
+          nuf=\${RUNNER_TEMP:?}/nuf
+          nuf_debs=$nuf/apt-debs
+          nuf_sd_tmp=$nuf/sysdeps-tmp
+          nuf_sd_cleanup() { rm -rf "$nuf_sd_tmp" 2>/dev/null || true; }
+          trap nuf_sd_cleanup EXIT HUP INT TERM
+
+          # every call of the package tool: no question asked, and an index or a package that is not signed is refused
+          nuf_apt() {
+            sudo -n env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -y -q -o DPkg::Lock::Timeout=120 -o APT::Sandbox::User=root \\
+              -o APT::Get::AllowUnauthenticated=false -o Acquire::AllowInsecureRepositories=false "$@" </dev/null
+          }
+          # the folder as text: what it was resolved for, then every file of it by its sha256. A link, a second name, any folder but debs/
+          # (find's \`*\` matches a \`/\` too, so an archive in a folder below it would pass as one of debs/), or any file but the list of
+          # packages and the archives gives none
+          nuf_sd_manifest() {
+            [ -d "$nuf_debs/debs" ] && [ ! -L "$nuf_debs/debs" ] && [ -f "$nuf_debs/packages" ] || return 1
+            nuf_sd_odd=$(find "$nuf_debs" -mindepth 1 \\( -type l -o \\( -type d ! -path "$nuf_debs/debs" \\) -o \\( ! -type d ! -type f \\) -o \\( -type f -links +1 \\) \\) -print) || return 1
+            nuf_sd_more=$(find "$nuf_debs" -type f ! -path "$nuf_debs/packages" ! -path "$nuf_debs/.nuf-sysdeps-manifest" ! -path "$nuf_debs/debs/*.deb" -print) || return 1
+            [ -z "$nuf_sd_odd$nuf_sd_more" ] || return 1
+            printf 'playwright=%s\\nbrowsers=%s\\nimage=%s\\n---\\n' "$NUF_PW_VERSION" "$NUF_PW_BROWSERS" "$NUF_IMAGE_ID"
+            ( cd "$nuf_debs" && find packages debs -type f -print | LC_ALL=C sort | while IFS= read -r nuf_f; do sha256sum -- "$nuf_f" || exit 1; done )
+          }
+          # installs the archives of the folder, with no download: the same call after a restore and after a first resolve, so what a
+          # first run proves is what every later run does. Then every package asked for must be there
+          nuf_sd_install() {
+            set --
+            for nuf_f in "$nuf_debs"/debs/*.deb; do
+              [ ! -f "$nuf_f" ] || set -- "$@" "$nuf_f"
+            done
+            if [ $# -gt 0 ]; then nuf_apt install --no-download --no-install-recommends "$@" || return 1; fi
+            while IFS= read -r nuf_p; do
+              [ "$(dpkg-query -W -f '\${db:Status-Status}' "$nuf_p" 2>/dev/null)" = installed ] || { nuf_say "the package $nuf_p is not installed"; return 1; }
+            done <"$nuf_debs/packages"
+          }
+
+          nuf_sd_hit=0
+          if [ "\${NUF_CACHE_MODE-}" = use ] && [ "\${NUF_CACHE_HIT-}" = true ] && [ -d "$nuf_debs" ] && [ ! -L "$nuf_debs" ] && [ -f "$nuf_debs/.nuf-sysdeps-manifest" ]; then
+            if nuf_sd_now=$(nuf_sd_manifest) && [ "$nuf_sd_now" = "$(cat "$nuf_debs/.nuf-sysdeps-manifest")" ] && nuf_sd_install; then
+              nuf_sd_hit=1
+            else
+              nuf_say "the kept system libraries do not fit this machine; resolving them again"
+            fi
+          fi
+
+          if [ "$nuf_sd_hit" -ne 1 ]; then
+            # a kept layer comes back with the modes it was kept with: a folder that is read-only gives up nothing in it
+            [ -L "$nuf_debs" ] || chmod -R u+w "$nuf_debs" 2>/dev/null || true
+            rm -rf "$nuf_debs" "$nuf_sd_tmp"
+            mkdir -p "$nuf_debs/debs/partial" && mkdir -m 0700 "$nuf_sd_tmp" "$nuf_sd_tmp/home" "$nuf_sd_tmp/tmp" "$nuf_sd_tmp/store" || { nuf_say "the system libraries' folder cannot be made"; exit 70; }
+            printf '{"private":true}\\n' >"$nuf_sd_tmp/package.json" || exit 70
+            nuf_sys_path=$(getconf PATH 2>/dev/null || true)
+            if [ -n "$nuf_sys_path" ]; then nuf_clean_path="$NUF_RT_BIN:$nuf_sys_path"; else nuf_clean_path="$NUF_RT_BIN"; fi
+            (
+              cd "$nuf_sd_tmp" || exit 70
+              env -i \\
+                "PATH=$nuf_clean_path" \\
+                "HOME=$nuf_sd_tmp/home" \\
+                "TMPDIR=$nuf_sd_tmp/tmp" \\
+                "NPM_CONFIG_USERCONFIG=/dev/null" \\
+                "npm_config_userconfig=/dev/null" \\
+                "NPM_CONFIG_GLOBALCONFIG=/dev/null" \\
+                "npm_config_globalconfig=/dev/null" \\
+                "npm_config_registry=https://registry.npmjs.org/" \\
+                "npm_config_strict_ssl=true" \\
+                "pnpm_config_manage_package_manager_versions=false" \\
+                "$NUF_RT_BIN/pnpm" add --ignore-scripts --store-dir "$nuf_sd_tmp/store" "playwright-core@$NUF_PW_VERSION"
+            ) || { nuf_say "failed to install playwright-core@$NUF_PW_VERSION"; exit 1; }
+            nuf_pw_cli="$nuf_sd_tmp/node_modules/playwright-core/cli.js"
+            [ -f "$nuf_pw_cli" ] && [ ! -L "$nuf_pw_cli" ] || { nuf_say "playwright-core cli missing after install"; exit 1; }
+            # the signed index first: from 1.64 on playwright-core simulates the install to answer, which reads the index
+            nuf_apt -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update || { nuf_say "the package index cannot be fetched"; exit 1; }
+            # only asked which packages it would install, never let install them. Up to 1.63 it answers with a command and exit 0: the words
+            # after --no-install-recommends are the packages. From 1.64 on it counts and lists the missing ones, one a line, with exit 1, or
+            # says with exit 0 that none is missing, and the list is empty. Any other answer is a failure of its own; one that does not read
+            # to its end, or names what is no plain package name, is refused whole
+            nuf_sd_rc=0
+            nuf_sd_asked=$(cd "$nuf_sd_tmp" && env -i "PATH=$nuf_clean_path" "HOME=$nuf_sd_tmp/home" "TMPDIR=$nuf_sd_tmp/tmp" \\
+              "$NUF_RT_BIN/node" "$nuf_pw_cli" install-deps --dry-run $(printf '%s' "$NUF_PW_BROWSERS" | tr + ' ')) || nuf_sd_rc=$?
+            case "$nuf_sd_rc:$nuf_sd_asked" in
+              "0:All system dependencies are installed.") : >"$nuf_sd_tmp/named" ;;
+              "1:Missing system dependencies ("*)
+                printf '%s\\n' "$nuf_sd_asked" | LC_ALL=C awk '
+                  NR == 1 { if ($0 !~ /^Missing system dependencies \\([1-9][0-9]*\\):$/) { bad = 1; exit }; n = $0; gsub(/[^0-9]/, "", n); next }
+                  { if (substr($0, 1, 2) != "  ") { bad = 1; exit }; print substr($0, 3) }
+                  END { exit (bad || NR != n + 1) ? 1 : 0 }' >"$nuf_sd_tmp/named" ;;
+              0:*"--no-install-recommends "*)
+                printf '%s\\n' "$nuf_sd_asked" | LC_ALL=C awk '
+                  !c && (i = index($0, "--no-install-recommends ")) { s = substr($0, i + 24); sub(/"$/, "", s); c = split(s, w, " "); for (k = 1; k <= c; k++) print w[k] }
+                  END { exit c ? 0 : 1 }' >"$nuf_sd_tmp/named" ;;
+              *) nuf_say "playwright-core names no system packages for this machine"; exit 1 ;;
+            esac && LC_ALL=C sort -u "$nuf_sd_tmp/named" >"$nuf_debs/packages" && { LC_ALL=C grep -Evq '^[a-z0-9][a-z0-9.+-]+$' "$nuf_debs/packages"; [ $? -eq 1 ]; } ||
+              { nuf_say "playwright-core's list of system packages does not read"; exit 1; }
+
+            # the archives alone, checked against the signed index; what is installed already is not upgraded, so no compiler comes along
+            if [ -s "$nuf_debs/packages" ]; then
+              nuf_apt -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o "Dir::Cache::archives=$nuf_debs/debs" \\
+                install --download-only --no-upgrade --no-install-recommends $(cat "$nuf_debs/packages") || { nuf_say "the system libraries cannot be downloaded"; exit 1; }
+            fi
+            sudo -n rm -rf -- "$nuf_debs/debs/partial" "$nuf_debs/debs/lock" && sudo -n chown -R -h "$(id -u):$(id -g)" -- "$nuf_debs/debs" || exit 70
+            nuf_sd_install || { nuf_say "the browsers' system libraries cannot be installed"; exit 1; }
+            nuf_sd_now=$(nuf_sd_manifest) && printf '%s\\n' "$nuf_sd_now" >"$nuf_debs/.nuf-sysdeps-manifest" || { nuf_say "the system libraries' manifest cannot be written"; exit 1; }
+          fi
+
+          chmod -R go-w,a+rX "$nuf_debs" || exit 70
+          nuf_sd_status= nuf_sd_save=false
+          if [ "\${NUF_CACHE_MODE-}" = bypass ]; then
+            nuf_sd_status=bypass
+          elif [ "\${NUF_CACHE_MODE-}" = use ]; then
+            if [ "$nuf_sd_hit" -eq 1 ]; then nuf_sd_status=hit
+            else nuf_sd_status=miss; nuf_sd_save=true
+            fi
+          fi
+          {
+            printf 'status=%s\\n' "$nuf_sd_status"
+            printf 'save=%s\\n' "$nuf_sd_save"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: cache-sysdeps-save
+        id: cache_sysdeps_save
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.cache_base_write == 'true' && steps.sysdeps.outputs.save == 'true' && runner.os == 'Linux'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: \${{ runner.temp }}/nuf/apt-debs
+          key: nuf-v1-sysdeps-\${{ steps.fetch.outputs.cache_os }}-\${{ steps.fetch.outputs.cache_arch }}-\${{ steps.sysdeps_key.outputs.image_id }}-pw\${{ steps.fetch.outputs.cache_playwright_version }}-\${{ steps.fetch.outputs.rt_browsers }}
 
       - name: cache-pnpm-restore
         id: cache_pnpm_restore
@@ -42337,6 +44464,7 @@ jobs:
           NUF_CACHE_MODE: \${{ steps.fetch.outputs.cache_mode }}
           NUF_RT_STATUS: \${{ steps.runtime.outputs.status }}
           NUF_PW_STATUS: \${{ steps.browser.outputs.status }}
+          NUF_SD_STATUS: \${{ steps.sysdeps.outputs.status }}
           NUF_PNPM_STATUS: \${{ steps.pnpm_prep.outputs.status }}
         run: |
           set -u
@@ -42367,6 +44495,11 @@ jobs:
           if [ -d "$nuf/ms-playwright" ] && [ ! -L "$nuf/ms-playwright" ]; then
             chmod -R a-w,a+rX "$nuf/ms-playwright" || exit 70
           fi
+          if [ -d "$nuf/apt-debs" ] && [ ! -L "$nuf/apt-debs" ]; then
+            chmod -R a-w,a+rX "$nuf/apt-debs" || exit 70
+          fi
+          # the browsers and their system libraries are one layer to a reader: a hit only when both were kept
+          if [ "\${NUF_PW_STATUS-}" = hit ] && [ "\${NUF_SD_STATUS-}" = miss ]; then NUF_PW_STATUS=miss; fi
           nuf_cs_file= nuf_cs_digest=
           if [ -n "\${NUF_CACHE_MODE-}" ]; then
             nuf_cs_path=$nuf/cache-status
@@ -42394,6 +44527,7 @@ jobs:
           NUF_LINES_DIGEST: \${{ steps.fetch.outputs.lines }}
           NUF_RUNTIME_BIN: \${{ steps.runtime.outputs.bin }}
           NUF_PLAYWRIGHT_BROWSERS_PATH: \${{ steps.browser.outputs.path }}
+          NUF_PLAYWRIGHT_BROWSERS: \${{ steps.fetch.outputs.rt_browsers }}
           NUF_PNPM_STORE: \${{ steps.pnpm_prep.outputs.store }}
           NUF_CACHE_STATUS_FILE: \${{ steps.cache_finalize.outputs.status_file }}
           NUF_CACHE_STATUS_DIGEST: \${{ steps.cache_finalize.outputs.status_digest }}
@@ -42456,7 +44590,7 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 ` : readPublicLauncher(new URL("../../../../", import.meta.url));
-  return { text: text5, digest: createHash13("sha256").update(text5).digest("hex") };
+  return { text: text5, digest: createHash14("sha256").update(text5).digest("hex") };
 }
 var LAUNCHER_INPUTS = ["tag", "plan_ref", "plan_digest", "run_script_digest", PROFILE_INPUTS.limit, PROFILE_INPUTS.runner, PROFILE_INPUTS.slot];
 var GATE_NUMBER_INPUT = "gate_number";
@@ -42559,6 +44693,10 @@ var EXTRA_WORK_STEPS = [
   "cache-browser-restore",
   "browser",
   "cache-browser-save",
+  "sysdeps-key",
+  "cache-sysdeps-restore",
+  "sysdeps",
+  "cache-sysdeps-save",
   "cache-pnpm-restore",
   "pnpm-prep",
   "pkg-fetch",
@@ -42885,7 +45023,7 @@ function answerOf(r, args, limit_ms = CALL_LIMIT_MS) {
   const line2 = firstLine(r.stderr);
   const why2 = `${what}: ${line2 === "" ? `exit ${r.code}` : line2}`;
   if (/HTTP 404\b/.test(r.stderr)) return { kind: "not-found", why: why2 };
-  if (/HTTP 429\b|rate limit/i.test(r.stderr)) return { kind: "unreachable", why: why2 };
+  if (/HTTP 429\b|rate limit/i.test(r.stderr)) return { kind: "unreachable", why: `${RATE_LIMITED}: ${why2}` };
   if (/HTTP 40[13]\b|gh auth login|not logged in/i.test(r.stderr)) return { kind: "sign-in", why: why2 };
   if (/HTTP 409\b/.test(r.stderr)) return { kind: "conflict", why: why2 };
   if (/error connecting|could not resolve|connection refused|timed? ?out|HTTP 50[234]\b/i.test(r.stderr)) return { kind: "unreachable", why: why2 };
@@ -42918,7 +45056,7 @@ async function download(program, c, max_bytes) {
 var NOT_HANDED = /* @__PURE__ */ new Set(["GH_REPO", "GH_HOST"]);
 var STDERR_KEEP_BYTES = 64 * 1024;
 function boundedRun(args, env, limit) {
-  return new Promise((resolve8) => {
+  return new Promise((resolve9) => {
     const out = [];
     const err = [];
     let outBytes = 0;
@@ -42930,7 +45068,7 @@ function boundedRun(args, env, limit) {
       ended = r;
       clearTimeout(timer);
       if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-      resolve8(r);
+      resolve9(r);
     };
     const timer = setTimeout(() => end({ code: null, stdout: "", stderr: "", timedOut: true }), DOWNLOAD_LIMIT_MS);
     child.stdout.on("data", (chunk) => {
@@ -42966,13 +45104,13 @@ function realProgram(env, token) {
     const refused6 = actionsAllowed(args);
     if (refused6 !== null) return Promise.resolve({ code: 64, stdout: "", stderr: refused6 });
     if (limit !== void 0) return boundedRun(args, childEnv, limit);
-    return new Promise((resolve8) => {
+    return new Promise((resolve9) => {
       execFile("gh", [...args], { env: withoutHostMessaging(childEnv), encoding: "utf8", timeout: CALL_LIMIT_MS, killSignal: "SIGKILL", maxBuffer: 32 * 1024 * 1024 }, (error, stdout, stderr) => {
-        if (error === null) return resolve8({ code: 0, stdout, stderr });
+        if (error === null) return resolve9({ code: 0, stdout, stderr });
         const code = error.code;
-        if (code === "ENOENT") return resolve8({ code: null, stdout: "", stderr: "", missing: true });
-        if (error.killed === true) return resolve8({ code: null, stdout: "", stderr: "", timedOut: true });
-        resolve8({ code: typeof code === "number" ? code : 1, stdout, stderr });
+        if (code === "ENOENT") return resolve9({ code: null, stdout: "", stderr: "", missing: true });
+        if (error.killed === true) return resolve9({ code: null, stdout: "", stderr: "", timedOut: true });
+        resolve9({ code: typeof code === "number" ? code : 1, stdout, stderr });
       });
     });
   };
@@ -43162,213 +45300,6 @@ function gateBranchOf(ask3, repo) {
       return { kind: "failed", why: `the gate branch was not moved: ${moved.why}` };
     }
   };
-}
-
-// src/adapters/drivers/actions/zip.ts
-import { crc32, createInflateRaw } from "node:zlib";
-var refuse3 = (code, why2) => ({ kind: "no", why: why2, code });
-var HELD_BUFFER_BYTES = 64 * 1024;
-var INFLATE_BUDGET_BYTES = 64 * 1024 * 1024;
-var END_SIG = 101010256;
-var END_SIZE = 22;
-var MAX_COMMENT = 65535;
-var ZIP64_LOCATOR_SIG = 117853008;
-var DIR_SIG = 33639248;
-var DIR_SIZE = 46;
-var LOCAL_SIG = 67324752;
-var LOCAL_SIZE = 30;
-var U16_FULL = 65535;
-var U32_FULL = 4294967295;
-var FLAG_ENCRYPTED = 1;
-var FLAG_STRONG_ENCRYPTION = 64;
-var FLAG_UTF8 = 2048;
-var FLAG_DIRECTORY_ENCRYPTED = 8192;
-var METHOD_STORED = 0;
-var METHOD_DEFLATED = 8;
-var METHOD_AES = 99;
-async function readEntries(bytes, want, budget_bytes = INFLATE_BUDGET_BYTES) {
-  if (!Number.isSafeInteger(budget_bytes) || budget_bytes < 0) throw new RangeError("the inflate budget is not a whole number of bytes");
-  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const listed = directory(b);
-  if (!Array.isArray(listed)) return listed;
-  const entries = [];
-  let peak = 0;
-  let left = budget_bytes;
-  for (const e2 of listed) {
-    if (e2.name.endsWith("/")) continue;
-    const w = want(e2.name);
-    if (w === null) continue;
-    if (!Number.isSafeInteger(w.max_bytes) || w.max_bytes < 0) throw new RangeError(`the limit for ${e2.name} is not a whole number of bytes`);
-    const read2 = await readOne(b, e2, w, left);
-    if ("kind" in read2) return read2;
-    entries.push({ name: e2.name, bytes: read2.bytes, cut: read2.cut });
-    peak = Math.max(peak, read2.peak);
-    left -= read2.inflated;
-  }
-  return { kind: "entries", entries, peak_held_bytes: peak };
-}
-async function readOne(b, e2, w, left) {
-  const packed = b.subarray(e2.data, e2.data + e2.packed);
-  if (e2.method === METHOD_STORED) {
-    if (e2.packed !== e2.size) return refuse3("size-mismatch", `${e2.name}: a stored entry whose two sizes disagree`);
-    if (crc32(packed) !== e2.crc) return refuse3("bad-checksum", `${e2.name}: its checksum is wrong`);
-    const cut = packed.length > w.max_bytes;
-    const kept2 = !cut ? packed : w.keep === "head" ? packed.subarray(0, w.max_bytes) : packed.subarray(packed.length - w.max_bytes);
-    return { bytes: Buffer.from(kept2), cut, peak: kept2.length, inflated: 0 };
-  }
-  if (e2.method === METHOD_DEFLATED) return inflateHeld(packed, e2, w, left);
-  return refuse3("unsupported-method", `${e2.name}: stored with method ${e2.method}, which is not read`);
-}
-function inflateHeld(packed, e2, w, left) {
-  return new Promise((resolve8) => {
-    const z = createInflateRaw({ chunkSize: HELD_BUFFER_BYTES });
-    const held = [];
-    let heldBytes = 0;
-    let total2 = 0;
-    let peak = 0;
-    let crc = 0;
-    let done = false;
-    const finish3 = (r) => {
-      if (done) return;
-      done = true;
-      z.removeAllListeners("data");
-      z.on("error", () => void 0);
-      z.destroy();
-      resolve8(r);
-    };
-    z.on("data", (chunk) => {
-      if (done) return;
-      total2 += chunk.length;
-      if (total2 > e2.size) return finish3(refuse3("inflate-over-size", `${e2.name}: it inflates past its declared size`));
-      if (total2 > left) return finish3(refuse3("inflate-budget", `${e2.name}: the read inflates past its budget of ${left} bytes left`));
-      crc = crc32(chunk, crc);
-      peak = Math.max(peak, heldBytes + chunk.length);
-      if (w.keep === "head") {
-        const room = w.max_bytes - heldBytes;
-        if (room > 0) {
-          const kept2 = Buffer.from(chunk.subarray(0, room));
-          held.push(kept2);
-          heldBytes += kept2.length;
-        }
-        if (total2 > w.max_bytes) finish3({ bytes: Buffer.concat(held, heldBytes), cut: true, peak, inflated: total2 });
-        return;
-      }
-      held.push(Buffer.from(chunk));
-      heldBytes += chunk.length;
-      while (heldBytes > w.max_bytes) {
-        const first2 = held[0];
-        const over = heldBytes - w.max_bytes;
-        if (first2.length <= over) {
-          held.shift();
-          heldBytes -= first2.length;
-        } else {
-          held[0] = Buffer.from(first2.subarray(over));
-          heldBytes -= over;
-        }
-      }
-    });
-    z.on("end", () => {
-      if (total2 !== e2.size) return finish3(refuse3("size-mismatch", `${e2.name}: it inflates to a size other than the declared one`));
-      if (crc !== e2.crc) return finish3(refuse3("bad-checksum", `${e2.name}: its checksum is wrong`));
-      if (z.bytesWritten !== packed.length) return finish3(refuse3("trailing-bytes", `${e2.name}: bytes follow the end of its deflated data`));
-      finish3({ bytes: Buffer.concat(held, heldBytes), cut: total2 > w.max_bytes, peak, inflated: total2 });
-    });
-    z.on("error", () => finish3(refuse3("inflate-failed", `${e2.name}: its bytes do not inflate, or end early`)));
-    z.end(packed);
-  });
-}
-function directory(b) {
-  const end = endRecord(b);
-  if (end.kind === "no") return end;
-  const { count: count4, dirStart, dirEnd } = end;
-  const listed = [];
-  const names = /* @__PURE__ */ new Set();
-  let at3 = dirStart;
-  for (let i = 0; i < count4; i++) {
-    if (at3 + DIR_SIZE > dirEnd) return refuse3("truncated-directory", "the directory is truncated");
-    if (b.readUInt32LE(at3) !== DIR_SIG) return refuse3("bad-directory", "the directory holds a record that is not an entry");
-    const flags = b.readUInt16LE(at3 + 8);
-    const method = b.readUInt16LE(at3 + 10);
-    const crc = b.readUInt32LE(at3 + 16);
-    const packed = b.readUInt32LE(at3 + 20);
-    const size = b.readUInt32LE(at3 + 24);
-    const nameLength = b.readUInt16LE(at3 + 28);
-    const next = at3 + DIR_SIZE + nameLength + b.readUInt16LE(at3 + 30) + b.readUInt16LE(at3 + 32);
-    const disk = b.readUInt16LE(at3 + 34);
-    const start = b.readUInt32LE(at3 + 42);
-    if (next > dirEnd) return refuse3("truncated-directory", "the directory is truncated");
-    if (encrypted(flags, method)) return refuse3("encrypted", "the archive holds an encrypted entry");
-    if (disk !== 0) return refuse3("multi-disk", "the archive spans more than one disk");
-    if (packed === U32_FULL || size === U32_FULL || start === U32_FULL) return refuse3("zip64", "the archive is ZIP64 or at the 32-bit limits");
-    const rawName = b.subarray(at3 + DIR_SIZE, at3 + DIR_SIZE + nameLength);
-    const name = decodeName(rawName, flags);
-    if (name === null) return refuse3("bad-entry-name", "an entry name is not UTF-8");
-    const bad3 = nameRefusal(name);
-    if (bad3 !== null) return refuse3("bad-entry-name", bad3);
-    if (names.has(name)) return refuse3("duplicate-entry", "an entry name is given twice");
-    names.add(name);
-    const local2 = localData(b, start, dirStart, rawName);
-    if (typeof local2 !== "number") return refuse3(local2.code, `${name}: ${local2.why}`);
-    if (local2 + packed > dirStart) return refuse3("entry-outside-archive", `${name}: its bytes run past the archive's entries into the directory or outside the file`);
-    listed.push({ name, method, crc, packed, size, start, data: local2 });
-    at3 = next;
-  }
-  if (at3 !== dirEnd) return refuse3("bad-directory", "the directory's size does not match its entries");
-  const spans = [...listed].sort((x, y) => x.start - y.start);
-  for (let i = 1; i < spans.length; i++) {
-    const prev = spans[i - 1];
-    if (spans[i].start < prev.data + prev.packed) return refuse3("overlapping-entries", "two entries' bytes overlap");
-  }
-  return listed;
-}
-function endRecord(b) {
-  if (b.length < END_SIZE) return refuse3("short-archive", "the archive is too short to hold a directory");
-  const lowest2 = Math.max(0, b.length - END_SIZE - MAX_COMMENT);
-  for (let at3 = b.length - END_SIZE; at3 >= lowest2; at3--) {
-    if (b.readUInt32LE(at3) !== END_SIG || at3 + END_SIZE + b.readUInt16LE(at3 + 20) !== b.length) continue;
-    const disk = b.readUInt16LE(at3 + 4);
-    const dirDisk = b.readUInt16LE(at3 + 6);
-    const here2 = b.readUInt16LE(at3 + 8);
-    const count4 = b.readUInt16LE(at3 + 10);
-    const dirSize = b.readUInt32LE(at3 + 12);
-    const dirStart = b.readUInt32LE(at3 + 16);
-    if (at3 >= 20 && b.readUInt32LE(at3 - 20) === ZIP64_LOCATOR_SIG || here2 === U16_FULL || count4 === U16_FULL || dirSize === U32_FULL || dirStart === U32_FULL) {
-      return refuse3("zip64", "the archive is ZIP64 or at the 32-bit limits");
-    }
-    if (disk !== 0 || dirDisk !== 0 || here2 !== count4) return refuse3("multi-disk", "the archive spans more than one disk");
-    if (dirStart + dirSize > at3) return refuse3("bad-directory", "the directory points outside the archive");
-    return { count: count4, dirStart, dirEnd: dirStart + dirSize };
-  }
-  return refuse3("no-end-record", "the archive has no end of directory record");
-}
-function localData(b, start, dirStart, rawName) {
-  if (start + LOCAL_SIZE > dirStart) return refuse3("entry-outside-archive", "its local header is outside the archive's entries");
-  if (b.readUInt32LE(start) !== LOCAL_SIG) return refuse3("bad-local-header", "its local header is missing");
-  if (encrypted(b.readUInt16LE(start + 6), b.readUInt16LE(start + 8))) return refuse3("encrypted", "its local header says it is encrypted");
-  const nameLength = b.readUInt16LE(start + 26);
-  const data2 = start + LOCAL_SIZE + nameLength + b.readUInt16LE(start + 28);
-  if (data2 > dirStart) return refuse3("entry-outside-archive", "its local header is outside the archive's entries");
-  if (!b.subarray(start + LOCAL_SIZE, start + LOCAL_SIZE + nameLength).equals(rawName)) return refuse3("bad-local-header", "its local header names another entry");
-  return data2;
-}
-var encrypted = (flags, method) => (flags & (FLAG_ENCRYPTED | FLAG_STRONG_ENCRYPTION | FLAG_DIRECTORY_ENCRYPTED)) !== 0 || method === METHOD_AES;
-var UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-function decodeName(raw, flags) {
-  if ((flags & FLAG_UTF8) === 0) return raw.every((c) => c < 128) ? raw.toString("latin1") : null;
-  try {
-    return UTF8.decode(raw);
-  } catch {
-    return null;
-  }
-}
-function nameRefusal(name) {
-  if (name === "") return "an entry has no name";
-  if (name.includes("\0") || name.includes("\\")) return "an entry name holds a backslash or a NUL";
-  if (name.startsWith("/") || /^[A-Za-z]:/.test(name)) return "an entry name is absolute";
-  const segments = (name.endsWith("/") ? name.slice(0, -1) : name).split("/");
-  if (segments.includes("..")) return "an entry name has a .. segment";
-  if (segments.some((s) => s === "" || s === ".")) return "an entry name has an empty or . segment";
-  return null;
 }
 
 // src/adapters/drivers/actions/fetch.ts
@@ -43613,7 +45544,7 @@ function artifactsOf(stdout, tag2, run3, asId2) {
 }
 
 // src/adapters/drivers/actions/launcher-check.ts
-import { createHash as createHash14 } from "node:crypto";
+import { createHash as createHash15 } from "node:crypto";
 var LAUNCHER_READ_MAX_BYTES = 256 * 1024;
 function pinsForLauncher(checked2, pins) {
   if (checked2.kind !== "ready" || checked2.previous !== true || pins.gate_number === void 0) return pins;
@@ -43621,7 +45552,7 @@ function pinsForLauncher(checked2, pins) {
   return numberless;
 }
 var short2 = (digest2) => /^[0-9a-f]{64}$/.test(digest2) ? `${digest2.slice(0, 12)}\u2026` : digest2;
-var digestOf2 = (bytes) => bytes.length > LAUNCHER_READ_MAX_BYTES ? "too large" : createHash14("sha256").update(bytes).digest("hex");
+var digestOf2 = (bytes) => bytes.length > LAUNCHER_READ_MAX_BYTES ? "too large" : createHash15("sha256").update(bytes).digest("hex");
 async function checkLauncher(read2, workflow, expected, previous = [], shipped = LAUNCHER_SHIPPED) {
   const got = await read2(workflow);
   const place2 = `place ${shipped} of the nuf package there, byte for byte`;
@@ -43681,9 +45612,9 @@ function freeMinutesLeft(stdout) {
 }
 
 // src/adapters/drivers/actions/relay-check.ts
-import { createHash as createHash15 } from "node:crypto";
-import { appendFileSync as appendFileSync3, lstatSync as lstatSync21, readdirSync as readdirSync18 } from "node:fs";
-import { join as join43 } from "node:path";
+import { createHash as createHash16 } from "node:crypto";
+import { appendFileSync as appendFileSync3, lstatSync as lstatSync22, readdirSync as readdirSync19 } from "node:fs";
+import { join as join44 } from "node:path";
 
 // src/adapters/drivers/actions/relay-node.ts
 var RELAY_NODE_VERSION = "26.13.0";
@@ -43809,18 +45740,18 @@ function relayCheckWorkflow(profile = RELAY_PROFILE, expectedPin = NO_PIN, kind 
   return `${lines6.join("\n")}
 `;
 }
-var relayCheckDigest = (profile = RELAY_PROFILE, expectedPin = NO_PIN, kind = "private") => createHash15("sha256").update(relayCheckWorkflow(profile, expectedPin, kind)).digest("hex");
+var relayCheckDigest = (profile = RELAY_PROFILE, expectedPin = NO_PIN, kind = "private") => createHash16("sha256").update(relayCheckWorkflow(profile, expectedPin, kind)).digest("hex");
 var LAUNCHER_RELAY_NAME = "nuf-launcher.yml";
 var PUBLIC_LAUNCHER_RELAY_NAME = "nuf-launcher-public.yml";
 var launcherRelayName = (kind = "private") => kind === "public" ? PUBLIC_LAUNCHER_RELAY_NAME : LAUNCHER_RELAY_NAME;
-var sha2562 = (bytes) => createHash15("sha256").update(bytes).digest("hex");
+var sha2563 = (bytes) => createHash16("sha256").update(bytes).digest("hex");
 function relayFiles(bundle, profile = RELAY_PROFILE, kind = "private") {
   const of = (name, text5) => {
     const bytes = new TextEncoder().encode(text5);
     const path = `${WORKFLOW_FOLDER}/${name}`;
-    return { name, path, phase: phaseOf(path), bytes, digest: sha2562(bytes), text: text5, missing: null };
+    return { name, path, phase: phaseOf(path), bytes, digest: sha2563(bytes), text: text5, missing: null };
   };
-  const pin2 = bundle === null ? { name: "nuf.mjs", path: RELAY_CHECK_NUF, phase: phaseOf(RELAY_CHECK_NUF), bytes: null, digest: null, text: null, missing: "this program is not the installed package's bundle: run the installed nuf to give the pin" } : { name: "nuf.mjs", path: RELAY_CHECK_NUF, phase: phaseOf(RELAY_CHECK_NUF), bytes: bundle, digest: sha2562(bundle), text: null, missing: null };
+  const pin2 = bundle === null ? { name: "nuf.mjs", path: RELAY_CHECK_NUF, phase: phaseOf(RELAY_CHECK_NUF), bytes: null, digest: null, text: null, missing: "this program is not the installed package's bundle: run the installed nuf to give the pin" } : { name: "nuf.mjs", path: RELAY_CHECK_NUF, phase: phaseOf(RELAY_CHECK_NUF), bytes: bundle, digest: sha2563(bundle), text: null, missing: null };
   const launcherText = kind === "public" ? publicLauncher().text : launcher().text;
   return [
     of(launcherRelayName(kind), launcherText),
@@ -43836,13 +45767,13 @@ function triggersOf(on) {
   if (isMap7(on)) return Object.keys(on);
   return null;
 }
-var inside2 = (v) => {
+var inside3 = (v) => {
   if (typeof v !== "string") return null;
   const m = /^\$\{\{([\s\S]*)\}\}$/.exec(v.trim());
   return m === null ? null : m[1].trim();
 };
 function clampFault(value, profile) {
-  const expression = inside2(value);
+  const expression = inside3(value);
   if (expression === null) return "its time limit is not an expression of the profile's";
   for (const input of GARBAGE) {
     const shown2 = input === void 0 ? "a missing input" : `the input ${JSON.stringify(input)}`;
@@ -43879,7 +45810,8 @@ var PLAIN_CACHE_ACTION = /^actions\/cache(?:@|$)/i;
 var CACHE_SUBACTION = /^actions\/cache\/(restore|save)(?:@(.*))?$/i;
 var COMMIT_SHA_40 = /^[0-9a-f]{40}$/;
 var UNSAFE_SAVE_IF = /\b(?:always|failure|cancelled)\s*\(/i;
-var VALID_CACHE_KEY_PREFIX = /^nuf-v1-(?:runtime|browser|pnpm-(?:pub|priv))-/i;
+var VALID_CACHE_KEY_PREFIX = /^nuf-v1-(?:runtime|browser|sysdeps|pnpm-(?:pub|priv))-/i;
+var SYSDEPS_IMAGE_ID = /-\$\{\{\s*steps\.sysdeps_key\.outputs\.image_id\s*\}\}-/;
 var EXACT_LOCK_SHA_SUFFIX = /(?:-[0-9a-f]{64}|-\$\{\{\s*steps\.fetch\.outputs\.cache_(?:fallback|base|pinned)_lock_sha\s*\}\})$/;
 var PKG_AUTH_SECRET_RE = new RegExp(PKG_AUTH_SECRET, "i");
 var CACHE_WRITE_IF_GATE = /\bcache_write\s*==\s*['"]true['"]/i;
@@ -43959,6 +45891,9 @@ function checkCacheStepsPolicy(id2, steps) {
     if (key.length === 0 || !VALID_CACHE_KEY_PREFIX.test(key)) {
       out.push(`${at3}: cache step ${sName} must declare a valid nuf-v1-* cache key`);
     }
+    if (keyLower.startsWith("nuf-v1-sysdeps-") && !SYSDEPS_IMAGE_ID.test(key)) {
+      out.push(`${at3}: cache step ${sName} must key the system libraries by the machine's image`);
+    }
     if (id2 !== "run-pkg" && keyLower.includes("nuf-v1-pnpm-priv-")) {
       out.push(`${at3}: step ${sName} must not access private pnpm-store cache key outside run-pkg`);
     }
@@ -43984,7 +45919,7 @@ function checkCacheStepsPolicy(id2, steps) {
         out.push(`${at3}: step ${sName} outside run-pkg must not target nuf/pnpm-cache-enc`);
       }
     }
-    const expectedCacheDir = keyLower.startsWith("nuf-v1-runtime-") ? "nuf/runtime" : keyLower.startsWith("nuf-v1-browser-") ? "nuf/ms-playwright" : keyLower.startsWith("nuf-v1-pnpm-pub-") ? "nuf/pnpm-store" : keyLower.startsWith("nuf-v1-pnpm-priv-") ? "nuf/pnpm-cache-enc" : null;
+    const expectedCacheDir = keyLower.startsWith("nuf-v1-runtime-") ? "nuf/runtime" : keyLower.startsWith("nuf-v1-browser-") ? "nuf/ms-playwright" : keyLower.startsWith("nuf-v1-sysdeps-") ? "nuf/apt-debs" : keyLower.startsWith("nuf-v1-pnpm-pub-") ? "nuf/pnpm-store" : keyLower.startsWith("nuf-v1-pnpm-priv-") ? "nuf/pnpm-cache-enc" : null;
     if (expectedCacheDir !== null && pathLines.length > 0) {
       const m2 = pathLines.length === 1 ? /^\$\{\{\s*runner\.temp\s*\}\}\/(.*)$/i.exec(pathLines[0]) : null;
       if (m2 === null || m2[1] !== expectedCacheDir) {
@@ -44004,7 +45939,7 @@ function checkCacheStepsPolicy(id2, steps) {
         out.push(`${at3}: step ${sName} restore-keys must be a string`);
       } else {
         const rkLines = rkVal.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
-        if (keyLower.startsWith("nuf-v1-runtime-") || keyLower.startsWith("nuf-v1-browser-")) {
+        if (keyLower.startsWith("nuf-v1-runtime-") || keyLower.startsWith("nuf-v1-browser-") || keyLower.startsWith("nuf-v1-sysdeps-")) {
           out.push(`${at3}: step ${sName} runtime/browser cache must not use restore-keys`);
         } else {
           if (rkLines.length === 0) {
@@ -44221,15 +46156,15 @@ function folderEntryFault(name, kind) {
   return null;
 }
 function checkRelayFolder(dir, profile = RELAY_PROFILE, kind = "private") {
-  const inner = join43(dir, WORKFLOW_FOLDER);
+  const inner = join44(dir, WORKFLOW_FOLDER);
   let folder = dir;
   try {
-    if (lstatSync21(inner).isDirectory()) folder = inner;
+    if (lstatSync22(inner).isDirectory()) folder = inner;
   } catch {
   }
   let names;
   try {
-    names = readdirSync18(folder);
+    names = readdirSync19(folder);
   } catch (e2) {
     return { cannot: `the folder ${folder} cannot be read (${e2.code ?? "an error"})` };
   }
@@ -44239,10 +46174,10 @@ function checkRelayFolder(dir, profile = RELAY_PROFILE, kind = "private") {
   const read2 = [];
   const odd = [];
   for (const name of names) {
-    const path = join43(folder, name);
+    const path = join44(folder, name);
     let kind2;
     try {
-      const s = lstatSync21(path);
+      const s = lstatSync22(path);
       kind2 = s.isSymbolicLink() ? "link" : s.isFile() ? "file" : s.isDirectory() ? "folder" : "other";
     } catch {
       return { cannot: `${name} in ${folder} cannot be read` };
@@ -44259,7 +46194,7 @@ function checkRelayFolder(dir, profile = RELAY_PROFILE, kind = "private") {
   return { files: byName([...checkWorkflows(read2, profile, kind), ...odd]), folder };
 }
 var byName = (files) => [...files].sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
-var gitBlobId = (bytes) => createHash15("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+var gitBlobId = (bytes) => createHash16("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 var PIN_REFRESH_HINT = "run the relay refresh (`nuf breaker relay-files --write --force`) into the relay's checkout and merge it";
 var phaseOf = (path) => path === RELAY_CHECK_NUF ? "bundle" : "workflows";
 function withPhaseHint(files, launcherDiffers = false) {
@@ -44289,7 +46224,7 @@ function workflowsPhaseHint(workflow, bundle) {
   return `the check workflow ${names}, and the installed bundle is blob ${want}, so the relay check warns of a stale pin on each run: the workflows phase is still to come (\`nuf breaker relay-files --write --force --phase workflows\`, from the installed nuf)`;
 }
 function pinFault(found, bundle) {
-  return pinFaultAgainst(found, gitBlobId(bundle), `the installed nuf's bundle`, sha2562(bundle));
+  return pinFaultAgainst(found, gitBlobId(bundle), `the installed nuf's bundle`, sha2563(bundle));
 }
 function pinFaultAgainst(found, want, whose, sha2) {
   if (found === want) return null;
@@ -44403,6 +46338,12 @@ function chooseSlot(pool, held, unknown3) {
   for (let s = 1; s <= pool.slots; s++) if (!held.has(s)) return s;
   return null;
 }
+function listedRun(v) {
+  const r = record5(v) ?? {};
+  const fields = ["id", "display_title", "head_sha", "status", "conclusion", "run_started_at", "updated_at", "run_attempt", "path", "event"];
+  return Object.fromEntries(fields.flatMap((f) => r[f] === void 0 ? [] : [[f, r[f]]]));
+}
+var launcherKeyOf = (repo, workflow) => `${repo.owner}/${repo.name}/${workflow}`;
 var OperatorWait = class extends Error {
   reason;
   constructor(reason, why2) {
@@ -44656,33 +46597,49 @@ function actionsDriver(world2) {
     const bytes = Buffer.from(content.replace(/\n/g, ""), "base64");
     return { kind: "file", bytes: bytes.length > LAUNCHER_READ_MAX_BYTES + 1 ? bytes.subarray(0, LAUNCHER_READ_MAX_BYTES + 1) : bytes };
   };
-  const runsOf2 = async (repo, workflow, tag2) => {
+  const listPage = async (repo, workflow, page) => {
+    const askedAt = nowMs();
+    const listed = record5(parse3(await okOrThrow2({ kind: "runs", repo, workflow, page })))?.["workflow_runs"];
+    if (!Array.isArray(listed)) throw new Error("the vendor answered a listing of runs with no runs");
+    const answer3 = { runs: listed.map(listedRun), full: listed.length >= RUNS_PER_PAGE };
+    if (page === 1) world2.runsCache?.put(launcherKeyOf(repo, workflow), answer3, askedAt);
+    return answer3;
+  };
+  const runsOf2 = async (repo, workflow, tag2, cached = false) => {
     const found = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const listed = record5(parse3(await okOrThrow2({ kind: "runs", repo, workflow, page })))?.["workflow_runs"];
-      if (!Array.isArray(listed)) throw new Error("the vendor answered a listing of runs with no runs");
-      for (const v of listed) {
+      const kept2 = cached && page === 1 ? world2.runsCache?.get(launcherKeyOf(repo, workflow), nowMs()) ?? null : null;
+      const listed = kept2 ?? await listPage(repo, workflow, page);
+      for (const v of listed.runs) {
         const run3 = runOf(v);
         if (run3 !== null && run3.title === tag2) found.push(run3);
       }
-      if (found.length > 0 || listed.length < RUNS_PER_PAGE) return [...new Map(found.map((r) => [r.id, r])).values()].sort((a, b) => a.id - b.id);
+      if (found.length > 0 || !listed.full) return [...new Map(found.map((r) => [r.id, r])).values()].sort((a, b) => a.id - b.id);
     }
     throw new Error(`the listing is not whole: the launcher's runs fill all ${MAX_PAGES} pages a listing reads, so ${tag2}'s runs cannot all be seen`);
   };
   const allRuns = async (repo, workflow, tag2) => {
     const found = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const listed = record5(parse3(await okOrThrow2({ kind: "runs", repo, workflow, page })))?.["workflow_runs"];
-      if (!Array.isArray(listed)) throw new Error("the vendor answered a listing of runs with no runs");
-      for (const v of listed) {
+      const listed = await listPage(repo, workflow, page);
+      for (const v of listed.runs) {
         const run3 = runOf(v);
         if (run3 !== null) found.push(run3);
       }
-      if (listed.length < RUNS_PER_PAGE) return [...new Map(found.map((r) => [r.id, r])).values()].sort((a, b) => a.id - b.id);
+      if (!listed.full) return [...new Map(found.map((r) => [r.id, r])).values()].sort((a, b) => a.id - b.id);
     }
     throw new Error(`the listing is not whole: the launcher's runs fill all ${MAX_PAGES} pages a listing reads, so ${tag2}'s runs cannot all be seen`);
   };
-  const freeSlot = async (repo, pool, launcherKey, runs, holds3, activeProfile) => {
+  const waves = /* @__PURE__ */ new WeakMap();
+  const listingFor = async (wave, launcherKey, read2) => {
+    const kept2 = wave === void 0 ? void 0 : waves.get(wave)?.get(launcherKey);
+    if (kept2 !== void 0) return { listing: kept2, earlier: true };
+    const listing = { runs: await read2(), sightings: /* @__PURE__ */ new Map() };
+    if (wave !== void 0) waves.set(wave, (waves.get(wave) ?? /* @__PURE__ */ new Map()).set(launcherKey, listing));
+    return { listing, earlier: false };
+  };
+  const freeSlot = async (repo, pool, launcherKey, listing, holds3, activeProfile, earlier) => {
+    const { runs, sightings } = listing;
     const held = /* @__PURE__ */ new Set();
     const kept2 = [];
     for (const h of holds3) {
@@ -44691,7 +46648,7 @@ function actionsDriver(world2) {
         continue;
       }
       const of = runs.filter((r) => r.title === h.tag);
-      if (of.length > 0 ? of.every((r) => r.status === "completed") : h.seen || nowMs() >= h.until_ms) continue;
+      if (of.length > 0 ? of.every((r) => r.status === "completed") : !earlier && (h.seen || nowMs() >= h.until_ms)) continue;
       kept2.push(of.length > 0 && !h.seen ? { ...h, seen: true } : h);
       if (h.pool === pool.key) held.add(h.slot);
     }
@@ -44699,8 +46656,13 @@ function actionsDriver(world2) {
     let unknown3 = false;
     for (const run3 of runs) {
       if (run3.status === "completed" || !isTag(run3.title) || booked.has(run3.title)) continue;
-      const a = await ask3({ kind: "run-jobs", repo, run: run3.id });
-      const seen2 = a.kind === "ok" ? slotOfJobs(a.stdout, pool, activeProfile) : { kind: "unknown" };
+      const kept3 = `${pool.key} ${run3.id}`;
+      let seen2 = sightings.get(kept3);
+      if (seen2 === void 0) {
+        const a = await ask3({ kind: "run-jobs", repo, run: run3.id });
+        seen2 = a.kind === "ok" ? slotOfJobs(a.stdout, pool, activeProfile) : { kind: "unknown" };
+        sightings.set(kept3, seen2);
+      }
       if (seen2.kind === "held") held.add(seen2.slot);
       else if (seen2.kind === "unknown") unknown3 = true;
     }
@@ -44736,12 +46698,12 @@ function actionsDriver(world2) {
       believed.delete(old);
     }
   };
-  const runsOfHandle = async (repo, workflow, d2) => {
+  const runsOfHandle = async (repo, workflow, d2, cached = false) => {
     if (d2.run !== void 0) {
       const run3 = await runById(repo, d2.run);
       return run3 === null ? [] : [run3];
     }
-    return runsOf2(repo, workflow, d2.tag);
+    return runsOf2(repo, workflow, d2.tag, cached);
   };
   const billedOf2 = async (repo, run3, platform2) => {
     const a = await ask3({ kind: "timing", repo, run: run3 });
@@ -44870,9 +46832,9 @@ function actionsDriver(world2) {
       try {
         slot3 = await book.turn(async (holds3) => {
           if (holds3.some((h) => h.launcher === launcherKey && h.tag === tag2)) throw new Error(`${tag2} holds a slot in the slot book already: it was dispatched, and no second dispatch is sent for one tag`);
-          const runs = await allRuns(repo, workflow, tag2);
-          if (runs.some((r2) => r2.title === tag2)) throw new Error(`a run of ${tag2} is on the vendor already, and no second dispatch is sent for one tag`);
-          const free = await freeSlot(repo, onRelay.pool, launcherKey, runs, holds3, checked2.previous === true ? previousProfile : activeProfile);
+          const { listing, earlier } = await listingFor(ctx.wave, launcherKey, () => allRuns(repo, workflow, tag2));
+          if (listing.runs.some((r2) => r2.title === tag2)) throw new Error(`a run of ${tag2} is on the vendor already, and no second dispatch is sent for one tag`);
+          const free = await freeSlot(repo, onRelay.pool, launcherKey, listing, holds3, checked2.previous === true ? previousProfile : activeProfile, earlier);
           if (free.slot === null) return { value: null, holds: free.holds };
           dispatched.add(tag2);
           const hold = { launcher: launcherKey, tag: tag2, pool: onRelay.pool.key, slot: free.slot, until_ms: unseenUntil(nowMs(), asked2.limit_min), seen: false };
@@ -44884,6 +46846,7 @@ function actionsDriver(world2) {
       }
       if (slot3 === null) return { kind: "not-now" };
       const sent = await ask3({ kind: "dispatch", repo, workflow, branch, inputs: launcherInputs(plan, sendPins, planRef, runsOn, slot3, ctx.profile, kind) });
+      world2.runsCache?.drop(launcherKey);
       if (sent.kind === "sign-in" || sent.kind === "not-found") {
         dispatched.delete(tag2);
         await book.release(launcherKey, tag2);
@@ -44910,7 +46873,7 @@ function actionsDriver(world2) {
         const run4 = d2.run === void 0 ? null : await runById(repo, d2.run);
         return run4 === null ? "lost" : stateOf2(run4.status);
       }
-      const runs = await runsOfHandle(repo, workflow, d2);
+      const runs = await runsOfHandle(repo, workflow, d2, true);
       const run3 = runs[0];
       const key = believedKey(d2);
       believed.delete(key);
@@ -44955,10 +46918,14 @@ function actionsDriver(world2) {
       const d2 = handleData(h);
       if (d2 === null) return;
       const { repo, workflow } = needSetup(ctx);
-      for (const run3 of await runsOfHandle(repo, workflow, d2)) {
-        if (run3.status === "completed") continue;
-        const a = await ask3({ kind: "cancel", repo, run: run3.id });
-        if (a.kind !== "ok" && a.kind !== "conflict" && a.kind !== "not-found") throw fail2(a);
+      try {
+        for (const run3 of await runsOfHandle(repo, workflow, d2)) {
+          if (run3.status === "completed") continue;
+          const a = await ask3({ kind: "cancel", repo, run: run3.id });
+          if (a.kind !== "ok" && a.kind !== "conflict" && a.kind !== "not-found") throw fail2(a);
+        }
+      } finally {
+        world2.runsCache?.drop(launcherKeyOf(repo, workflow));
       }
     },
     async clean(ctx, tag2) {
@@ -44976,6 +46943,9 @@ function actionsDriver(world2) {
         else if (a.kind !== "ok" && a.kind !== "not-found") throw fail2(a);
       }
       if (runs.length > 0 && going.length === 0) await releaseEnded(repo, workflow, tag2);
+      const launcher3 = launcherKeyOf(repo, workflow);
+      if (going.length > 0) world2.runsCache?.drop(launcher3);
+      else world2.runsCache?.forget(launcher3, (r) => r["display_title"] === tag2);
       const listed = record5(parse3(await okOrThrow2({ kind: "artifacts", repo, tag: tag2 })))?.["artifacts"];
       if (!Array.isArray(listed)) throw new Error("the vendor answered a listing of artifacts with no artifacts");
       for (const v of listed) {
@@ -45229,9 +47199,107 @@ function actionsHost(program) {
   };
 }
 
+// src/adapters/drivers/actions/runs-cache.ts
+import { lstatSync as lstatSync23, mkdirSync as mkdirSync20, readFileSync as readFileSync18, renameSync as renameSync16, unlinkSync as unlinkSync9, writeFileSync as writeFileSync16 } from "node:fs";
+import { join as join45 } from "node:path";
+var RUNS_CACHE_FILE = "actions-runs.json";
+var RUNS_CACHE_TTL_MS = 4e3;
+var isObject2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var fresh4 = (readAt, now2) => readAt <= now2 && now2 - readAt < RUNS_CACHE_TTL_MS;
+function decodeRunsPages(text5) {
+  let doc;
+  try {
+    doc = JSON.parse(text5);
+  } catch {
+    return {};
+  }
+  if (!isObject2(doc) || doc["version"] !== 1) return {};
+  const entries = doc["entries"];
+  if (!isObject2(entries)) return {};
+  const out = {};
+  for (const [launcher3, value] of Object.entries(entries)) {
+    if (!isObject2(value)) continue;
+    const { read_at_ms, full, runs } = value;
+    if (typeof read_at_ms !== "number" || !Number.isFinite(read_at_ms) || typeof full !== "boolean" || !Array.isArray(runs) || !runs.every(isObject2)) continue;
+    out[launcher3] = { read_at_ms, full, runs };
+  }
+  return out;
+}
+function isLink4(path) {
+  try {
+    return lstatSync23(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+function trusted3(path) {
+  const st = lstatSync23(path);
+  if (!st.isFile()) return false;
+  if (typeof process.getuid === "function" && st.uid !== process.getuid()) return false;
+  return (st.mode & 18) === 0;
+}
+function runsCacheIn(state) {
+  const dir = join45(state, CACHE_DIR2);
+  const file = join45(dir, RUNS_CACHE_FILE);
+  const read2 = () => {
+    try {
+      if (!trusted3(file)) return {};
+      return decodeRunsPages(readFileSync18(file, "utf8"));
+    } catch {
+      return {};
+    }
+  };
+  const write = (entries) => {
+    try {
+      if (isLink4(dir) || isLink4(file)) return;
+      const newest = Math.max(0, ...Object.values(entries).map((e2) => e2.read_at_ms));
+      const kept2 = Object.fromEntries(Object.entries(entries).filter(([, e2]) => newest - e2.read_at_ms < RUNS_CACHE_TTL_MS));
+      mkdirSync20(dir, { recursive: true });
+      const tmp = join45(dir, `${RUNS_CACHE_FILE}.${process.pid}.tmp`);
+      try {
+        try {
+          unlinkSync9(tmp);
+        } catch {
+        }
+        writeFileSync16(tmp, `${JSON.stringify({ version: 1, entries: kept2 })}
+`, { flag: "wx", mode: 384 });
+        renameSync16(tmp, file);
+      } catch (error) {
+        try {
+          unlinkSync9(tmp);
+        } catch {
+        }
+        throw error;
+      }
+    } catch {
+    }
+  };
+  return {
+    get(launcher3, now2) {
+      const e2 = read2()[launcher3];
+      return e2 !== void 0 && fresh4(e2.read_at_ms, now2) ? { runs: e2.runs, full: e2.full } : null;
+    },
+    put(launcher3, page, readAt) {
+      write({ ...read2(), [launcher3]: { read_at_ms: readAt, full: page.full, runs: page.runs } });
+    },
+    drop(launcher3) {
+      const entries = read2();
+      if (!(launcher3 in entries)) return;
+      const { [launcher3]: _gone, ...rest } = entries;
+      write(rest);
+    },
+    forget(launcher3, gone) {
+      const entries = read2();
+      const e2 = entries[launcher3];
+      if (e2 === void 0 || !e2.runs.some(gone)) return;
+      write({ ...entries, [launcher3]: { ...e2, runs: e2.runs.filter((r) => !gone(r)) } });
+    }
+  };
+}
+
 // src/adapters/drivers/actions/slot-book.ts
-import { closeSync as closeSync7, fsyncSync as fsyncSync3, mkdirSync as mkdirSync19, openSync as openSync7, readdirSync as readdirSync19, readFileSync as readFileSync18, renameSync as renameSync15, unlinkSync as unlinkSync9, writeFileSync as writeFileSync16 } from "node:fs";
-import { join as join44 } from "node:path";
+import { closeSync as closeSync8, fsyncSync as fsyncSync3, mkdirSync as mkdirSync21, openSync as openSync8, readdirSync as readdirSync20, readFileSync as readFileSync19, renameSync as renameSync17, unlinkSync as unlinkSync10, writeFileSync as writeFileSync17 } from "node:fs";
+import { join as join46 } from "node:path";
 var SLOT_BOOK_FILE = "actions-slots.json";
 var SLOT_BOOK_LOCK = "actions-slots.lock";
 var SLOT_BOOK_VERSION = 1;
@@ -45247,7 +47315,7 @@ function holdOf(v) {
 function readSlotBook(file) {
   let text5;
   try {
-    text5 = readFileSync18(file, "utf8");
+    text5 = readFileSync19(file, "utf8");
   } catch (e2) {
     if (e2.code === "ENOENT") return [];
     throw new Error(`the Actions slot book ${file} cannot be read: ${e2.message}`);
@@ -45270,37 +47338,37 @@ function readSlotBook(file) {
 var written = 0;
 function discard(path) {
   try {
-    unlinkSync9(path);
+    unlinkSync10(path);
   } catch {
   }
 }
 function sweepHalfMade(dir) {
-  for (const name of readdirSync19(dir)) if (name.startsWith(`${SLOT_BOOK_FILE}.`) && name.endsWith(".tmp")) discard(join44(dir, name));
+  for (const name of readdirSync20(dir)) if (name.startsWith(`${SLOT_BOOK_FILE}.`) && name.endsWith(".tmp")) discard(join46(dir, name));
 }
 function writeSlotBook(file, holds3) {
   const tmp = `${file}.${process.pid}.${++written}.tmp`;
   try {
-    const fd = openSync7(tmp, "w", 384);
+    const fd = openSync8(tmp, "w", 384);
     try {
-      writeFileSync16(fd, `${JSON.stringify({ version: SLOT_BOOK_VERSION, holds: holds3 })}
+      writeFileSync17(fd, `${JSON.stringify({ version: SLOT_BOOK_VERSION, holds: holds3 })}
 `);
       fsyncSync3(fd);
     } finally {
-      closeSync7(fd);
+      closeSync8(fd);
     }
-    renameSync15(tmp, file);
+    renameSync17(tmp, file);
   } catch (e2) {
     discard(tmp);
     throw e2;
   }
 }
 function fileSlotBook(dir, locked) {
-  const file = join44(dir, SLOT_BOOK_FILE);
+  const file = join46(dir, SLOT_BOOK_FILE);
   let last = Promise.resolve();
   const turn2 = (f) => {
     const mine = last.then(async () => {
-      mkdirSync19(dir, { recursive: true });
-      const got = await locked(join44(dir, SLOT_BOOK_LOCK), async () => {
+      mkdirSync21(dir, { recursive: true });
+      const got = await locked(join46(dir, SLOT_BOOK_LOCK), async () => {
         sweepHalfMade(dir);
         const holds3 = readSlotBook(file);
         const answer3 = await f(holds3);
@@ -45324,21 +47392,21 @@ function fileSlotBook(dir, locked) {
 function installedBundle(self = fileURLToPath(import.meta.url)) {
   if (!self.endsWith(".mjs")) return null;
   try {
-    return readFileSync19(self);
+    return readFileSync20(self);
   } catch {
     return null;
   }
 }
 function installActions(env, slots) {
   const program = realProgram(env);
-  const book = slots === void 0 ? {} : { slots: fileSlotBook(slots.dir, slots.locked) };
+  const book = slots === void 0 ? {} : { slots: fileSlotBook(slots.dir, slots.locked), runsCache: runsCacheIn(slots.dir) };
   return { driver: actionsDriver({ program, gateProgramFor: (token) => realProgram(env, token), launcher, publicLauncher, bundle: () => installedBundle(), ...book }), host: actionsHost(program) };
 }
 
 // src/adapters/drivers/actions/merge-host.ts
 import { execFile as execFile2 } from "node:child_process";
-import { accessSync as accessSync4, closeSync as closeSync8, constants as constants7, openSync as openSync8, readSync as readSync3, statSync as statSync10 } from "node:fs";
-import { delimiter, isAbsolute as isAbsolute7, join as join45 } from "node:path";
+import { accessSync as accessSync4, closeSync as closeSync9, constants as constants8, openSync as openSync9, readSync as readSync3, statSync as statSync10 } from "node:fs";
+import { delimiter, isAbsolute as isAbsolute7, join as join47 } from "node:path";
 var SHIM_MARKER = "# nuf-path-shim: gh";
 var NOT_HANDED2 = /* @__PURE__ */ new Set(["GH_REPO", "GH_HOST"]);
 var OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
@@ -45350,15 +47418,15 @@ function isShimFile(filePath) {
   try {
     const st = statSync10(filePath);
     if (!st.isFile()) return false;
-    accessSync4(filePath, constants7.X_OK);
+    accessSync4(filePath, constants8.X_OK);
     if (st.size > SHIM_MAX_BYTES) return false;
-    const fd = openSync8(filePath, "r");
+    const fd = openSync9(filePath, "r");
     try {
       const buf = Buffer.alloc(256);
       const n3 = readSync3(fd, buf, 0, buf.length, 0);
       return buf.subarray(0, n3).toString("utf8").includes(SHIM_MARKER);
     } finally {
-      closeSync8(fd);
+      closeSync9(fd);
     }
   } catch {
     return false;
@@ -45368,11 +47436,11 @@ function resolveRealGh(env) {
   const pathVal = env["PATH"] ?? "";
   for (const rawEntry of pathVal.split(delimiter)) {
     if (rawEntry === "" || !isAbsolute7(rawEntry)) continue;
-    const candidate = join45(rawEntry, "gh");
+    const candidate = join47(rawEntry, "gh");
     try {
       const st = statSync10(candidate);
       if (!st.isFile()) continue;
-      accessSync4(candidate, constants7.X_OK);
+      accessSync4(candidate, constants8.X_OK);
     } catch {
       continue;
     }
@@ -45396,7 +47464,7 @@ function cleanGhEnv(env) {
   return withoutHostMessaging(out);
 }
 function runNoShell(program, args, options) {
-  return new Promise((resolve8) => {
+  return new Promise((resolve9) => {
     execFile2(
       program,
       [...args],
@@ -45410,12 +47478,12 @@ function runNoShell(program, args, options) {
         maxBuffer: 16 * 1024 * 1024
       },
       (error, stdout, stderr) => {
-        if (error === null) return resolve8({ ok: true, stdout });
+        if (error === null) return resolve9({ ok: true, stdout });
         const err = error;
-        if (err.code === "ENOENT") return resolve8({ ok: false, why: `${program} is not installed or not on PATH` });
-        if (err.killed === true) return resolve8({ ok: false, why: `${program} did not answer in ${options.timeout / 1e3} s` });
+        if (err.code === "ENOENT") return resolve9({ ok: false, why: `${program} is not installed or not on PATH` });
+        if (err.killed === true) return resolve9({ ok: false, why: `${program} did not answer in ${options.timeout / 1e3} s` });
         const line2 = firstLine2(stderr || stdout || err.message);
-        resolve8({ ok: false, why: line2 === "" ? `${program} exited ${String(err.code ?? "non-zero")}` : line2 });
+        resolve9({ ok: false, why: line2 === "" ? `${program} exited ${String(err.code ?? "non-zero")}` : line2 });
       }
     );
   });
@@ -45524,7 +47592,7 @@ function actionsMergeHost(env) {
 }
 
 // src/adapters/run-script.ts
-import { createHash as createHash16 } from "node:crypto";
+import { createHash as createHash17 } from "node:crypto";
 function runScript() {
   const text5 = true ? `# nuf's run script: what a job's machine runs, shared by every executor driver (design sections 3.5, 3.6, 4.3 and 4.5; the
 # run-script cards; the stage 1 ruling, shared rules 7 and 8, sections 2.8 and 2.9). POSIX shell: it needs only a shell with its
@@ -45590,6 +47658,7 @@ NUF_RECORD='record'
 NUF_RECORD_STEPS='steps'
 NUF_SCRATCH='scratch'
 NUF_HOME='home'
+NUF_RETURNS='returns'
 NUF_TALK='bin/say'
 
 nuf_nl='
@@ -45707,6 +47776,25 @@ nuf_is_pkg_scope() {
   case $1 in @?*) ;; *) return 1 ;; esac
   nuf_only "\${1#@}" 'a-z0-9-'
 }
+# is $1 one or more words of the list $3 (words split by spaces), in the list's order and each once, joined by the mark $2?
+nuf_in_order() {
+  nuf_io_rest=$1$2
+  for nuf_io_x in $3; do
+    case $nuf_io_rest in "$nuf_io_x$2"*) nuf_io_rest=\${nuf_io_rest#"$nuf_io_x$2"} ;; esac
+  done
+  [ -n "$1" ] && [ -z "$nuf_io_rest" ]
+}
+# the browsers by name (src/core/packages.ts isBrowserList): never the headless shell alone, which has its own line
+nuf_is_browsers() { [ "$1" != chromium-headless-shell ] && nuf_in_order "$1" + 'chromium chromium-headless-shell firefox webkit'; }
+# what a step may hand back (src/core/returns.ts readReturnsLimits): the files, the bytes of one, the bytes in all, the kinds
+nuf_is_returns() {
+  case $1 in *' '*' '*' '*' '*) return 1 ;; *' '*' '*' '*) ;; *) return 1 ;; esac
+  nuf_ir_a=\${1%% *} nuf_ir_r=\${1#* }
+  nuf_ir_b=\${nuf_ir_r%% *} nuf_ir_r=\${nuf_ir_r#* }
+  nuf_ir_c=\${nuf_ir_r%% *} nuf_ir_r=\${nuf_ir_r#* }
+  nuf_is_positive "$nuf_ir_a" && nuf_is_positive "$nuf_ir_b" && nuf_is_positive "$nuf_ir_c" || return 1
+  [ "$nuf_ir_a" -le 64 ] && [ "$nuf_ir_b" -le 8388608 ] && [ "$nuf_ir_c" -le 33554432 ] && nuf_in_order "$nuf_ir_r" , 'jpg json log png txt webp'
+}
 # is $1 a line of the newline-led list $2?
 nuf_listed() {
   case $2 in *"$nuf_nl$1$nuf_nl"*) return 0 ;; esac
@@ -45734,7 +47822,7 @@ nuf_cache_valid() {
 # from 1, name, key, limit and whether it proves), nuf_l_returns (one line per returned file: its path under out/ and its
 # max_bytes), nuf_l_argv (one line per argument: its step's number, a space, the argument as
 # written), nuf_l_env (one \`NAME=value\` line per variable, as written), nuf_l_roots (one line per root step, card settings-source:
-# its number), nuf_l_stepenv (one line per root step's variable: its step's number, a space, \`NAME=value\` as written), and nuf_l_bad,
+# its number), nuf_l_rets (one line per step that hands files back: its number, its name and its limits), nuf_l_stepenv (one line per root step's variable: its step's number, a space, \`NAME=value\` as written), and nuf_l_bad,
 # the first misfitting line's number (0: every line fits). An argument and a value are only ever copied, never unquoted or evaluated.
 
 nuf_lines_read() {
@@ -45742,7 +47830,7 @@ nuf_lines_read() {
   nuf_l_code='' nuf_l_keys=$nuf_nl nuf_l_names=$nuf_nl nuf_l_envs=$nuf_nl nuf_l_paths=$nuf_nl nuf_l_proving=0
   nuf_l_steps='' nuf_l_argv='' nuf_l_env='' nuf_l_nsteps=0 nuf_l_returns=''
   nuf_l_roots=$nuf_nl nuf_l_nroots=0 nuf_l_stepenv='' nuf_l_senames=$nuf_nl nuf_l_selast=1 nuf_l_drop=0
-  nuf_l_rt_node='' nuf_l_rt_pnpm='' nuf_l_rt_pw=0 nuf_l_pkg_auth='' nuf_l_pkg_scopes=$nuf_nl nuf_l_pkg_locks=$nuf_nl
+  nuf_l_rt_node='' nuf_l_rt_pnpm='' nuf_l_rt_pw=0 nuf_l_rt_browsers='' nuf_l_rets='' nuf_l_pkg_auth='' nuf_l_pkg_scopes=$nuf_nl nuf_l_pkg_locks=$nuf_nl
   nuf_l_cache=0 nuf_l_cache_mode='' nuf_l_cache_write='' nuf_l_cache_priv=''
   nuf_l_cache_base_sha='' nuf_l_cache_pinned_sha='' nuf_l_cache_remote_hash='' nuf_l_cache_pw_ver=''
   nuf_l_lock_strips=$nuf_nl nuf_l_lock_strip_keys=$nuf_nl
@@ -45792,6 +47880,7 @@ nuf_lines_read() {
         code-or-step:runtime_node) nuf_is_semver "$nuf_v" && nuf_l_rt_node=$nuf_v nuf_s=rt-pnpm || nuf_ok=0 ;;
         rt-pnpm:runtime_pnpm) nuf_is_semver "$nuf_v" && nuf_l_rt_pnpm=$nuf_v nuf_s=rt-opt || nuf_ok=0 ;;
         rt-opt:runtime_playwright_shell) [ "$nuf_v" = true ] && nuf_l_rt_pw=1 nuf_s=pkg-or-step || nuf_ok=0 ;;
+        rt-opt:runtime_playwright_browsers) nuf_is_browsers "$nuf_v" && nuf_l_rt_browsers=$nuf_v nuf_s=pkg-or-step || nuf_ok=0 ;;
         rt-opt:pkg_auth | pkg-or-step:pkg_auth) [ $nuf_l_drop = 1 ] && [ "$nuf_v" = gh-pkg ] && nuf_l_pkg_auth=$nuf_v nuf_s=pkg-scope || nuf_ok=0 ;;
         pkg-scope:pkg_scope | pkg-scopes:pkg_scope)
           if nuf_is_pkg_scope "$nuf_v" && ! nuf_listed "$nuf_v" "$nuf_l_pkg_scopes"; then
@@ -45878,7 +47967,13 @@ nuf_lines_read() {
             nuf_l_roots=$nuf_l_roots$nuf_l_nsteps$nuf_nl nuf_l_nroots=$((nuf_l_nroots + 1))
           else nuf_ok=0; fi
           ;;
-        arg:arg | args:arg) [ -n "$nuf_v" ] && nuf_l_argv=$nuf_l_argv"$nuf_l_nsteps $nuf_v$nuf_nl" nuf_s=args || nuf_ok=0 ;;
+        # what a work step hands back: never a root step's, and only with a runtime, which packs the files
+        arg:returns)
+          if nuf_is_returns "$nuf_v" && [ -n "$nuf_l_rt_node" ] && ! nuf_listed "$nuf_l_nsteps" "$nuf_l_roots"; then
+            nuf_l_rets=$nuf_l_rets"$nuf_l_nsteps $nuf_st_name $nuf_v$nuf_nl" nuf_s=ret-arg
+          else nuf_ok=0; fi
+          ;;
+        arg:arg | ret-arg:arg | args:arg) [ -n "$nuf_v" ] && nuf_l_argv=$nuf_l_argv"$nuf_l_nsteps $nuf_v$nuf_nl" nuf_s=args || nuf_ok=0 ;;
         args:env | env:env)
           case $nuf_v in
             *=*)
@@ -46596,11 +48691,13 @@ nuf_read_checked() {
 # removes $2, a name in the folder $1, only when $1 is the script's own plain folder: nothing is removed through a link or through a
 # folder a step owns (rule 6: what a step owns is removed as its user, or after it is handed back). Once the steps' user is known, a
 # folder there is handed back to the script's user first, as root and never following a link, so nothing of the steps' user is
-# removed through as the script's user
+# removed through as the script's user. A step may have closed a folder there (0500, 0000), which keeps what is in it from its owner
+# too: the modes are opened first, and what still cannot be removed is rm's to say
 nuf_remove() {
   nuf_plain_dir "$1" self || return 1
-  if [ -n "$nuf_drop_uid" ] && [ -d "$1/$2" ] && [ ! -L "$1/$2" ]; then
-    sudo -n chown -R -h "$nuf_self_uid" -- "$1/$2" || return 1
+  if [ -d "$1/$2" ] && [ ! -L "$1/$2" ]; then
+    [ -z "$nuf_drop_uid" ] || sudo -n chown -R -h "$nuf_self_uid" -- "$1/$2" || return 1
+    chmod -R u+rwX -- "$1/$2" 2>/dev/null || :
   fi
   rm -rf -- "$1/$2"
 }
@@ -46659,10 +48756,92 @@ nuf_scratch_seal() {
   done
 }
 
+# ---------------------------------------------------------------------------------------------
+# the files a step hands back (offload friction council, Q2): a step whose line form names limits gets a folder of its own,
+# returns/<name>, made fresh and empty just before it starts, mode 0700 and the steps' user's, outside code/; NUF_RETURNS_DIR names it.
+# Nothing else a step writes is ever looked for. Once no process of the steps is left, the result call packs what is there into out/ as
+# one archive and its manifest, which the plan names and the envelope lists like any returned file. The packer (src/machine/returns.ts)
+# holds each file to the limits and to its kind, and drops what is no part of a picture or a text; the controller holds what arrives to
+# the same rule again. A pack that fails returns no file and says so: it never changes what the checks say.
+
+# does the step of this number hand files back?
+nuf_gives_back() {
+  case $nuf_nl$nuf_l_rets in *"$nuf_nl$1 "*) return 0 ;; esac
+  return 1
+}
+
+# runs a command as root once the steps' user is known (what a step left is that user's), else as the script's own user
+nuf_as_root() {
+  if [ -n "$nuf_drop_uid" ]; then sudo -n "$@"; else "$@"; fi
+}
+
+# makes the folder of the step named $1, whatever stood there removed first
+nuf_returns_new() {
+  if [ -e "$NUF_RETURNS" ] || [ -L "$NUF_RETURNS" ]; then
+    nuf_plain_dir "$NUF_RETURNS" self || nuf_fault "returns/ is no longer the layout's folder"
+  else
+    mkdir -m 0755 "$NUF_RETURNS" || nuf_fault "a step's returns folder cannot be made"
+  fi
+  nuf_remove "$NUF_RETURNS" "$1" && mkdir -m 0700 "$NUF_RETURNS/$1" || nuf_fault "a step's returns folder cannot be made"
+  [ $nuf_dropped = 0 ] || sudo -n chown "$nuf_drop_uid:$nuf_drop_gid" -- "$NUF_RETURNS/$1" || nuf_fault "a step's returns folder cannot be handed over"
+}
+
+# the packer's text
+nuf_returns_program() {
+cat <<'NUF_RETURNS_JS'
+"use strict";var import_node_crypto=require("node:crypto");var import_node_fs=require("node:fs");var import_node_path=require("node:path");var isPlainObject=v=>typeof v==="object"&&v!==null&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);var TOKEN_REMOVED="[token removed]";var isAlnum=c=>c>=48&&c<=57||c>=65&&c<=90||c>=97&&c<=122;var DOT=46;var COLON=58;var AT=64;var SLASH=47;var isTokenPart=c=>isAlnum(c)||c===95||c===45;var isHeaderChar=c=>c>=48&&c<=57||c>=65&&c<=90||c===32;function isSpace(c){if(c<=32)return c===32||c>=9&&c<=13;if(c<160)return false;return c===160||c===5760||c>=8192&&c<=8202||c===8232||c===8233||c===8239||c===8287||c===12288||c===65279}var KEY_BEGIN="-----BEGIN ";var KEY_END="-----END ";var KEY_TAIL="PRIVATE KEY-----";var KEY_NAME="PRIVATE KEY".length;function keyHeaderEnd(text,at,lead){const runStart=at+lead.length;let i=runStart;while(i<text.length&&isHeaderChar(text.charCodeAt(i)))i++;const name=i-KEY_NAME;return name>=runStart&&text.startsWith(KEY_TAIL,name)?name+KEY_TAIL.length:-1}function firstKeyHeader(text,from,lead){for(let at=from;;){const start=text.indexOf(lead,at);if(start<0)return null;const after=keyHeaderEnd(text,start,lead);if(after>=0)return[start,after];at=start+1}}function keyBlockEnd(text,from){return firstKeyHeader(text,from,KEY_END)?.[1]??-1}function orphanKeyEnd(text){const end=firstKeyHeader(text,0,KEY_END);if(end===null)return-1;const begin=firstKeyHeader(text,0,KEY_BEGIN);return begin===null||begin[0]>end[0]?end[1]:-1}function withoutKeyBlocks(text,headCut){const orphan=headCut?orphanKeyEnd(text):-1;let out=orphan<0?"":TOKEN_REMOVED;let kept=Math.max(orphan,0);for(let at=kept;;){const begin=text.indexOf(KEY_BEGIN,at);if(begin<0)break;const head=keyHeaderEnd(text,begin,KEY_BEGIN);if(head<0){at=begin+1;continue}out+=text.slice(kept,begin)+TOKEN_REMOVED;const end=keyBlockEnd(text,head);if(end<0)return out;kept=at=end}return kept===0?text:out+text.slice(kept)}var JSON_START="eyJ";var JSON_PART=JSON_START.length+8;function withoutJsonTokens(text){let out="";let kept=0;const n=text.length;for(let i=0;i<n;){const c=text.charCodeAt(i);if(!isTokenPart(c)&&c!==DOT){i++;continue}const parts=[];let partStart=i;let j=i;for(;j<n;j++){const d=text.charCodeAt(j);if(d===DOT){parts.push(partStart,j);partStart=j+1}else if(!isTokenPart(d))break}parts.push(partStart,j);const count=parts.length/2;for(let k=0;k+2<count;){const[s0,e0,s1,e1,s2,e2]=parts.slice(2*k,2*k+6);const start=e1-s1>=JSON_PART&&text.startsWith(JSON_START,s1)&&e2-s2>=8?tokenStart(text,s0,e0):-1;if(start<0){k++;continue}out+=text.slice(kept,start)+TOKEN_REMOVED;kept=e2;k+=3}i=j}return kept===0?text:out+text.slice(kept)}function tokenStart(text,from,end){for(let s=from;s+JSON_PART<=end;s++){if((s===from||!isAlnum(text.charCodeAt(s-1)))&&text.startsWith(JSON_START,s))return s}return-1}function withoutUrlCredentials(text){let out="";let kept=0;const n=text.length;let stop=0;for(let at=0;;){const scheme=text.indexOf("://",at);if(scheme<0)break;let user=scheme+3;for(;user<n;user++){const c=text.charCodeAt(user);if(c===SLASH||c===COLON||c===AT||isSpace(c))break}if(user===scheme+3||text.charCodeAt(user)!==COLON){at=scheme+1;continue}const password=user+1;if(stop<password){stop=password;while(stop<n&&text.charCodeAt(stop)!==AT&&!isSpace(text.charCodeAt(stop)))stop++}if(stop===password||stop===n||text.charCodeAt(stop)!==AT){at=scheme+1;continue}out+=text.slice(kept,scheme)+\`://\${TOKEN_REMOVED}@\`;kept=at=stop+1}return kept===0?text:out+text.slice(kept)}var SHAPES=[/(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{30,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{40,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])npm_[A-Za-z0-9]{30,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])(?:AKIA|ASIA)(?=[A-Z2-7]{0,15}[2-7])[A-Z2-7]{16}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])xox[abposr]-[0-9]+-[A-Za-z0-9-]{8,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])sk_(?:live|test)_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g,/(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{20,}/g,/(?<![A-Za-z0-9])sk-[A-Za-z0-9]+-[A-Za-z0-9_]{20,}(?![A-Za-z0-9])/g,/(?<![A-Za-z0-9])sk-(?=[A-Za-z_]*[0-9])[A-Za-z0-9_]{32,}(?![A-Za-z0-9])/g];var BEARER=/(?<![A-Za-z0-9])(bearer)\\s+(?=[A-Za-z0-9])(?=[^\\s]*[0-9])[A-Za-z0-9._~+/-]{20,}=*/gi;var AUTH_TOKEN=/_authToken=\\S+/g;var BASIC=/(?<![A-Za-z0-9])(authorization:\\s*basic)\\s+[A-Za-z0-9+/]{8,}={0,2}/gi;var AWS_VALUE=/(?<![A-Za-z0-9])(aws_(?:secret_access_key|session_token))(\\s*[=:]\\s*)["']?[A-Za-z0-9/+=]{16,}["']?/gi;function withoutTokens(text,options={}){let out=withoutKeyBlocks(text,options.headCut===true);for(const shape of SHAPES)out=out.replace(shape,TOKEN_REMOVED);out=withoutJsonTokens(out);return withoutUrlCredentials(out).replace(AUTH_TOKEN,\`_authToken=\${TOKEN_REMOVED}\`).replace(BASIC,\`$1 \${TOKEN_REMOVED}\`).replace(AWS_VALUE,\`$1$2\${TOKEN_REMOVED}\`).replace(BEARER,\`$1 \${TOKEN_REMOVED}\`)}var RETURN_KINDS=["jpg","json","log","png","txt","webp"];var MIB=1024*1024;var RETURNS_CORE={max_files:64,max_file_mb:8,max_total_mb:32};var RETURNS_PACK_MAX=40*MIB;var RETURNS_MANIFEST_MAX=64*1024;var RETURNS_PACK="returns.zip";var RETURNS_MANIFEST="returns-manifest.json";function canonicalKinds(v){if(!Array.isArray(v)||v.length===0||!v.every(k=>RETURN_KINDS.includes(k)))return null;return new Set(v).size===v.length?RETURN_KINDS.filter(k=>v.includes(k)):null}var within=(v,max)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=1&&v<=max;function readReturnsLimits(v){if(!isPlainObject(v)||Object.keys(v).length!==4)return null;const{max_files,max_file_bytes,max_total_bytes}=v;const allow=canonicalKinds(v["allow"]);if(allow===null||!allow.every((k,i)=>k===v["allow"][i]))return null;if(!within(max_files,RETURNS_CORE.max_files)||!within(max_file_bytes,RETURNS_CORE.max_file_mb*MIB)||!within(max_total_bytes,RETURNS_CORE.max_total_mb*MIB))return null;return{allow,max_files,max_file_bytes,max_total_bytes}}var PACK_OVERHEAD=64*1024;var packLimit=steps=>Math.min(RETURNS_PACK_MAX,Math.min(RETURNS_CORE.max_total_mb*MIB,steps.reduce((n,s)=>n+s.limits.max_total_bytes,0))+PACK_OVERHEAD);var RETURN_DEPTH=3;var SEGMENT=/^[A-Za-z0-9][A-Za-z0-9._-]*$/;var isReturnPath=path=>path.length>0&&path.length<=128&&path.split("/").length<=RETURN_DEPTH&&path.split("/").every(s=>SEGMENT.test(s));function kindOf(path){const dot=path.lastIndexOf(".");return dot<0?null:RETURN_KINDS.find(k=>k===path.slice(dot+1))??null}var no=why=>({ok:false,why});function cleanReturned(kind,bytes,codec2){switch(kind){case"png":return cleanPng(bytes);case"jpg":return cleanJpeg(bytes);case"webp":return cleanWebp(bytes);case"json":return cleanJson(bytes,codec2);case"txt":case"log":return cleanText(bytes,codec2)}}var startsWith=(b,at,want)=>at+want.length<=b.length&&want.every((x,i)=>b[at+i]===x);var ascii=text=>[...text].map(c=>c.charCodeAt(0));var tagAt=(b,at)=>String.fromCharCode(...b.subarray(at,at+4));var u32be=(b,at)=>b[at]*16777216+(b[at+1]<<16|b[at+2]<<8|b[at+3]);var u32le=(b,at)=>b[at+3]*16777216+(b[at+2]<<16|b[at+1]<<8|b[at]);function joined(parts){const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length}return out}var CRC_TABLE=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?c>>>1^3988292384:c>>>1;return c>>>0});function crc32(bytes){let c=4294967295;for(let i=0;i<bytes.length;i++)c=CRC_TABLE[(c^bytes[i])&255]^c>>>8;return(c^4294967295)>>>0}var PNG_START=[137,80,78,71,13,10,26,10];var PNG_KEPT={IHDR:n=>n===13,PLTE:n=>n>0&&n<=768&&n%3===0,IDAT:()=>true,IEND:n=>n===0,tRNS:n=>n<=256,gAMA:n=>n===4,cHRM:n=>n===32,sRGB:n=>n===1,sBIT:n=>n<=4,bKGD:n=>n<=6,pHYs:n=>n===9};function cleanPng(b){if(!startsWith(b,0,PNG_START))return no("not-its-kind");const kept=[b.subarray(0,8)];let data=false;for(let at=8;;){if(at+12>b.length)return no("malformed");const size=u32be(b,at);const end=at+12+size;if(end>b.length)return no("malformed");const type=tagAt(b,at+4);if(at===8!==(type==="IHDR"))return no("malformed");const fits=Object.hasOwn(PNG_KEPT,type)?PNG_KEPT[type]:void 0;if(fits!==void 0){if(!fits(size)||crc32(b.subarray(at+4,at+8+size))!==u32be(b,at+8+size))return no("malformed");kept.push(b.subarray(at,end));data||=type==="IDAT"}if(type==="IEND")return data?{ok:true,bytes:joined(kept)}:no("malformed");at=end}}var JFIF=[...ascii("JFIF"),0];var ADOBE=ascii("Adobe");function cleanJpeg(b){if(!startsWith(b,0,[255,216,255]))return no("not-its-kind");const kept=[b.subarray(0,2)];let scans=0;for(let at=2;;){if(b[at]!==255)return no("malformed");while(b[at+1]===255)at++;const marker=b[at+1];if(marker===void 0)return no("malformed");if(marker===217){if(scans===0)return no("malformed");kept.push(b.subarray(at,at+2));return{ok:true,bytes:joined(kept)}}if(at+4>b.length)return no("malformed");const size=b[at+2]<<8|b[at+3];const end=at+2+size;if(size<2||end>b.length)return no("malformed");const app=marker>=224&&marker<=239;const draws=marker>=192&&marker<=207&&marker!==200||marker>=218&&marker<=221;if(!app&&!draws&&marker!==254)return no("malformed");const plainHeader=marker===224&&size===16&&startsWith(b,at+4,JFIF)&&b[at+16]===0&&b[at+17]===0;if(draws||plainHeader||marker===238&&size===14&&startsWith(b,at+4,ADOBE))kept.push(b.subarray(at,end));at=end;if(marker!==218)continue;scans++;for(;;){while(at<b.length&&b[at]!==255)at++;let led=at+1;while(b[led]===255)led++;const next=b[led];if(next===void 0)return no("malformed");if(next!==0&&!(next>=208&&next<=215))break;at=led+1}kept.push(b.subarray(end,at))}}var WEBP_METADATA_BITS=32|8|4;function cleanWebp(b){if(!startsWith(b,0,ascii("RIFF"))||!startsWith(b,8,ascii("WEBP")))return no("not-its-kind");const end=8+u32le(b,4);if(end>b.length)return no("malformed");const kept=[];let pictures=0;for(let at=12;at<end;){if(at+8>end)return no("malformed");const type=tagAt(b,at);const size2=u32le(b,at+4);const next=at+8+size2+size2%2;if(next>end||type==="ANIM"||type==="ANMF")return no("malformed");if(type==="VP8 "||type==="VP8L"||type==="ALPH"){kept.push(b.subarray(at,next));if(type!=="ALPH")pictures++}else if(type==="VP8X"){if(size2!==10||kept.length>0)return no("malformed");const part=b.slice(at,next);part[8]=part[8]&~WEBP_METADATA_BITS;kept.push(part)}at=next}if(pictures!==1)return no("malformed");const body=joined(kept);const head=b.slice(0,12);const size=body.length+4;for(let i=0;i<4;i++)head[4+i]=size>>>8*i&255;return{ok:true,bytes:joined([head,body])}}var HOME=/(?<![A-Za-z0-9._-])\\/(?:Users|home)\\/[^/\\\\\\s"'<>:;,()]+/g;var HOME_BACKSLASH=/(?<![A-Za-z0-9])[A-Za-z]:\\\\{1,2}Users\\\\{1,2}[^/\\\\\\s"'<>:;,()]+/gi;var withoutPrivateText=text=>withoutTokens(text).replace(HOME,"~").replace(HOME_BACKSLASH,"~");function textOf(bytes,codec2){const text=codec2.decode(bytes);return text===null||text.includes("\\0")?null:text}function cleanText(bytes,codec2){const text=textOf(bytes,codec2);return text===null?no("not-text"):{ok:true,bytes:codec2.encode(withoutPrivateText(text))}}var RETURN_JSON_DEPTH=16;var RETURN_JSON_VALUES=25e4;function tooMuchJson(text){let depth=0;let values=0;let quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==="\\\\")i++;else if(c==='"')quoted=false;continue}if(c==='"')quoted=true;else if(c==="]"||c==="}")depth--;else if(c==="["||c==="{"||c===","){if(++values>RETURN_JSON_VALUES)return"too-many-values";if(c!==","&&++depth>RETURN_JSON_DEPTH)return"too-deep"}}return null}function cleanJson(bytes,codec2){const text=textOf(bytes,codec2);if(text===null)return no("not-text");const much=tooMuchJson(text);if(much!==null)return no(much);let value;try{value=JSON.parse(text)}catch{return no("not-its-kind")}const clean=v=>{if(typeof v==="string")return withoutPrivateText(v);if(Array.isArray(v))return v.map(clean);if(v!==null&&typeof v==="object")return Object.fromEntries(Object.entries(v).map(([k,x])=>[withoutPrivateText(k),clean(x)]));return v};return{ok:true,bytes:codec2.encode(JSON.stringify(clean(value)))}}var REFUSED_NAMED_MAX=32;var ReturnsGate=class{taken=[];refused=[];refusedCount=0;#codec;#limits;#names=new Set;#used=new Map;#files=0;#bytes=0;constructor(steps,codec2){this.#codec=codec2;this.#limits=new Map(steps.map(s=>[s.step,s.limits]))}refuse(step,path,why){this.refusedCount++;if(this.refused.length<REFUSED_NAMED_MAX)this.refused.push({step,path:isReturnPath(path)?path:null,why})}before(step,path,size){const limits=this.#limits.get(step);if(limits===void 0)return"not-listed";if(!isReturnPath(path))return"name";const kind=kindOf(path);if(kind===null||!limits.allow.includes(kind))return"kind-not-allowed";if(size>limits.max_file_bytes)return"file-too-large";if(this.#names.has(\`\${step}/\${path}\`.toLowerCase()))return"listed-twice";const used=this.#used.get(step);if((used?.files??0)>=limits.max_files||this.#files>=RETURNS_CORE.max_files)return"too-many-files";if((used?.bytes??0)+size>limits.max_total_bytes||this.#bytes+size>RETURNS_CORE.max_total_mb*MIB)return"total-too-large";return null}offer(step,path,bytes){let why=this.before(step,path,bytes.length);if(why===null){const cleaned=cleanReturned(kindOf(path),bytes,this.#codec);why=cleaned.ok?this.before(step,path,cleaned.bytes.length):cleaned.why;if(cleaned.ok&&why===null){const used=this.#used.get(step)??{files:0,bytes:0};this.#used.set(step,{files:used.files+1,bytes:used.bytes+cleaned.bytes.length});this.#files++;this.#bytes+=cleaned.bytes.length;this.#names.add(\`\${step}/\${path}\`.toLowerCase());this.taken.push({step,path,bytes:cleaned.bytes});return true}}this.refuse(step,path,why);return false}};function manifestOf(job,attempt,gate,sha256){return{nuf_returns:1,job,attempt,files:gate.taken.map(f=>({step:f.step,path:f.path,bytes:f.bytes.length,sha256:sha256(f.bytes)})),rejected:[...gate.refused],rejected_count:gate.refusedCount}}var ENTRIES_MAX=2048;var codec={decode:bytes=>{try{return new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes)}catch{return null}},encode:text=>new TextEncoder().encode(text)};function readReturned(file,max){let fd;try{fd=(0,import_node_fs.openSync)(file,import_node_fs.constants.O_RDONLY|import_node_fs.constants.O_NOFOLLOW|import_node_fs.constants.O_NONBLOCK)}catch(e){return e.code==="ELOOP"?"link":"unreadable"}try{const st=(0,import_node_fs.fstatSync)(fd);if(!st.isFile())return"not-a-file";if(st.nlink!==1)return"hard-link";if(st.size>max)return"file-too-large";const buf=new Uint8Array(st.size);let got=0;while(got<buf.length){const n=(0,import_node_fs.readSync)(fd,buf,got,buf.length-got,got);if(n===0)break;got+=n}return got===buf.length?buf:"unreadable"}catch{return"unreadable"}finally{(0,import_node_fs.closeSync)(fd)}}function walk(gate,root,step,max_file_bytes){let seen=0;const visit=(dir,under)=>{let names;try{names=(0,import_node_fs.readdirSync)(dir).sort()}catch{gate.refuse(step,under,"unreadable");return true}for(const name of names){if(++seen>ENTRIES_MAX){gate.refuse(step,under,"too-many-entries");return false}const at=(0,import_node_path.join)(dir,name);const path=under===""?name:\`\${under}/\${name}\`;let st2;try{st2=(0,import_node_fs.lstatSync)(at)}catch{gate.refuse(step,path,"unreadable");continue}if(st2.isSymbolicLink())gate.refuse(step,path,"link");else if(st2.isDirectory()){if(path.split("/").length>=RETURN_DEPTH)gate.refuse(step,path,"name");else if(!visit(at,path))return false}else if(!st2.isFile())gate.refuse(step,path,"not-a-file");else if(st2.nlink!==1)gate.refuse(step,path,"hard-link");else{const early=gate.before(step,path,st2.size);if(early!==null){gate.refuse(step,path,early);continue}const bytes=readReturned(at,max_file_bytes);if(typeof bytes==="string")gate.refuse(step,path,bytes);else gate.offer(step,path,bytes)}}return true};let st;try{st=(0,import_node_fs.lstatSync)(root)}catch{return}if(!st.isDirectory())gate.refuse(step,"",st.isSymbolicLink()?"link":"not-a-file");else visit(root,"")}function storedZip(entries){const parts=[];const directory=[];let at=0;const put=(list,part)=>(list.push(part),part.length);for(const{name,bytes}of entries){const raw=codec.encode(name);const crc=crc32(bytes);const shared=(v,from)=>{v.setUint16(from,20,true);v.setUint16(from+8,33,true);v.setUint32(from+10,crc,true);v.setUint32(from+14,bytes.length,true);v.setUint32(from+18,bytes.length,true);v.setUint16(from+22,raw.length,true)};const local=new DataView(new ArrayBuffer(30));local.setUint32(0,67324752,true);shared(local,4);const entry=new DataView(new ArrayBuffer(46));entry.setUint32(0,33639248,true);entry.setUint16(4,20,true);shared(entry,6);entry.setUint32(42,at,true);put(directory,new Uint8Array(entry.buffer));put(directory,raw);at+=put(parts,new Uint8Array(local.buffer))+put(parts,raw)+put(parts,bytes)}const size=directory.reduce((n,p)=>n+p.length,0);const end=new DataView(new ArrayBuffer(22));end.setUint32(0,101010256,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);end.setUint32(12,size,true);end.setUint32(16,at,true);return Buffer.concat([...parts,...directory,new Uint8Array(end.buffer)])}function stepsOf(words){if(words.length%5!==0)return null;const steps=[];for(let i=0;i<words.length;i+=5){const[step,kinds,files,file,total]=words.slice(i,i+5);const limits=readReturnsLimits({allow:kinds.split(","),max_files:Number(files),max_file_bytes:Number(file),max_total_bytes:Number(total)});if(limits===null)return null;steps.push({step,limits})}return steps}function pack(args){const[from,to,job,attempt,...words]=args;const steps=stepsOf(words);if(from===void 0||to===void 0||job===void 0||attempt===void 0||steps===null||steps.length===0)return 64;const gate=new ReturnsGate(steps,codec);for(const s of steps)walk(gate,(0,import_node_path.join)(from,s.step),s.step,s.limits.max_file_bytes);const archive=storedZip(gate.taken.map(f=>({name:\`\${f.step}/\${f.path}\`,bytes:f.bytes})));if(archive.length>packLimit(steps))return 70;const manifest=manifestOf(job,Number(attempt),gate,bytes=>(0,import_node_crypto.createHash)("sha256").update(bytes).digest("hex"));(0,import_node_fs.writeFileSync)((0,import_node_path.join)(to,RETURNS_PACK),archive,{flag:"wx",mode:384});(0,import_node_fs.writeFileSync)((0,import_node_path.join)(to,RETURNS_MANIFEST),\`\${JSON.stringify(manifest)}
+\`,{flag:"wx",mode:384});const whys=[...new Set(gate.refused.map(r=>r.why))].join(", ");process.stderr.write(\`run: \${gate.taken.length} returned files packed\${gate.refusedCount===0?"":\`, \${gate.refusedCount} refused (\${whys})\`}
+\`);return 0}process.exitCode=pack(process.argv.slice(2));
+NUF_RETURNS_JS
+}
+
+# packs what the steps left into out/, for a plan whose steps hand files back; no process of the steps is left. out/ itself, never what
+# is in it, is the script's own meanwhile, so that what is removed there goes through nuf_remove; then it is its owner's again, for the
+# owner checks of the files listed next and for nuf_out_reclaim
+nuf_returns_pack() {
+  [ -n "$nuf_l_rets" ] && nuf_plain_dir "$NUF_OUT" || return 0
+  nuf_rp_owner=$nuf_st_uid
+  if [ "$nuf_rp_owner" != "$nuf_self_uid" ]; then
+    sudo -n chown -h "$nuf_self_uid" -- "$NUF_OUT" || nuf_fault "out/ cannot be opened for the returned files"
+  fi
+  chmod u+rwx "$NUF_OUT" || nuf_fault "out/ cannot be opened for the returned files"
+  nuf_returns_put
+  if [ "$nuf_rp_owner" != "$nuf_self_uid" ]; then
+    sudo -n chown -h "$nuf_rp_owner" -- "$NUF_OUT" || nuf_fault "out/ cannot be given back after the returned files"
+  fi
+}
+
+nuf_returns_put() {
+  # whatever a step left under the two names is dropped first, so what the envelope lists there is only what is packed here
+  nuf_remove "$NUF_OUT" returns.zip && nuf_remove "$NUF_OUT" returns-manifest.json || nuf_fault "what a step left in place of the returned files cannot be removed"
+  nuf_plain_dir "$nuf_rt_bin" self && [ -x "$nuf_rt_bin/node" ] || { nuf_say "no runtime to pack the returned files with: none is returned"; return 0; }
+  if [ -e "$NUF_RETURNS" ] || [ -L "$NUF_RETURNS" ]; then
+    nuf_plain_dir "$NUF_RETURNS" self || { nuf_say "returns/ is no longer the layout's folder: no file is returned"; return 0; }
+    if [ -n "$nuf_drop_uid" ]; then
+      # handed back to the script's user, folders and files with one name only: a file with a second name is left as it is, and refused
+      sudo -n find "$NUF_RETURNS" \\( -type d -o \\( -type f -links 1 \\) \\) -exec chown -h "$nuf_self_uid:$nuf_self_gid" -- {} + 2>/dev/null
+    fi
+    nuf_as_root find "$NUF_RETURNS" \\( -type d -o \\( -type f -links 1 \\) \\) -exec chmod u+rwX -- {} + 2>/dev/null
+  fi
+  nuf_remove "$NUF_RECORD" returns && mkdir -m 0700 "$NUF_RECORD/returns" || nuf_fault "the returned files cannot be packed"
+  set --
+  while read -r nuf_rp_n nuf_rp_name nuf_rp_files nuf_rp_file nuf_rp_total nuf_rp_kinds; do
+    [ -n "$nuf_rp_n" ] || continue
+    set -- "$@" "$nuf_rp_name" "$nuf_rp_kinds" "$nuf_rp_files" "$nuf_rp_file" "$nuf_rp_total"
+  done <<EOF
+$nuf_l_rets
+EOF
+  if ! nuf_returns_program | env -i "PATH=$nuf_root_path_default" "$nuf_rt_bin/node" - "$NUF_RETURNS" "$NUF_RECORD/returns" "$nuf_l_job" "$nuf_l_attempt" "$@"; then
+    nuf_say "the returned files could not be packed: none is returned"
+    return 0
+  fi
+  mv -f -- "$NUF_RECORD/returns/returns.zip" "$NUF_RECORD/returns/returns-manifest.json" "$NUF_OUT/" || nuf_fault "the returned files cannot be put in out/"
+}
+
 # starts one step in the background as the leader of its own group: its number, name and key. Its arguments are its \`arg\` lines,
 # each copied whole into "$@"; nothing of them is read by the shell. Sets nuf_pid.
 nuf_step_start() {
-  nuf_i=$1
+  nuf_i=$1 nuf_i_name=$2
   (
     # no descriptor of the caller's reaches a step: 0 to 2 are set below, 3 to 9 are closed (the launcher passes none)
     exec 3<&- 4<&- 5<&- 6<&- 7<&- 8<&- 9<&-
@@ -46715,6 +48894,7 @@ EOF
       if [ -n "\${nuf_step_pw_browsers-}" ]; then
         set -- "$@" "PLAYWRIGHT_BROWSERS_PATH=$nuf_step_pw_browsers"
       fi
+      ! nuf_gives_back "$nuf_i" || set -- "$@" "NUF_RETURNS_DIR=$nuf_step_abs/$NUF_RETURNS/$nuf_i_name"
       # once dropped, the step's own HOME, the steps' user's (rule 6); after the plan's names, so it is the one env keeps
       [ $nuf_dropped = 0 ] || set -- "$@" "HOME=$nuf_step_abs/$NUF_HOME"
     fi
@@ -46802,6 +48982,7 @@ nuf_step_one() {
   else
     # an earlier step may have replaced its repository's folder, or one on the way, with a link: no step starts through one
     nuf_plain_under "$NUF_CODE" "$3" || nuf_fault "code/$3 is no longer the fetch's folder"
+    ! nuf_gives_back "$1" || nuf_returns_new "$2"
   fi
   nuf_step_start "$1" "$2" "$3"
   nuf_watch "$nuf_pid" "$nuf_may" "$nuf_t_start" </dev/null >/dev/null 2>&1 &
@@ -46845,7 +49026,8 @@ nuf_steps() {
   nuf_rt_bin=\${NUF_RUNTIME_BIN-}
   nuf_pkg_store=\${NUF_PNPM_STORE-}
   nuf_pw_browsers=\${NUF_PLAYWRIGHT_BROWSERS_PATH-}
-  unset NUF_RUNTIME_BIN NUF_PNPM_STORE NUF_PLAYWRIGHT_BROWSERS_PATH NUF_CACHE_STATUS_FILE NUF_PKG_TOKEN
+  nuf_pw_names=\${NUF_PLAYWRIGHT_BROWSERS-}
+  unset NUF_RUNTIME_BIN NUF_PNPM_STORE NUF_PLAYWRIGHT_BROWSERS_PATH NUF_PLAYWRIGHT_BROWSERS NUF_CACHE_STATUS_FILE NUF_PKG_TOKEN
   nuf_root=$1 nuf_lines=$2
   [ -f "$nuf_lines" ] && [ -r "$nuf_lines" ] || { nuf_say "the line form is not a readable file"; exit 64; }
   [ -d "$nuf_root" ] && [ ! -L "$nuf_root" ] || { nuf_say "the root is not a folder"; exit 64; }
@@ -46860,6 +49042,9 @@ nuf_steps() {
     [ -d "$nuf_d" ] && [ ! -L "$nuf_d" ] || { nuf_say "the root does not hold the fetch's layout"; exit 64; }
   done
   if [ -e "$NUF_RECORD" ] || [ -L "$NUF_RECORD" ]; then nuf_say "the steps have already run: their record is there"; exit 64; fi
+  # what the plan asks of the launcher and this one does not give is said before any step runs, never found out by one
+  [ -z "$nuf_l_rets" ] || [ -n "$nuf_rt_bin" ] || { nuf_say "the plan's steps return files, and this launcher provisions no runtime to pack them"; exit 64; }
+  [ -z "$nuf_l_rt_browsers" ] || { [ "$nuf_pw_names" = "$nuf_l_rt_browsers" ] && [ -n "$nuf_pw_browsers" ]; } || { nuf_say "the plan names browsers this launcher did not install"; exit 64; }
   while read -r nuf_n nuf_name nuf_key nuf_limit nuf_proves; do
     [ -n "$nuf_n" ] || continue
     [ -d "$NUF_CODE/$nuf_key" ] && [ ! -L "$NUF_CODE/$nuf_key" ] || { nuf_say "the repository $nuf_key has not been fetched"; exit 64; }
@@ -47094,7 +49279,10 @@ nuf_fetch_ended() {
 nuf_result() {
   [ $# -eq 2 ] || nuf_usage
   nuf_cache_status_file=\${NUF_CACHE_STATUS_FILE-}
-  unset NUF_CACHE_STATUS_FILE
+  nuf_rt_bin=\${NUF_RUNTIME_BIN-}
+  unset NUF_CACHE_STATUS_FILE NUF_RUNTIME_BIN
+  # an absolute path, as the steps call held it; anything else is no runtime, and then no file is returned
+  case $nuf_rt_bin in /*) ;; *) nuf_rt_bin='' ;; esac
   nuf_root=$1 nuf_lines=$2
   [ -f "$nuf_lines" ] && [ -r "$nuf_lines" ] || { nuf_say "the line form is not a readable file"; exit 64; }
   [ -d "$nuf_root" ] && [ ! -L "$nuf_root" ] || { nuf_say "the root is not a folder"; exit 64; }
@@ -47139,6 +49327,7 @@ nuf_result() {
   done <<EOF
 $nuf_l_code
 EOF
+  nuf_returns_pack
   nuf_files_list || nuf_fault "a returned file cannot be listed"
   # only once the returned files are listed, every owner check made on what the steps left: out/ back to the script's user (rule 6)
   nuf_out_reclaim || nuf_fault "out/ cannot be handed back"
@@ -47182,7 +49371,7 @@ case $nuf_call in
   *) nuf_usage ;;
 esac
 ` : readRunScript(new URL("../../", import.meta.url));
-  return { text: text5, digest: createHash16("sha256").update(text5).digest("hex") };
+  return { text: text5, digest: createHash17("sha256").update(text5).digest("hex") };
 }
 
 // src/adapters/drivers/boat/api.ts
@@ -47310,10 +49499,10 @@ function scrub(text5, key) {
   t = t.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
   return t.length > 300 ? `${t.slice(0, 300)}\u2026` : t;
 }
-var textOf3 = (b) => new TextDecoder("utf-8", { fatal: false }).decode(b);
+var textOf4 = (b) => new TextDecoder("utf-8", { fatal: false }).decode(b);
 function jsonOf(b) {
   try {
-    const v = JSON.parse(textOf3(b));
+    const v = JSON.parse(textOf4(b));
     return v !== null && typeof v === "object" && !Array.isArray(v) ? v : null;
   } catch {
     return null;
@@ -47406,7 +49595,7 @@ var fetchHttp = async (request, max_bytes) => {
 };
 
 // src/adapters/drivers/boat/driver.ts
-import { createHash as createHash17 } from "node:crypto";
+import { createHash as createHash18 } from "node:crypto";
 
 // src/adapters/drivers/boat/keys.ts
 function keyRefsOf(parameters) {
@@ -47486,7 +49675,7 @@ var Failed = class extends Error {
 var record6 = (v) => v !== null && typeof v === "object" && !Array.isArray(v) ? v : null;
 var str3 = (v) => typeof v === "string" && v !== "" ? v : null;
 var posInt = (v) => typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null;
-var sha2563 = (text5) => createHash17("sha256").update(text5).digest("hex");
+var sha2564 = (text5) => createHash18("sha256").update(text5).digest("hex");
 function processIdOf(v) {
   const n3 = posInt(v);
   if (n3 !== null) return String(n3);
@@ -47814,13 +50003,13 @@ function boatDriver(world2) {
     const tag2 = plan.tag;
     if (dispatched.has(tag2)) throw new Error(`${tag2} was started already, and no second create is sent for one tag`);
     const text5 = planText(plan);
-    if (sha2563(text5) !== pins.plan) throw new Error("the plan's text is not the one the start pinned");
+    if (sha2564(text5) !== pins.plan) throw new Error("the plan's text is not the one the start pinned");
     const lines6 = planLines(plan, pins.plan);
     if (lines6.kind !== "lines") throw new Error(`the plan has no line form: ${lines6.reasons.join(", ")}`);
     const run3 = world2.runScript();
-    if (run3.digest !== pins.run_script || sha2563(run3.text) !== run3.digest) throw new Error("the run script is not the one the start pinned");
+    if (run3.digest !== pins.run_script || sha2564(run3.text) !== run3.digest) throw new Error("the run script is not the one the start pinned");
     const launcher3 = world2.launcher();
-    if (sha2563(launcher3.text) !== launcher3.digest) throw new Error("the launcher's text is not its digest's");
+    if (sha2564(launcher3.text) !== launcher3.digest) throw new Error("the launcher's text is not its digest's");
     const type = typeOf2(ctx);
     try {
       if (type === null) throw new OperatorWait2("vendor-setup-missing", "the pool names no machine size the driver starts");
@@ -47933,8 +50122,8 @@ function boatDriver(world2) {
       return d2 === null || d2.unmarked === true ? null : d2.machine;
     },
     async "fetch"(ctx, h, want) {
-      const none = Object.fromEntries(want.map((w) => [w.path, null]));
-      const lost = (why2, end = "lost") => ({ files: none, facts: { ended: end, billed: { kind: "unknown", why: why2 } } });
+      const none2 = Object.fromEntries(want.map((w) => [w.path, null]));
+      const lost = (why2, end = "lost") => ({ files: none2, facts: { ended: end, billed: { kind: "unknown", why: why2 } } });
       const d2 = handleData2(h);
       if (d2 === null) return lost("the handle is not the boat driver's");
       if (d2.unmarked === true) return lost("the machine is not nuf's: nothing of it is fetched");
@@ -48066,20 +50255,20 @@ function boatDriver(world2) {
 }
 
 // src/adapters/drivers/boat/launcher.ts
-import { createHash as createHash18 } from "node:crypto";
+import { createHash as createHash19 } from "node:crypto";
 function launcher2() {
   const text5 = true ? '# The nuf launcher for the boat driver (src/adapters/drivers/boat/README.md; the boat-driver card, What gets built). The driver writes\n# this file to the machine at create, beside the plan (plan.json), its line form (plan-lines) and the run script (run), all in\n# ~/nuf; the one detached command checks this file\'s sha256 before it runs it. Change nothing here by hand: the package\'s copy is\n# the one the driver sends, and its digest is pinned in the command.\n#\n# Run with `sh`, by the command, so it carries no interpreter line. One command runs every phase of the run script\n# (src/machine/README.md): `fetch`, then `steps`, then `result` only after `steps` exited 0. Once its inputs are checked it writes\n# ~/nuf/state.json as `{"phase":"begin","exit":0}`; after each phase `{"phase":"<phase>","exit":<code>}`, by rename; and once all is over a\n# last `{"phase":"end","exit":<code>}`: 0 when a result may be read (the fetch ended the job with its own envelope, or the steps\n# exited 0 and the result call gave 0 or 1), the failing code otherwise (a job fault; nothing in result/ is read). A state file that\n# cannot be read means "not finished". The files the driver reads go to ~/nuf/up (out/, log/, and result/ only when readable), as\n# the Actions launcher packs them.\n#\n# Public code only: no credential reaches the machine, and the fetch call is given no relay. Inputs reach this file as environment\n# (the command\'s own, not kept in its history), never inside a script\'s text: NUF_PLAN_DIGEST and NUF_RUN_DIGEST.\nset -u\numask 022\nnuf_say() { printf \'nuf launcher: %s\\n\' "$1" >&2; }\nnuf_hex() { case $1 in \'\' | *[!0-9a-f]*) return 1 ;; esac; [ ${#1} -eq "$2" ]; }\nnuf_sha256() {\n  if command -v sha256sum >/dev/null 2>&1; then nuf_h=$(sha256sum <"$1") || return 1\n  elif command -v shasum >/dev/null 2>&1; then nuf_h=$(shasum -a 256 <"$1") || return 1\n  else return 1; fi\n  nuf_h=${nuf_h%% *}\n  nuf_hex "$nuf_h" 64 && printf \'%s\\n\' "$nuf_h"\n}\n\nnuf=${HOME:?}/nuf\n# a phase\'s end, by rename: a reader sees the old state or the new, never a part\nnuf_state() {\n  printf \'{"phase":"%s","exit":%d}\\n\' "$1" "$2" >"$nuf/state.json.tmp" && mv -f "$nuf/state.json.tmp" "$nuf/state.json"\n}\n# the last state, after the files to read are packed\nnuf_end() {\n  nuf_pack "$1"\n  nuf_state end "$1"\n  exit 0\n}\nnuf_pack() {\n  rm -rf "$nuf/up" && mkdir "$nuf/up" || return 0\n  [ -d "$nuf/job" ] && [ ! -L "$nuf/job" ] || return 0\n  for nuf_d in out log; do\n    if [ -d "$nuf/job/$nuf_d" ] && [ ! -L "$nuf/job/$nuf_d" ]; then mv "$nuf/job/$nuf_d" "$nuf/up/$nuf_d" || :; fi\n  done\n  # result/ is read only after a clean end\n  if [ "$1" -eq 0 ] && [ -d "$nuf/job/result" ] && [ ! -L "$nuf/job/result" ]; then mv "$nuf/job/result" "$nuf/up/result" || :; fi\n}\n\n[ -d "$nuf" ] && [ ! -L "$nuf" ] || { nuf_say "the launcher\'s folder is not there"; exit 70; }\nrm -f "$nuf/state.json" "$nuf/state.json.tmp"\nnuf_hex "${NUF_PLAN_DIGEST-}" 64 || { nuf_say "NUF_PLAN_DIGEST is not a sha256"; nuf_end 64; }\nnuf_hex "${NUF_RUN_DIGEST-}" 64 || { nuf_say "NUF_RUN_DIGEST is not a sha256"; nuf_end 64; }\n\n# the digests: the plan and the run script the start named, and the line form the plan\'s own lines and digest name\n[ "$(nuf_sha256 "$nuf/plan.json")" = "$NUF_PLAN_DIGEST" ] || { nuf_say "plan.json is not the plan the start named"; nuf_end 65; }\n[ "$(nuf_sha256 "$nuf/run")" = "$NUF_RUN_DIGEST" ] || { nuf_say "the run script is not the one the start named"; nuf_end 65; }\n[ "$(sed -n 2p "$nuf/plan-lines")" = "plan-digest $NUF_PLAN_DIGEST" ] || { nuf_say "the line form names another plan"; nuf_end 65; }\nsed 2d "$nuf/plan-lines" >"$nuf/plan-lines.body" || { nuf_say "the line form cannot be read"; nuf_end 70; }\nnuf_body=$(nuf_sha256 "$nuf/plan-lines.body") || { nuf_say "no sha256 tool"; nuf_end 70; }\nrm -f "$nuf/plan-lines.body"\ngrep -F -q "\\"lines\\":\\"$nuf_body\\"" "$nuf/plan.json" || { nuf_say "the line form is not the plan\'s"; nuf_end 65; }\nnuf_lines=$(nuf_sha256 "$nuf/plan-lines") || { nuf_say "no sha256 tool"; nuf_end 70; }\nnuf_held() { [ "$(nuf_sha256 "$nuf/run")" = "$NUF_RUN_DIGEST" ] && [ "$(nuf_sha256 "$nuf/plan-lines")" = "$nuf_lines" ]; }\n# the first state: the launcher is working (the driver reads a machine with no state file yet as still starting)\nnuf_state begin 0\n\n# fetch: public code, no relay and no credential\nsh "$nuf/run" fetch "$nuf/job" "$nuf/plan-lines"\nnuf_s=$?\nnuf_state fetch "$nuf_s"\ncase $nuf_s in\n  0) ;;\n  1) nuf_end 0 ;;\n  *) nuf_say "the fetch call exited $nuf_s: a job fault"; nuf_end "$nuf_s" ;;\nesac\n\n# steps, with the run script and the line form held to their digests before and after\nnuf_held || { nuf_say "the run script or the line form changed after the fetch: a job fault"; nuf_end 70; }\nsh "$nuf/run" steps "$nuf/job" "$nuf/plan-lines"\nnuf_s=$?\nnuf_state steps "$nuf_s"\n[ "$nuf_s" -eq 0 ] || { nuf_say "the steps call exited $nuf_s: a job fault, and no result is read"; nuf_end "$nuf_s"; }\n\nnuf_held || { nuf_say "the run script or the line form changed during the steps: a job fault"; nuf_end 70; }\nsh "$nuf/run" result "$nuf/job" "$nuf/plan-lines"\nnuf_s=$?\nnuf_state result "$nuf_s"\ncase $nuf_s in\n  0 | 1) nuf_end 0 ;;\n  *) nuf_say "the result call exited $nuf_s: a job fault"; nuf_end "$nuf_s" ;;\nesac\n' : readLauncher(new URL("../../../../", import.meta.url));
-  return { text: text5, digest: createHash18("sha256").update(text5).digest("hex") };
+  return { text: text5, digest: createHash19("sha256").update(text5).digest("hex") };
 }
 
 // src/adapters/drivers/boat/usage.ts
 var USD_MAX = 1e9;
 var TEXT_MAX = 64;
-var isObject2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+var isObject3 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 var amount = (v, min = 0) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= USD_MAX ? v : null;
 var plain2 = (v) => typeof v === "string" && v.length > 0 && v.length <= TEXT_MAX && /^[0-9A-Za-z:.+-]+$/.test(v) ? v : null;
 function costOf(v) {
-  if (!isObject2(v)) return null;
+  if (!isObject3(v)) return null;
   const dollars2 = amount(v["dollars"]);
   const seconds = amount(v["seconds"]);
   if (dollars2 === null || seconds === null) return null;
@@ -48123,14 +50312,14 @@ function boatUsageReader(world2, parameters) {
         if (pages === MAX_PAGES2) return unparseable(`listing (more than ${MAX_PAGES2} pages)`);
         pages += 1;
         const a = await call2(world2.http, { kind: "cost-list", cursor }, key);
-        const no3 = await answered(a);
-        if (no3 !== null) return no3;
+        const no4 = await answered(a);
+        if (no4 !== null) return no4;
         if (a.kind !== "ok" || a.cut) return unparseable("listing");
         const body13 = jsonOf(a.body);
         const list2 = body13?.["sandboxes"];
         if (body13 === null || !Array.isArray(list2)) return unparseable("listing");
         for (const s of list2) {
-          const cost = isObject2(s) ? costOf(s["cost"]) : null;
+          const cost = isObject3(s) ? costOf(s["cost"]) : null;
           if (cost === null) return unparseable("cost of a listed machine");
           listed_m = addMicros(listed_m, cost.usd_m);
           listed_s += cost.seconds;
@@ -48148,13 +50337,13 @@ function boatUsageReader(world2, parameters) {
         cursor = next.cursor;
       } while (cursor !== null);
       const l = await call2(world2.http, { kind: "limits" }, key);
-      const no2 = await answered(l);
-      if (no2 !== null) return no2;
+      const no3 = await answered(l);
+      if (no3 !== null) return no3;
       const limits = l.kind === "ok" && !l.cut ? jsonOf(l.body) : null;
       const included = limits?.["planIncluded"];
-      const plan = isObject2(included) ? included : null;
+      const plan = isObject3(included) ? included : null;
       const purse = limits?.["wallet"];
-      const wallet = isObject2(purse) ? purse : null;
+      const wallet = isObject3(purse) ? purse : null;
       const hoursLeft = amount(plan?.["vmHoursRemaining"]);
       const balance = amount(wallet?.["balanceDollars"], -USD_MAX);
       const periodEnd = plain2(plan?.["periodEnd"]);
@@ -48217,7 +50406,7 @@ function programRunner(opts = {}) {
   const baseEnv = { ...opts.env ?? storeEnv() };
   const after = opts.after ?? realAfter;
   const cwd = opts.cwd ?? STORE_CWD;
-  return (program, args, input, callEnv) => new Promise((resolve8) => {
+  return (program, args, input, callEnv) => new Promise((resolve9) => {
     let settled = false;
     let cancel = () => {
     };
@@ -48225,7 +50414,7 @@ function programRunner(opts = {}) {
       if (settled) return;
       settled = true;
       cancel();
-      resolve8(r);
+      resolve9(r);
     };
     const runEnv = callEnv === void 0 ? baseEnv : { ...callEnv };
     let child;
@@ -48286,8 +50475,8 @@ function programRunner(opts = {}) {
 }
 
 // src/adapters/drivers/anvil/tool.ts
-import { chmodSync as chmodSync4, existsSync as existsSync4, lstatSync as lstatSync22, mkdtempSync as mkdtempSync3, readdirSync as readdirSync20, rmSync as rmSync14 } from "node:fs";
-import { join as join46 } from "node:path";
+import { chmodSync as chmodSync4, existsSync as existsSync4, lstatSync as lstatSync24, mkdtempSync as mkdtempSync4, readdirSync as readdirSync21, rmSync as rmSync15 } from "node:fs";
+import { join as join48 } from "node:path";
 var isUtcSecond = (t) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(t);
 var BREAKDOWNS = "runner_type,repo,day";
 var ROW_LIMIT = 1e3;
@@ -48323,16 +50512,16 @@ function toolEnv(parent, folder) {
 }
 function fingerprint(path) {
   try {
-    const s = lstatSync22(path, { bigint: true });
+    const s = lstatSync24(path, { bigint: true });
     return [s.mode, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(":");
   } catch (error) {
     return error.code === "ENOENT" ? null : "not-readable";
   }
 }
-var realLogin = (home) => JSON.stringify([fingerprint(join46(home, LOGIN_FOLDER)), fingerprint(join46(home, LOGIN_FOLDER, LOGIN_FILE))]);
+var realLogin = (home) => JSON.stringify([fingerprint(join48(home, LOGIN_FOLDER)), fingerprint(join48(home, LOGIN_FOLDER, LOGIN_FILE))]);
 function loginInside(folder) {
   try {
-    return lstatSync22(join46(folder, LOGIN_FOLDER, LOGIN_FILE)).isFile();
+    return lstatSync24(join48(folder, LOGIN_FOLDER, LOGIN_FILE)).isFile();
   } catch {
     return false;
   }
@@ -48357,7 +50546,7 @@ function stopCallsInFlight() {
       }
     }
     try {
-      rmSync14(a.folder, { recursive: true, force: true });
+      rmSync15(a.folder, { recursive: true, force: true });
     } catch {
     }
   }
@@ -48385,18 +50574,18 @@ function sweepStaleFolders(root, now2, uid) {
   if (uid === void 0) return;
   let names;
   try {
-    names = readdirSync20(root);
+    names = readdirSync21(root);
   } catch {
     return;
   }
   for (const name of names) {
     if (!name.startsWith(FOLDER_PREFIX) && !FIRST_PREFIX_NAME.test(name)) continue;
-    const path = join46(root, name);
+    const path = join48(root, name);
     if ([...active].some((a) => a.folder === path)) continue;
     try {
-      const s = lstatSync22(path);
+      const s = lstatSync24(path);
       if (!s.isDirectory() || s.uid !== uid || now2 - s.mtimeMs < STALE_AFTER_MS) continue;
-      rmSync14(path, { recursive: true, force: true });
+      rmSync15(path, { recursive: true, force: true });
     } catch {
     }
   }
@@ -48408,7 +50597,7 @@ async function usageThroughTool(world2, o) {
   try {
     const root = world2.tmpRoot();
     sweepStaleFolders(root, (world2.now ?? Date.now)(), process.getuid?.());
-    folder = mkdtempSync3(join46(root, FOLDER_PREFIX));
+    folder = mkdtempSync4(join48(root, FOLDER_PREFIX));
     chmodSync4(folder, 448);
   } catch {
     return { kind: "no-folder" };
@@ -48438,7 +50627,7 @@ async function usageThroughTool(world2, o) {
     if (active.size === 0) unwatch();
   }
   try {
-    rmSync14(folder, { recursive: true, force: true });
+    rmSync15(folder, { recursive: true, force: true });
   } catch {
   }
   if (outcome.kind !== "breach" && existsSync4(folder)) return { kind: "breach", why: BREACHES["not-removed"] };
@@ -48447,9 +50636,9 @@ async function usageThroughTool(world2, o) {
 }
 
 // src/adapters/drivers/anvil/usage.ts
-var isObject3 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+var isObject4 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 function settingsOf(parameters) {
-  if (!isObject3(parameters)) return { why: "the provider's usage_parameters are missing" };
+  if (!isObject4(parameters)) return { why: "the provider's usage_parameters are missing" };
   const { program, organization, secrets } = parameters;
   if (typeof program !== "string" || !new RegExp(PROGRAM_PATH, "u").test(program)) return { why: "usage_parameters.program is not an absolute program path" };
   if (typeof organization !== "string" || !new RegExp(ORGANIZATION, "u").test(organization)) return { why: "usage_parameters.organization is not an organization's slug" };
@@ -48460,7 +50649,7 @@ var ROW_FIELDS = ["jobs", "billable_minutes", "billing_minutes", "runtime_minute
 var MAX = 1e9;
 var minutes6 = (n3) => roundPlaces(n3, 6);
 function rowOf(v) {
-  if (!isObject3(v)) return null;
+  if (!isObject4(v)) return null;
   const out = {};
   for (const f of ROW_FIELDS) {
     const x = v[f];
@@ -48495,21 +50684,21 @@ function parseUsage(text5, repo) {
   } catch {
     return { ok: false, what: "report (not JSON)" };
   }
-  if (!isObject3(doc)) return { ok: false, what: "report" };
+  if (!isObject4(doc)) return { ok: false, what: "report" };
   const w = doc["window"];
-  if (!isObject3(w) || typeof w["start"] !== "string" || typeof w["end"] !== "string" || !isUtcSecond(w["start"]) || !isUtcSecond(w["end"]) || w["end"] < w["start"]) {
+  if (!isObject4(w) || typeof w["start"] !== "string" || typeof w["end"] !== "string" || !isUtcSecond(w["start"]) || !isUtcSecond(w["end"]) || w["end"] < w["start"]) {
     return { ok: false, what: "report's window" };
   }
   const summary = rowOf(doc["summary"]);
   if (summary === null) return { ok: false, what: "report's summary" };
   const breakdowns = doc["breakdowns"];
-  const rows2 = isObject3(breakdowns) ? breakdowns["repo"] : void 0;
+  const rows2 = isObject4(breakdowns) ? breakdowns["repo"] : void 0;
   if (!Array.isArray(rows2)) return { ok: false, what: "report's repository breakdown" };
   let slice = null;
   let found = 0;
   for (const r of rows2) {
     const row = rowOf(r);
-    const name = isObject3(r) ? r["repo"] : void 0;
+    const name = isObject4(r) ? r["repo"] : void 0;
     if (row === null || typeof name !== "string" || name === "") return { ok: false, what: "a row of the report's repository breakdown" };
     if (repo !== null && name.toLowerCase() === repo.toLowerCase()) {
       found += 1;
@@ -48518,9 +50707,9 @@ function parseUsage(text5, repo) {
   }
   if (found > 1) return { ok: false, what: "report's repository breakdown (the relay twice)" };
   if (repo !== null && slice === null && rows2.length >= ROW_LIMIT) return { ok: false, what: `report's repository breakdown (${ROW_LIMIT} rows or more, the relay's may be cut)` };
-  const none = { jobs: 0, billable_minutes: 0, billing_minutes: 0, runtime_minutes: 0, cost_usd: 0, failed_cost_usd: 0, cancelled_cost_usd: 0, rerun_cost_usd: 0 };
+  const none2 = { jobs: 0, billable_minutes: 0, billing_minutes: 0, runtime_minutes: 0, cost_usd: 0, failed_cost_usd: 0, cancelled_cost_usd: 0, rerun_cost_usd: 0 };
   const figures = [];
-  if (repo !== null) figures.push(figureOf("slice", slice ?? none));
+  if (repo !== null) figures.push(figureOf("slice", slice ?? none2));
   figures.push(figureOf("account", summary));
   return { ok: true, window: { from: w["start"], to: w["end"] }, figures };
 }
@@ -48572,9 +50761,9 @@ function installAnvilUsage(parameters, stop) {
 }
 
 // src/adapters/secrets/infisical.ts
-import { chmodSync as chmodSync5, closeSync as closeSync9, constants as constants8, fstatSync as fstatSync3, lstatSync as lstatSync23, mkdtempSync as mkdtempSync4, openSync as openSync9, readFileSync as readFileSync20, rmSync as rmSync15 } from "node:fs";
+import { chmodSync as chmodSync5, closeSync as closeSync10, constants as constants9, fstatSync as fstatSync3, lstatSync as lstatSync25, mkdtempSync as mkdtempSync5, openSync as openSync10, readFileSync as readFileSync21, rmSync as rmSync16 } from "node:fs";
 import { tmpdir as tmpdir3, userInfo as userInfo4 } from "node:os";
-import { join as join47 } from "node:path";
+import { join as join49 } from "node:path";
 
 // src/adapters/secrets/store.ts
 function programStore(table2, argsOf3, run3) {
@@ -48582,21 +50771,21 @@ function programStore(table2, argsOf3, run3) {
   const inFlight2 = /* @__PURE__ */ new Map();
   const generation = /* @__PURE__ */ new Map();
   const genOf = (ref) => generation.get(ref) ?? 0;
-  const refuse5 = (item, c) => ({ ok: false, why: "secret-unavailable", item, case: c });
+  const refuse6 = (item, c) => ({ ok: false, why: "secret-unavailable", item, case: c });
   const read2 = async (ref, place2, program, shape) => {
     const started = genOf(ref);
     let out;
     try {
       out = await run3(program, argsOf3(place2));
     } catch {
-      return refuse5(place2.item, "program-missing");
+      return refuse6(place2.item, "program-missing");
     }
-    if (out.kind === "missing") return refuse5(place2.item, "program-missing");
-    if (out.kind === "timeout") return refuse5(place2.item, "timeout");
-    if (out.kind === "too-long") return refuse5(place2.item, "too-long");
-    if (out.kind === "auth-unavailable") return refuse5(place2.item, "auth-unavailable");
+    if (out.kind === "missing") return refuse6(place2.item, "program-missing");
+    if (out.kind === "timeout") return refuse6(place2.item, "timeout");
+    if (out.kind === "too-long") return refuse6(place2.item, "too-long");
+    if (out.kind === "auth-unavailable") return refuse6(place2.item, "auth-unavailable");
     const judged = judgeStoreOutput(out.code, out.stdout, shape);
-    if (!judged.ok) return refuse5(place2.item, judged.case);
+    if (!judged.ok) return refuse6(place2.item, judged.case);
     const secret = new Secret(place2.item, judged.value);
     if (genOf(ref) === started) kept2.set(ref, secret);
     return { ok: true, secret };
@@ -48604,12 +50793,12 @@ function programStore(table2, argsOf3, run3) {
   return {
     async get(ref, shape) {
       const place2 = Object.hasOwn(table2.references, ref) ? table2.references[ref] : void 0;
-      if (place2 === void 0) return refuse5(ref, "no-reference");
-      if (table2.program === null) return refuse5(place2.item, "program-missing");
-      if (table2.scope_lock !== void 0 && !scopeMatches(place2, table2.scope_lock)) return refuse5(place2.item, "scope-locked");
+      if (place2 === void 0) return refuse6(ref, "no-reference");
+      if (table2.program === null) return refuse6(place2.item, "program-missing");
+      if (table2.scope_lock !== void 0 && !scopeMatches(place2, table2.scope_lock)) return refuse6(place2.item, "scope-locked");
       const have = kept2.get(ref);
       if (have !== void 0) {
-        return fitsShape(have.reveal(), shape) ? { ok: true, secret: have } : refuse5(place2.item, "wrong-shape");
+        return fitsShape(have.reveal(), shape) ? { ok: true, secret: have } : refuse6(place2.item, "wrong-shape");
       }
       let pending = inFlight2.get(ref);
       if (pending === void 0) {
@@ -48621,7 +50810,7 @@ function programStore(table2, argsOf3, run3) {
         inFlight2.set(ref, mine);
       }
       const answer3 = await pending;
-      if (answer3.ok && !fitsShape(answer3.secret.reveal(), shape)) return refuse5(place2.item, "wrong-shape");
+      if (answer3.ok && !fitsShape(answer3.secret.reveal(), shape)) return refuse6(place2.item, "wrong-shape");
       return answer3;
     },
     forget(ref) {
@@ -48699,27 +50888,27 @@ function parseIdentityJson(raw) {
 function readLocalIdentityFile(homedir2, uid = process.getuid?.(), defaultHome = () => userInfo4().homedir) {
   const resolved2 = homedir2 ?? defaultHome();
   if (typeof resolved2 !== "string" || !resolved2.startsWith("/")) return null;
-  const dir = join47(resolved2, ".config", "nuf");
-  const file = join47(dir, "infisical-identity");
+  const dir = join49(resolved2, ".config", "nuf");
+  const file = join49(dir, "infisical-identity");
   let fd;
   try {
-    const dirStat = lstatSync23(dir);
+    const dirStat = lstatSync25(dir);
     if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return null;
     if (uid !== void 0 && dirStat.uid !== uid) return null;
     if ((dirStat.mode & 63) !== 0) return null;
-    fd = openSync9(file, constants8.O_RDONLY | constants8.O_NOFOLLOW);
+    fd = openSync10(file, constants9.O_RDONLY | constants9.O_NOFOLLOW);
     const fileStat = fstatSync3(fd);
     if (!fileStat.isFile()) return null;
     if (uid !== void 0 && fileStat.uid !== uid) return null;
     if ((fileStat.mode & 63) !== 0) return null;
     if (fileStat.size <= 0 || fileStat.size > IDENTITY_FILE_MAX_BYTES) return null;
-    return parseIdentityJson(readFileSync20(fd, "utf8"));
+    return parseIdentityJson(readFileSync21(fd, "utf8"));
   } catch {
     return null;
   } finally {
     if (fd !== void 0) {
       try {
-        closeSync9(fd);
+        closeSync10(fd);
       } catch {
       }
     }
@@ -48754,12 +50943,12 @@ function infisicalStore(table2, run3 = programRunner({ env: infisicalEnv() }), o
     return readKeychainIdentity(auth.keychain_service, run3, opts.keychain, home, parentEnv);
   };
   const withIsolatedDir = async (fn) => {
-    const dir = opts.makeTempDir !== void 0 ? opts.makeTempDir() : mkdtempSync4(join47(tmpdir3(), "nuf-inf-"));
+    const dir = opts.makeTempDir !== void 0 ? opts.makeTempDir() : mkdtempSync5(join49(tmpdir3(), "nuf-inf-"));
     try {
       chmodSync5(dir, 448);
       return await fn(dir);
     } finally {
-      rmSync15(dir, { recursive: true, force: true });
+      rmSync16(dir, { recursive: true, force: true });
     }
   };
   let cachedToken = null;
@@ -48821,10 +51010,10 @@ function infisicalStore(table2, run3 = programRunner({ env: infisicalEnv() }), o
         tokenGen++;
         cachedToken = null;
       }
-      const fresh4 = await acquireToken();
-      if (fresh4 === null) return { kind: "auth-unavailable" };
+      const fresh5 = await acquireToken();
+      if (fresh5 === null) return { kind: "auth-unavailable" };
       return withIsolatedDir(
-        (dir) => run3(program, args, void 0, isolatedInfisicalEnv(dir, { INFISICAL_TOKEN: fresh4.token.reveal() }, parentEnv))
+        (dir) => run3(program, args, void 0, isolatedInfisicalEnv(dir, { INFISICAL_TOKEN: fresh5.token.reveal() }, parentEnv))
       );
     }
     return out;
@@ -48845,8 +51034,8 @@ function infisicalStore(table2, run3 = programRunner({ env: infisicalEnv() }), o
 var installedStore = (table2, keychain) => infisicalStore(table2, void 0, { keychain });
 
 // src/adapters/job-env.ts
-import { closeSync as closeSync10, constants as constants9, fstatSync as fstatSync4, lstatSync as lstatSync24, openSync as openSync10, readFileSync as readFileSync21 } from "node:fs";
-import { dirname as dirname10, join as join48 } from "node:path";
+import { closeSync as closeSync11, constants as constants10, fstatSync as fstatSync4, lstatSync as lstatSync26, openSync as openSync11, readFileSync as readFileSync22 } from "node:fs";
+import { dirname as dirname11, join as join50 } from "node:path";
 var ENV_FILE = "config/env.yaml";
 var ENV_LOCAL_FILE = "config/local/env.yaml";
 function layersFor(files, at3) {
@@ -48865,10 +51054,10 @@ function localFileRefusal(path, st) {
   if (!st.isFile()) return `cannot judge: ${path} is not a plain file`;
   if (uid !== null && st.uid !== uid) return `cannot judge: ${path} belongs to another user (uid ${st.uid}, not ${uid}): it holds this machine's secrets; make it this user's own file`;
   if ((st.mode & 63) !== 0) return `cannot judge: ${path} may be read or written by others (mode ${octal(st.mode)}): it holds this machine's secrets; chmod ${OWNER_ONLY.toString(8)} ${path}`;
-  const folder = dirname10(path);
+  const folder = dirname11(path);
   let dir;
   try {
-    dir = lstatSync24(folder);
+    dir = lstatSync26(folder);
   } catch (e2) {
     const code = e2.code;
     return `cannot judge: cannot look at ${folder}${typeof code === "string" ? ` (${code})` : ""}`;
@@ -48879,14 +51068,14 @@ function localFileRefusal(path, st) {
   return null;
 }
 function readEnvFile(nuf, file, local2) {
-  const path = join48(nuf, file);
+  const path = join50(nuf, file);
   const why2 = (e2) => {
     const code = e2.code;
     return `cannot judge: cannot read ${path}${typeof code === "string" ? ` (${code})` : ""}`;
   };
   let st;
   try {
-    st = lstatSync24(path);
+    st = lstatSync26(path);
   } catch (e2) {
     if (e2.code === "ENOENT") return { ok: true, value: {} };
     return cannot(why2(e2));
@@ -48897,7 +51086,7 @@ function readEnvFile(nuf, file, local2) {
   } else if (!st.isFile() && !st.isSymbolicLink()) return cannot(`cannot judge: ${path} is not a plain file`);
   let text5;
   try {
-    const fd = openSync10(path, local2 ? constants9.O_RDONLY | constants9.O_NOFOLLOW : constants9.O_RDONLY);
+    const fd = openSync11(path, local2 ? constants10.O_RDONLY | constants10.O_NOFOLLOW : constants10.O_RDONLY);
     try {
       const opened = fstatSync4(fd);
       if (!opened.isFile()) return cannot(`cannot judge: ${path} is not a plain file`);
@@ -48907,9 +51096,9 @@ function readEnvFile(nuf, file, local2) {
         if (again !== null) return cannot(again);
       }
       if (opened.size > YAML_LIMITS.bytes) return cannot(`cannot judge: ${path}: larger than ${YAML_LIMITS.bytes} bytes`);
-      text5 = readFileSync21(fd, "utf8");
+      text5 = readFileSync22(fd, "utf8");
     } finally {
-      closeSync10(fd);
+      closeSync11(fd);
     }
   } catch (e2) {
     return cannot(why2(e2));
@@ -48963,8 +51152,8 @@ function jobEnvView(nuf) {
 
 // src/adapters/drivers/local/driver.ts
 import { spawn as spawn5, spawnSync as spawnSync8 } from "node:child_process";
-import { closeSync as closeSync11, lstatSync as lstatSync25, mkdirSync as mkdirSync20, openSync as openSync11, readdirSync as readdirSync21, renameSync as renameSync16, writeFileSync as writeFileSync18 } from "node:fs";
-import { dirname as dirname11, join as join50, resolve as resolve4, sep as sep5 } from "node:path";
+import { closeSync as closeSync12, lstatSync as lstatSync27, mkdirSync as mkdirSync22, openSync as openSync12, readdirSync as readdirSync22, renameSync as renameSync18, writeFileSync as writeFileSync19 } from "node:fs";
+import { dirname as dirname12, join as join52, resolve as resolve4, sep as sep6 } from "node:path";
 
 // src/core/proc-tag.ts
 var PROC_FLAG = "--nuf-proc";
@@ -48983,12 +51172,12 @@ function parseProcTag(text5) {
 
 // src/adapters/proc-tag.ts
 import { randomBytes as randomBytes2 } from "node:crypto";
-import { linkSync as linkSync6, readFileSync as readFileSync22, unlinkSync as unlinkSync10, writeFileSync as writeFileSync17 } from "node:fs";
-import { join as join49 } from "node:path";
+import { linkSync as linkSync6, readFileSync as readFileSync23, unlinkSync as unlinkSync11, writeFileSync as writeFileSync18 } from "node:fs";
+import { join as join51 } from "node:path";
 var FOLDER_ID_FILE = "folder-id";
 function readFolderId(state) {
   try {
-    const id2 = readFileSync22(join49(state, FOLDER_ID_FILE), "utf8").split("\n", 1)[0] ?? "";
+    const id2 = readFileSync23(join51(state, FOLDER_ID_FILE), "utf8").split("\n", 1)[0] ?? "";
     return FOLDER_ID.test(id2) ? id2 : null;
   } catch {
     return null;
@@ -48999,19 +51188,19 @@ function folderIdOf(state, random = () => randomBytes2(8).toString("hex")) {
   if (have !== null) return have;
   const id2 = random();
   if (!FOLDER_ID.test(id2)) throw new Error(`the folder id maker gave ${JSON.stringify(id2)}, not 16 hex digits`);
-  const tmp = join49(state, `.${FOLDER_ID_FILE}.${process.pid}.${id2}.tmp`);
+  const tmp = join51(state, `.${FOLDER_ID_FILE}.${process.pid}.${id2}.tmp`);
   try {
-    writeFileSync17(tmp, `${id2}
+    writeFileSync18(tmp, `${id2}
 `, { mode: 420, flag: "wx" });
   } catch {
     return null;
   }
   try {
-    linkSync6(tmp, join49(state, FOLDER_ID_FILE));
+    linkSync6(tmp, join51(state, FOLDER_ID_FILE));
   } catch {
   } finally {
     try {
-      unlinkSync10(tmp);
+      unlinkSync11(tmp);
     } catch {
     }
   }
@@ -49066,7 +51255,7 @@ function signalOne(pid, signal) {
 var realSweepTools = {
   table: processTable,
   signal: signalOne,
-  sleep: (ms2) => new Promise((resolve8) => setTimeout(resolve8, ms2)),
+  sleep: (ms2) => new Promise((resolve9) => setTimeout(resolve9, ms2)),
   now: () => Date.now()
 };
 async function stopTagged(procs, tools, grace) {
@@ -49115,42 +51304,42 @@ var LOG_READ_MAX2 = 16 * 1024 * 1024;
 var norm3 = (text5) => text5.trim().replace(/\s+/g, " ");
 var readJson = (file) => readJsonBounded(file);
 function writeJson(dir, name, value) {
-  const tmp = join50(dir, `.${name}.${process.pid}.tmp`);
-  writeFileSync18(tmp, JSON.stringify(value));
-  renameSync16(tmp, join50(dir, name));
+  const tmp = join52(dir, `.${name}.${process.pid}.tmp`);
+  writeFileSync19(tmp, JSON.stringify(value));
+  renameSync18(tmp, join52(dir, name));
 }
 function readHeld(dir, path, max, keep) {
   if (!isQuarantineName(path)) return null;
   const parts = path.split("/");
   let at3 = dir;
   for (const part of parts.slice(0, -1)) {
-    at3 = join50(at3, part);
+    at3 = join52(at3, part);
     try {
-      if (!lstatSync25(at3).isDirectory()) return null;
+      if (!lstatSync27(at3).isDirectory()) return null;
     } catch {
       return null;
     }
   }
-  return readBounded(join50(at3, parts[parts.length - 1]), max, keep);
+  return readBounded(join52(at3, parts[parts.length - 1]), max, keep);
 }
 function makeMacDriver(config) {
   const root = resolve4(config.runsRoot);
-  const folderOf2 = (job) => join50(root, job);
+  const folderOf2 = (job) => join52(root, job);
   function own2(h) {
     if (h === null) return null;
-    if (resolve4(h.dir) !== folderOf2(h.job) || !resolve4(h.dir).startsWith(root + sep5)) return null;
-    const launch = decodeLaunch(readJson(join50(h.dir, RUN_FILES.launch)));
+    if (resolve4(h.dir) !== folderOf2(h.job) || !resolve4(h.dir).startsWith(root + sep6)) return null;
+    const launch = decodeLaunch(readJson(join52(h.dir, RUN_FILES.launch)));
     return launch !== null && launch.job === h.job ? h : null;
   }
   function reportOf(dir) {
-    const doc = readJson(join50(dir, RUN_FILES.report));
+    const doc = readJson(join52(dir, RUN_FILES.report));
     if (doc === void 0) return null;
     const d2 = decodeReport(doc);
     return d2.kind === "yes" ? d2.report : null;
   }
   function endedAtOf(dir) {
     try {
-      return clockAt(lstatSync25(join50(dir, RUN_FILES.report)).mtime);
+      return clockAt(lstatSync27(join52(dir, RUN_FILES.report)).mtime);
     } catch {
       return null;
     }
@@ -49165,7 +51354,7 @@ function makeMacDriver(config) {
     return null;
   }
   function runJobOf(dir) {
-    const s = decodeStarted(readJson(join50(dir, RUN_FILES.started)));
+    const s = decodeStarted(readJson(join52(dir, RUN_FILES.started)));
     return s === null ? [] : [{ pid: s.pid, started: s.started }];
   }
   const signalPid = config.signalPid ?? signalOne;
@@ -49189,11 +51378,11 @@ function makeMacDriver(config) {
         return at3 === null || at3 === START_UNKNOWN ? at3 : at3.started;
       })))) return { ended, problems };
     }
-    const labDoc = readJson(join50(dir, RUN_FILES.lab));
+    const labDoc = readJson(join52(dir, RUN_FILES.lab));
     const lab = decodeLab(labDoc);
     const stoppedAlready = labDoc?.stopped === true;
     if (lab !== null && !stoppedAlready && lab.job === job) judge2("job-lab", await stopGroup(config.groups, lab.pgid, lab.started, config.grace), `group ${lab.pgid}`);
-    const step = decodeProgress(readJson(join50(dir, RUN_FILES.progress)));
+    const step = decodeProgress(readJson(join52(dir, RUN_FILES.progress)));
     if (step?.pgid !== void 0 && step.started !== void 0) judge2("step", await stopGroup(config.groups, step.pgid, step.started, config.grace), `group ${step.pgid}`);
     const tags = known !== void 0 && known !== START_UNKNOWN && ended.length === 0 && problems.length === 0 ? known : scan();
     if (tags === START_UNKNOWN) problems.push(`tagged processes of ${job}: the process table did not answer, so the job's tag could not be looked for`);
@@ -49214,17 +51403,17 @@ function makeMacDriver(config) {
       const site = ctx.profile;
       if (!isId(job.id)) throw new Error(`the local driver: ${JSON.stringify(job.id)} is not a plain job id`);
       const dir = folderOf2(job.id);
-      mkdirSync20(root, { recursive: true });
-      mkdirSync20(dir);
+      mkdirSync22(root, { recursive: true });
+      mkdirSync22(dir);
       const launched_ms = config.now();
       writeJson(dir, RUN_FILES.job, runFileOf(job, site.id, launched_ms, pins, config.keyMode));
       writeJson(dir, RUN_FILES.launch, { job: job.id, pgid: null, started: null, launched_ms });
-      const tag2 = (config.procTag ?? ((role) => procTagOf(dirname11(root), role)))("step-runner");
+      const tag2 = (config.procTag ?? ((role) => procTagOf(dirname12(root), role)))("step-runner");
       const env = { ...jobEnv(config.env, config.jobEnvExtra ?? []), NUF_JOB: job.id, ...tag2 === null ? {} : { [PROC_VARIABLE]: tag2 } };
-      const fd = openSync11(join50(dir, RUN_FILES.heavy), "a");
+      const fd = openSync12(join52(dir, RUN_FILES.heavy), "a");
       const named3 = config.installed === true ? [] : ["--folder", config.folder];
       const tagged = tag2 === null ? [] : [PROC_FLAG, tag2];
-      const runJob2 = [...config.nuf, ...tagged, "run-job", ...named3, "--manifest", join50(dir, RUN_FILES.job), "--workload", job.workload, "--out", dir];
+      const runJob2 = [...config.nuf, ...tagged, "run-job", ...named3, "--manifest", join52(dir, RUN_FILES.job), "--workload", job.workload, "--out", dir];
       const [program, ...argv] = config.heavyPath === null ? runJob2 : [config.heavyPath, "--label", runTag(job.id), "--", ...runJob2];
       let child;
       try {
@@ -49240,7 +51429,7 @@ function makeMacDriver(config) {
           child.once("error", (e2) => fail3(e2));
         });
       } finally {
-        closeSync11(fd);
+        closeSync12(fd);
       }
       child.unref();
       const pgid = child.pid;
@@ -49249,7 +51438,7 @@ function makeMacDriver(config) {
       await config.groups.sleep(80);
       const tail2 = () => {
         try {
-          const tail3 = readBounded(join50(dir, RUN_FILES.heavy), 64 * 1024, "tail");
+          const tail3 = readBounded(join52(dir, RUN_FILES.heavy), 64 * 1024, "tail");
           const text5 = tail3 === null ? "" : new TextDecoder().decode(tail3.bytes).trim().split("\n").slice(-3).join(" | ");
           return text5 === "" ? "" : `: ${text5}`;
         } catch {
@@ -49274,7 +51463,7 @@ function makeMacDriver(config) {
       const j = judgeGroup(config.groups, h.pgid, h.started, runJobOf(h.dir));
       const alive = j === "ours" || j === "unknown";
       if (!alive) return reportOf(h.dir) !== null ? { state: "done" } : { state: "lost" };
-      return readJson(join50(h.dir, RUN_FILES.started)) !== void 0 ? { state: "running" } : { state: "queued", place: place2(h.pgid) };
+      return readJson(join52(h.dir, RUN_FILES.started)) !== void 0 ? { state: "running" } : { state: "queued", place: place2(h.pgid) };
     },
     async fetch(_ctx, handle2, want) {
       const h = own2(decodeMacHandle(handle2));
@@ -49305,13 +51494,13 @@ function makeMacDriver(config) {
       const problems = [];
       let names = [];
       try {
-        names = readdirSync21(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name).sort();
+        names = readdirSync22(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name).sort();
       } catch {
       }
       const known = scan();
       for (const job of names) {
         const dir = folderOf2(job);
-        const launch = decodeLaunch(readJson(join50(dir, RUN_FILES.launch)));
+        const launch = decodeLaunch(readJson(join52(dir, RUN_FILES.launch)));
         if (launch === null || launch.job !== job) continue;
         let pgid = launch.pgid;
         let started = launch.started;
@@ -49344,7 +51533,7 @@ function makeMacDriver(config) {
     async list(_ctx) {
       let names = [];
       try {
-        names = readdirSync21(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name).sort();
+        names = readdirSync22(root, { withFileTypes: true }).filter((d2) => d2.isDirectory() && isId(d2.name)).map((d2) => d2.name).sort();
       } catch (e2) {
         if (e2.code !== "ENOENT") throw new Error(`the local driver cannot read its runs folder: ${withoutTokens(e2 instanceof Error ? e2.message : String(e2))}`);
       }
@@ -49353,7 +51542,7 @@ function makeMacDriver(config) {
       const out = [];
       for (const job of names) {
         const dir = folderOf2(job);
-        const launch = decodeLaunch(readJson(join50(dir, RUN_FILES.launch)));
+        const launch = decodeLaunch(readJson(join52(dir, RUN_FILES.launch)));
         if (launch === null || launch.job !== job || reportOf(dir) !== null) continue;
         const procs = tags.get(job) ?? [];
         let h = lookup2(job);
@@ -49368,19 +51557,19 @@ function makeMacDriver(config) {
     },
     async runningMs(_ctx, handle2) {
       const h = own2(decodeMacHandle(handle2));
-      const started = h === null ? null : decodeStarted(readJson(join50(h.dir, RUN_FILES.started)));
+      const started = h === null ? null : decodeStarted(readJson(join52(h.dir, RUN_FILES.started)));
       return started === null ? null : Math.max(0, config.now() - started.at_ms);
     },
     async progress(_ctx, handle2) {
       const h = own2(decodeMacHandle(handle2));
-      const p = h === null ? null : decodeProgress(readJson(join50(h.dir, RUN_FILES.progress)));
+      const p = h === null ? null : decodeProgress(readJson(join52(h.dir, RUN_FILES.progress)));
       return { step: p === null ? null : p.note ?? p.step };
     },
     async log(_ctx, handle2) {
       const h = own2(decodeMacHandle(handle2));
       if (h === null) return null;
       try {
-        const tail2 = readBounded(join50(h.dir, RUN_FILES.log), LOG_READ_MAX2, "tail");
+        const tail2 = readBounded(join52(h.dir, RUN_FILES.log), LOG_READ_MAX2, "tail");
         if (tail2 === null) return null;
         const text5 = new TextDecoder().decode(tail2.bytes);
         if (!tail2.cut) return text5;
@@ -49394,7 +51583,7 @@ function makeMacDriver(config) {
   function lookup2(job) {
     if (!isId(job)) return null;
     const dir = folderOf2(job);
-    const launch = decodeLaunch(readJson(join50(dir, RUN_FILES.launch)));
+    const launch = decodeLaunch(readJson(join52(dir, RUN_FILES.launch)));
     if (launch === null || launch.job !== job) return null;
     if (launch.pgid !== null && launch.started !== null) {
       const h2 = { driver: "mac", job, dir, pgid: launch.pgid, started: launch.started };
@@ -49462,16 +51651,16 @@ function queueTextOf(heavyPath, env) {
 }
 
 // src/adapters/start-gate.ts
-import { join as join52 } from "node:path";
+import { join as join54 } from "node:path";
 
 // src/adapters/own-slots.ts
-import { linkSync as linkSync7, mkdirSync as mkdirSync21, readdirSync as readdirSync22, readFileSync as readFileSync23, statSync as statSync11, unlinkSync as unlinkSync11, writeFileSync as writeFileSync19 } from "node:fs";
-import { join as join51 } from "node:path";
-var slotFile = (dir, slot3) => join51(dir, `slot-${slot3}.json`);
+import { linkSync as linkSync7, mkdirSync as mkdirSync23, readdirSync as readdirSync23, readFileSync as readFileSync24, statSync as statSync11, unlinkSync as unlinkSync12, writeFileSync as writeFileSync20 } from "node:fs";
+import { join as join53 } from "node:path";
+var slotFile = (dir, slot3) => join53(dir, `slot-${slot3}.json`);
 function holderOf(file) {
   let text5;
   try {
-    text5 = readFileSync23(file, "utf8");
+    text5 = readFileSync24(file, "utf8");
   } catch (e2) {
     return e2.code === "ENOENT" ? "none" : "unread";
   }
@@ -49483,8 +51672,8 @@ function holderOf(file) {
   }
 }
 function link(dir, slot3, me) {
-  const tmp = join51(dir, `.slot-${slot3}.${me.pid}.${Date.now()}.tmp`);
-  writeFileSync19(tmp, JSON.stringify({ pid: me.pid, started: me.started, job: me.job }), { mode: 384 });
+  const tmp = join53(dir, `.slot-${slot3}.${me.pid}.${Date.now()}.tmp`);
+  writeFileSync20(tmp, JSON.stringify({ pid: me.pid, started: me.started, job: me.job }), { mode: 384 });
   try {
     linkSync7(tmp, slotFile(dir, slot3));
     return true;
@@ -49493,24 +51682,24 @@ function link(dir, slot3, me) {
     throw e2;
   } finally {
     try {
-      unlinkSync11(tmp);
+      unlinkSync12(tmp);
     } catch {
     }
   }
 }
 var TEMPORARY_LEFT_MS = 6e4;
 function sweepTemporaries(dir, now2 = Date.now()) {
-  for (const name of readdirSync22(dir)) {
+  for (const name of readdirSync23(dir)) {
     if (!/^\.slot-\d+\..*\.tmp$/.test(name)) continue;
     try {
-      if (now2 - statSync11(join51(dir, name)).mtimeMs > TEMPORARY_LEFT_MS) unlinkSync11(join51(dir, name));
+      if (now2 - statSync11(join53(dir, name)).mtimeMs > TEMPORARY_LEFT_MS) unlinkSync12(join53(dir, name));
     } catch {
     }
   }
 }
 function tryFreeOwnSlot(dir, count4, me) {
   try {
-    mkdirSync21(dir, { recursive: true, mode: 448 });
+    mkdirSync23(dir, { recursive: true, mode: 448 });
     sweepTemporaries(dir);
     for (let slot3 = 1; slot3 <= count4; slot3++) if (link(dir, slot3, me)) return slot3;
   } catch (e2) {
@@ -49521,7 +51710,7 @@ function tryFreeOwnSlot(dir, count4, me) {
 async function tryOwnSlot(dir, count4, me, tools) {
   const free = tryFreeOwnSlot(dir, count4, me);
   if (free !== null) return free;
-  const r = await tools.locked(join51(dir, ".lock"), () => {
+  const r = await tools.locked(join53(dir, ".lock"), () => {
     for (let slot3 = 1; slot3 <= count4; slot3++) {
       const h = holderOf(slotFile(dir, slot3));
       if (h === "none") {
@@ -49530,7 +51719,7 @@ async function tryOwnSlot(dir, count4, me, tools) {
       }
       if (h === "unread" || h !== null && tools.alive(h)) continue;
       try {
-        unlinkSync11(slotFile(dir, slot3));
+        unlinkSync12(slotFile(dir, slot3));
       } catch (e2) {
         if (e2.code !== "ENOENT") continue;
       }
@@ -49545,7 +51734,7 @@ function releaseOwnSlot(dir, slot3, me) {
   const h = holderOf(slotFile(dir, slot3));
   if (h === null || h === "none" || h === "unread" || h.pid !== me.pid || h.started !== me.started || h.job !== me.job) return;
   try {
-    unlinkSync11(slotFile(dir, slot3));
+    unlinkSync12(slotFile(dir, slot3));
   } catch {
   }
 }
@@ -49563,7 +51752,7 @@ var START_PLACES = 2;
 var START_WAIT_MS = 3e4;
 var START_POLL_MS = 250;
 var TAKE_BACK_EVERY = 20;
-var followSlotsDir = (state) => join52(state, "follow-slots");
+var followSlotsDir = (state) => join54(state, "follow-slots");
 var nothing2 = () => void 0;
 function followGateIn(state, world2, places = START_PLACES, waitMs = START_WAIT_MS) {
   const dir = followSlotsDir(state);
@@ -49605,7 +51794,7 @@ function relayFilesOf(program, kind = "private") {
   let bundle = null;
   if (program.endsWith(".mjs")) {
     try {
-      bundle = readFileSync24(program);
+      bundle = readFileSync25(program);
     } catch {
       bundle = null;
     }
@@ -49690,7 +51879,7 @@ function realJobWorld(folder, env, version, now2 = clockNow, startOf2 = startOf,
   const carrier = realLocalCarrier({ repos, project, mode: keyMode, frozenRoot: expandHome(machine.frozen_root.value, userHome), hkPath });
   const heavyPath = machine.heavy_path === void 0 ? null : expandHome(machine.heavy_path.value, userHome);
   const processEnv = { ...env };
-  const runsRoot = join53(home, "runs");
+  const runsRoot = join55(home, "runs");
   const mac = makeMacDriver({
     heavyPath,
     nuf,
@@ -49699,7 +51888,7 @@ function realJobWorld(folder, env, version, now2 = clockNow, startOf2 = startOf,
     runsRoot,
     env: processEnv,
     groups: realGroupTools,
-    tagged: (job) => taggedGroup(job, join53(runsRoot, job)),
+    tagged: (job) => taggedGroup(job, join55(runsRoot, job)),
     queueText: heavyPath === null ? () => null : queueTextOf(heavyPath, processEnv),
     now: () => Date.now(),
     grace: { ms: 5e3, pollMs: 100 },
@@ -49722,8 +51911,8 @@ function realJobWorld(folder, env, version, now2 = clockNow, startOf2 = startOf,
   const identity = {
     git: runGit,
     mode: "installed",
-    project: dirname12(folder.nuf),
-    scratch: join53(home, "identity"),
+    project: dirname13(folder.nuf),
+    scratch: join55(home, "identity"),
     privacy: (key, repoFolder) => cachedHost(hostOf2(() => repoFolder), cache, Date.now).privacy(HOST_CTX, key),
     livePrivacy: (key, repoFolder) => hostOf2(() => repoFolder).privacy(HOST_CTX, key),
     worktree_roots: folder.installed === true ? readAdoptedWorktreeRoots(folder) : []
@@ -49750,7 +51939,7 @@ function realJobWorld(folder, env, version, now2 = clockNow, startOf2 = startOf,
       // Policy's decoded sections, of the same read: the job types a typed request names, the limits and the rerun cap
       sections: loaded.sections
     },
-    sha256: (text5) => createHash19("sha256").update(text5).digest("hex"),
+    sha256: (text5) => createHash20("sha256").update(text5).digest("hex"),
     newJobId: () => newJobId(now2),
     // the run script every rented machine runs the plan with (run-script-fetch): the bundle's text, or the checkout's two files
     runScript: runScript(),
@@ -49784,7 +51973,7 @@ function realJobWorld(folder, env, version, now2 = clockNow, startOf2 = startOf,
     // B6's check bridge: the old tool's own `item guard`, by the path machine.yaml gives, and each app's own repo id from the data
     ...old === null ? {} : { bridge: old.bridge(expandHome(machine.old_tool_path.value, userHome), env, appRepo) },
     nuf: version,
-    sleep: (ms2) => new Promise((resolve8) => setTimeout(resolve8, ms2)),
+    sleep: (ms2) => new Promise((resolve9) => setTimeout(resolve9, ms2)),
     poll_ms: 2e3,
     // the follower's spread and start gate (memory-council.md, section 8, F7): each sleep and the start vary by a fifth, and at most two
     // followers are in their start at once; places are files beside the ledger's lock, and only `followUntil` enters the gate
@@ -49793,7 +51982,7 @@ function realJobWorld(folder, env, version, now2 = clockNow, startOf2 = startOf,
       self: { pid: process.pid, started: me },
       alive: isAlive,
       locked: (lockFile, take2) => withFlock(lockFile, () => take2()),
-      sleep: (ms2) => new Promise((resolve8) => setTimeout(resolve8, ms2)),
+      sleep: (ms2) => new Promise((resolve9) => setTimeout(resolve9, ms2)),
       now: () => Date.now(),
       random: Math.random
     })
@@ -49802,7 +51991,7 @@ function realJobWorld(folder, env, version, now2 = clockNow, startOf2 = startOf,
 }
 var mergeHostOf = (env) => actionsMergeHost(env);
 function realStopWorld(folder, env, now2 = clockNow, nuf = selfCommand()) {
-  const runsRoot = join53(stateOf(folder), "runs");
+  const runsRoot = join55(stateOf(folder), "runs");
   const processEnv = { ...env };
   const mac = makeMacDriver({
     heavyPath: null,
@@ -49812,7 +52001,7 @@ function realStopWorld(folder, env, now2 = clockNow, nuf = selfCommand()) {
     runsRoot,
     env: processEnv,
     groups: realGroupTools,
-    tagged: (job) => taggedGroup(job, join53(runsRoot, job)),
+    tagged: (job) => taggedGroup(job, join55(runsRoot, job)),
     queueText: () => null,
     now: () => Date.now(),
     grace: { ms: 5e3, pollMs: 100 },
@@ -49859,12 +52048,12 @@ function parseAppsEnv(text5) {
   }
   return { table: table2 };
 }
-var basename9 = (p) => p.slice(p.lastIndexOf("/") + 1);
+var basename10 = (p) => p.slice(p.lastIndexOf("/") + 1);
 function sharedWorktree2(table2, app) {
   const repo = table2.get(app)?.repo;
   if (repo === void 0) throw new PyError("KeyError", "'repo'", 993);
   if (typeof repo !== "string") throw new PyError("TypeError", `expected str, bytes or os.PathLike object, not ${typeName(repo)}`, 995);
-  return basename9(repo) === app ? `${repo}-fastlane` : `${repo}-${app}-fastlane`;
+  return basename10(repo) === app ? `${repo}-fastlane` : `${repo}-${app}-fastlane`;
 }
 function liveWorktree2(table2, app) {
   const cfg = table2.get(app);
@@ -49879,19 +52068,19 @@ function liveWorktree2(table2, app) {
 }
 
 // src/old-tool/history-file.ts
-import { existsSync as existsSync5, readFileSync as readFileSync25 } from "node:fs";
+import { existsSync as existsSync5, readFileSync as readFileSync26 } from "node:fs";
 import { homedir } from "node:os";
-import { join as join54 } from "node:path";
+import { join as join56 } from "node:path";
 function oldHome(env) {
   const set = env["FASTLANE_HOME"];
-  return set !== void 0 ? set : join54(env["HOME"] ?? homedir(), ...OLD_TOOL_HOME_UNDER_HOME);
+  return set !== void 0 ? set : join56(env["HOME"] ?? homedir(), ...OLD_TOOL_HOME_UNDER_HOME);
 }
 function readEvents(env) {
-  const path = join54(oldHome(env), "events.jsonl");
+  const path = join56(oldHome(env), "events.jsonl");
   if (!existsSync5(path)) return { kind: "missing" };
   let bytes;
   try {
-    bytes = readFileSync25(path);
+    bytes = readFileSync26(path);
   } catch (e2) {
     return { kind: "cannot", why: `cannot read ${path}: ${e2 instanceof Error ? e2.message : String(e2)}` };
   }
@@ -50323,11 +52512,11 @@ function boardText(d2, bad3) {
     "Waits on the operator",
     d2.operator.map((r) => {
       const parts = [r.forced, r.waits].filter((x) => truthy(x));
-      const joined = parts.map((x) => {
+      const joined2 = parts.map((x) => {
         if (typeof x !== "string") throw new PyError("TypeError", `sequence item 1: expected str instance, ${typeName(x)} found`, 4259);
         return x;
       }).join("; ");
-      return `  ${r.id} [${r.app}] ${str(trunc(r.title, 40))}: ${joined} (${fmtMin(r.inStateMin)})`;
+      return `  ${r.id} [${r.app}] ${str(trunc(r.title, 40))}: ${joined2} (${fmtMin(r.inStateMin)})`;
     })
   );
   section(
@@ -50447,8 +52636,8 @@ function greenChecks(records, state, ask3, coversOf2) {
       const from = state.jobs.get(r.from);
       if (r.app === ask3.app && from !== void 0 && countable(from) && r.landing == null && holds2(records, r.set, ask3.repo) && itemOf(records, r.item, r.set) === ask3.item && r.heads[ask3.repo] === ask3.head) add2(r.app, r.workload);
     } else if (r.event === "job-joined") {
-      const joined = state.jobs.get(r.job);
-      if (r.app === ask3.app && joined !== void 0 && countable(joined) && r.landing == null && holds2(records, r.set, ask3.repo) && itemOf(records, r.item, r.set) === ask3.item && r.heads[ask3.repo] === ask3.head) add2(r.app, joined.workload);
+      const joined2 = state.jobs.get(r.job);
+      if (r.app === ask3.app && joined2 !== void 0 && countable(joined2) && r.landing == null && holds2(records, r.set, ask3.repo) && itemOf(records, r.item, r.set) === ask3.item && r.heads[ask3.repo] === ask3.head) add2(r.app, joined2.workload);
     }
   }
   return CHECK_NAMES.filter((n3) => have.has(n3));
@@ -50507,8 +52696,8 @@ async function bridgeSource(deps, source) {
 
 // src/old-tool/live-links.ts
 import { existsSync as existsSync6, statSync as statSync12 } from "node:fs";
-import { join as join55 } from "node:path";
-var linkOf = (folder, port) => join55(folder, `live-link-${port}`);
+import { join as join57 } from "node:path";
+var linkOf = (folder, port) => join57(folder, `live-link-${port}`);
 function labLinked(env) {
   const folder = oldToolHome(env);
   if (typeof folder !== "string") return folder;
@@ -50526,11 +52715,11 @@ function strayLinked(env) {
 }
 
 // src/old-tool/shadow-view.ts
-import { join as join56 } from "node:path";
+import { join as join58 } from "node:path";
 
 // src/old-tool/view.ts
-import { createHash as createHash20 } from "node:crypto";
-var sha2564 = (text5) => createHash20("sha256").update(text5).digest("hex");
+import { createHash as createHash21 } from "node:crypto";
+var sha2565 = (text5) => createHash21("sha256").update(text5).digest("hex");
 var text = (v) => typeof v === "string" ? v : null;
 function readOld(env) {
   const read2 = readEvents(env);
@@ -50545,7 +52734,7 @@ function readOld(env) {
     if (error instanceof PyError) return cannot(`cannot judge: the old history makes the old fold crash (${error.message}); the board stops there too`);
     throw error;
   }
-  return { kind: "yes", items, records: readOldRecords(raw, sha2564) };
+  return { kind: "yes", items, records: readOldRecords(raw, sha2565) };
 }
 
 // src/old-tool/shadow-view.ts
@@ -50567,11 +52756,11 @@ ${USAGE2}` : USAGE2) };
   }
   const now2 = nowFlag ?? deps.now();
   if (!isNaiveTime(now2)) return { outcome: cannot("--now takes a local time YYYY-MM-DDTHH:MM:SS") };
-  const ledger3 = readRecords2(join56(stateOf(deps.folder), "ledger"));
+  const ledger3 = deps.records === void 0 ? readRecords2(join58(stateOf(deps.folder), "ledger")) : { kind: "yes", records: deps.records };
   if (ledger3.kind === "cannot") return { outcome: ledger3 };
-  const old = readOld(deps.env);
+  const old = deps.old ?? readOld(deps.env);
   if (old.kind === "cannot") return { outcome: old };
-  const data2 = loadStageBData(deps.folder);
+  const data2 = deps.data ?? loadStageBData(deps.folder);
   if (data2.kind === "cannot") return { outcome: data2 };
   const watchable = new Set(Object.keys(data2.data.apps.apps).filter((app) => appRepoOf(app, data2.data.apps, data2.data.repos).kind === "yes"));
   const summary = shadowSummary(ledger3.records);
@@ -50579,11 +52768,18 @@ ${USAGE2}` : USAGE2) };
   for (const r of ledger3.records) if (r.event === "shadow-step") stepped.add(r.line);
   const folded = foldShadow(ledger3.records, () => null);
   const skipped = skippedLines(ledger3.records, old.records.picks);
+  const picksOf = /* @__PURE__ */ new Map();
+  for (const p of old.records.picks) {
+    if (p.app === null) continue;
+    const held = picksOf.get(p.app);
+    if (held === void 0) picksOf.set(p.app, [p]);
+    else held.push(p);
+  }
   const rows2 = [...summary.keys()].sort().map((app) => {
     const s = summary.get(app);
     const f = folded.get(app);
     const start = f !== void 0 && f.startAt !== null ? { startAt: f.startAt, startLines: f.startLines } : null;
-    const pending = old.records.picks.filter((p) => p.app === app && !stepped.has(p.line) && start !== null && afterStart(p, start)).length;
+    const pending = (picksOf.get(app) ?? []).filter((p) => !stepped.has(p.line) && start !== null && afterStart(p, start)).length;
     return { app, summary: s, pending, skipped: skipped.get(app) ?? [], startLines: f?.startLines ?? null };
   });
   const unwatched = [...new Set(old.records.picks.filter((p) => p.app !== null && !watchable.has(p.app) && !stepped.has(p.line)).map((p) => p.app))].sort();
@@ -50700,6 +52896,8 @@ var WHY_CODES = {
   "removed-spelling": { exits: [64], meaning: "the spelling was removed; the hint is the new one" },
   "check-red": { exits: [1], meaning: "a check ran and is red" },
   refused: { exits: [1], meaning: "the act was refused: a definite no" },
+  "no-artifacts": { exits: [2], meaning: "job artifacts --out: no returned files of the job are kept here to copy" },
+  "not-copied": { exits: [2], meaning: "job artifacts --out: the folder is outside the project and the adopted worktree roots, or holds a file of another content under one of their names" },
   "production-branch": { exits: [1], meaning: "guard merge: the branch is a production branch of the repository's owner and the merge guard is not waived there; ask the operator" },
   "owner-not-listed": { exits: [1], meaning: "guard merge: the repository's owner is not listed in Policy; ask the operator" },
   "target-unknown": { exits: [1], meaning: "guard merge: no repository key could be read from the address; ask the operator" },
@@ -51162,14 +53360,40 @@ function buildProcessSnapshot(input) {
     if (pidMatch && j.localStarted !== void 0 && j.localStarted !== null && foldSpaces(p.started) !== foldSpaces(j.localStarted)) return false;
     return true;
   };
-  const jobOf = (p) => {
+  const jobsOf2 = (p) => {
     const matched = jobs.filter((j) => matchesJob(p, j));
-    if (matched.length === 1) return matched[0];
-    const current = matched.filter((j) => j.superseded !== true);
-    return current.length === 1 ? current[0] : null;
+    return matched.length === 1 ? matched : matched.filter((j) => j.superseded !== true);
+  };
+  const shared = (values) => values.every((v) => v === values[0]) ? values[0] ?? null : null;
+  const pushSetFollower = (p, followed) => {
+    const limits = followed.map((j) => positiveNat(j.limitS)).filter((n3) => n3 !== null);
+    const limitS = limits.length === 0 ? null : Math.max(...limits);
+    const m = measured(input.asOf, input.metrics?.get(p.pid));
+    pushItem({
+      id: `proc:${p.pid}`,
+      pid: p.pid,
+      pgid: id(p.pgid) ? p.pgid : null,
+      role: p.role,
+      label: `${p.role} (${followed.length} jobs)`,
+      state: "running",
+      ...m,
+      job_id: null,
+      port: null,
+      queue_class: safeQueueClass(shared(followed.map((j) => j.pool))),
+      flags: statelessFlags(p.role, m, limitS),
+      inspect_cmd: nuf === null ? null : `${nuf} job list`,
+      stop_cmd: null,
+      owner: safeCaller(shared(followed.map((j) => j.by ?? null))),
+      limit_s: limitS
+    });
   };
   for (const p of own2) {
-    const job = jobOf(p);
+    const matched = jobsOf2(p);
+    if (p.role === "follower" && matched.length > 1) {
+      pushSetFollower(p, matched);
+      continue;
+    }
+    const job = matched.length === 1 ? matched[0] : null;
     const actionable = job !== null && job.superseded !== true;
     const owner = job === null ? null : safeCaller(job.by);
     const limitS = job === null ? null : positiveNat(job.limitS);
@@ -51192,6 +53416,9 @@ function buildProcessSnapshot(input) {
       limit_s: limitS
     });
   }
+  const activeFollowerOwners = new Set(
+    jobs.filter((j) => j.superseded !== true && !jobUnverified(j) && (followersByJob.get(j.job) ?? []).some((f) => !f.conflict)).map((j) => safeCaller(j.by)).filter((by2) => by2 !== null)
+  );
   for (const j of jobs) {
     const safeJob = idField(j.job);
     const qClass = safeQueueClass(j.pool);
@@ -51223,20 +53450,22 @@ function buildProcessSnapshot(input) {
       });
     }
     if (followers.length === 0 && !unverified && !j.held) {
+      const streamHasFollower = owner !== null && activeFollowerOwners.has(owner);
+      const unfollowed = j.phase === "queued" && (j.waitReason === "no-capacity" || streamHasFollower) ? "unfollowed-queued" : j.phase === "running" && streamHasFollower ? "unfollowed-running" : "orphaned";
       pushItem({
         id: `orphan:${safeJob}`,
         pid: null,
         pgid: null,
         role: "orphaned-job",
         label: `${safeWord(j.job)} (${safeWord(j.workload)})`,
-        state: "stale",
+        state: unfollowed === "unfollowed-queued" ? "waiting" : "stale",
         ...UNMEASURED,
         job_id: safeJob,
         port: null,
         queue_class: qClass,
-        flags: ["orphaned"],
+        flags: [unfollowed],
         inspect_cmd: actionable ? show(j.job) : null,
-        stop_cmd: actionable ? cancel(j.job, "stop orphaned job") : null,
+        stop_cmd: actionable && unfollowed === "orphaned" ? cancel(j.job, "stop orphaned job") : null,
         owner,
         limit_s: limitS
       });
@@ -51326,7 +53555,9 @@ var STATUS_FIELDS = {
   followed_by: { type: ["object", "null"] },
   note: strOrNull
 };
-var status = obj3({ ...STATUS_FIELDS, settings: settingsRecord, followed_unverified: bool }, Object.keys(STATUS_FIELDS));
+var jobChecks = { type: ["string", "array"], minLength: 1, minItems: 1, items: { type: "string", minLength: 1 } };
+var artifactsShown2 = obj3({ count: int, total_bytes: int, available: bool, rejected: int, fault: { type: "string", enum: [...RETURNS_FAULTS] } }, ["count", "total_bytes", "available", "rejected"]);
+var status = obj3({ ...STATUS_FIELDS, checks: jobChecks, settings: settingsRecord, followed_unverified: bool, artifacts: artifactsShown2 }, Object.keys(STATUS_FIELDS));
 var reportStep = obj3({ name: str4, exit: { type: ["integer", "null"] }, time_s: int });
 var stagesMs = obj3(Object.fromEntries(STAGES.map((stage) => [stage, { type: ["integer", "null"] }])));
 var judgedRepository = obj3({ repo: str4, key: str4, remote: str4, project: str4, type: str4, path: str4, folder: str4, base_branch: str4, base_commit: str4 });
@@ -51511,11 +53742,17 @@ var COMMANDS = [
       noun: "job",
       verb: "submit",
       cls: "follow-up",
-      summary: "submit a job request and move on: answers the job id and the exact command that follows it, which the caller runs in the background (--dry-run is the estimate: each pool's expected cost, or undetermined, the placement the job would get and why each other pool was filtered out; it starts and writes nothing, and exits as a submit would for that placement)",
+      summary: "submit a job request and move on: answers the job id and the exact command that follows it, which the caller runs in the background (--dry-run is the estimate: each pool's expected cost, or undetermined, the placement the job would get and why each other pool was filtered out; it starts and writes nothing, and exits as a submit would for that placement); a request whose work names several check sets (work.sets) queues one job per set, all or none, and answers them with one follow command",
       // a taken request answers `job`, `how`, `status` and `follow`; one refused before a job exists answers its `state` and `reasons`;
       // a dry run answers `dry_run` with what it checked and `estimate` (the pools and the placement). `repositories` is on a dry run's
-      // answer, and on its refusal once the base copies were read: each with `base_commit`, the copy it was judged against (n-uf/nuf#295)
+      // answer, and on its refusal once the base copies were read: each with `base_commit`, the copy it was judged against (n-uf/nuf#295).
+      // a request for several check sets (`work.sets`) answers `batch` with `jobs`, one row a set, `counts` and one `follow` for all of
+      // them; its dry run answers `sets`, each with what a dry run of that set alone says
       result: obj3({
+        batch: bool,
+        jobs: list(obj3({ set: str4, request_id: strOrNull, job: str4, how: { type: "string", enum: ["new", "held", "joined", "reused"] }, status, note: str4 }, ["set", "request_id", "job", "how", "status"])),
+        counts: obj3({ sets: int, new: int, joined: int, reused: int, done: int, started: int, queued: int }),
+        sets: list(obj3({ set: str4, request_id: strOrNull, clearance: str4, repeated: { type: ["object", "null"] }, estimate: obj3({ quantile: num, pools: list(open), answer: open }) })),
         job: str4,
         how: { type: "string", enum: ["new", "held", "joined", "reused"] },
         status,
@@ -51550,10 +53787,20 @@ var COMMANDS = [
       noun: "job",
       verb: "follow",
       cls: "follow-up",
-      summary: "advance one job until it is done, or waits on something only the operator can fix, and print its events; its ending is the wake-up: 0 passed, 1 failed or refused, 2 no result or timed out, 3 waits on the operator; ending at done, a stream that holds the job claims its result (one record, so the board stops listing it as unclaimed)",
-      result: obj3({ job: str4, state: str4, wait: { type: ["object", "null"] }, outcome: { type: ["object", "null"] }, timed_out: bool, events: list(open), claimed: bool }, ["job", "state"])
+      summary: "advance one job, several, or with --mine every job of --by's stream in flight, until each is done or waits on something only the operator can fix, and print its events (a set: a line each and the counts); its ending is the wake-up: 0 passed, 1 failed or refused, 2 no result or timed out, 3 waits on the operator; ending at done, a stream that holds the job claims its result (one record, so the board stops listing it as unclaimed)",
+      // one job id answers about that job; several, or --mine, answer the list of them with its counts
+      result: { oneOf: [
+        obj3({ job: str4, state: str4, wait: { type: ["object", "null"] }, outcome: { type: ["object", "null"] }, timed_out: bool, events: list(open), claimed: bool }, ["job", "state"]),
+        obj3({ jobs: list(open), timed_out: bool, counts: open })
+      ] }
     },
-    { args: [JOB_ID], flags: [by("the session following"), actor, TIMEOUT], hot: true, exits: e(0, 1, 2, 3), examples: ["job follow j-20261201-101500-a1b2c3 --by builder-7"] }
+    {
+      args: [{ ...JOB_ID, optional: true, many: true }],
+      flags: [by("the session following"), actor, TIMEOUT, sw("--mine", "follow every currently in-flight job of --by's stream in one process")],
+      hot: true,
+      exits: e(0, 1, 2, 3),
+      examples: ["job follow j-20261201-101500-a1b2c3 --by builder-7", "job follow j-20261201-101500-a1b2c3 j-20261201-101700-d4e5f6 --by builder-7", "job follow --mine --by builder-7"]
+    }
   ),
   cmd(
     {
@@ -51566,7 +53813,9 @@ var COMMANDS = [
         stream: strOrNull,
         in_flight: list(status),
         unclaimed_done: list(unclaimedRow),
-        relay: obj3({ removed: strs2, unknown: strs2, problems: strs2 })
+        relay: obj3({ removed: strs2, unknown: strs2, problems: strs2 }),
+        // the jobs whose returned files this call removed: past their days, or the least lately used past the bytes kept in all
+        artifacts: obj3({ removed: strs2 })
       })
     },
     {
@@ -51656,12 +53905,40 @@ var COMMANDS = [
   cmd(
     {
       noun: "job",
+      verb: "artifacts",
+      cls: "read",
+      summary: "the files a job's steps handed back (the pictures, JSON and text they wrote into their own returns folder), each with its step, size and sha256, and what was refused and why; with --out, copies them there as <step>/<path>, never over a file of another content. Kept 7 days and 500 MiB in all",
+      result: obj3({
+        job: str4,
+        run: str4,
+        available: bool,
+        dir: strOrNull,
+        count: int,
+        total_bytes: int,
+        files: list(obj3({ step: str4, path: str4, bytes: int, sha256: str4 })),
+        // a refused file's name is shown only when it is a plain one; `rejected_count` counts those past the ones named
+        rejected: list(obj3({ step: str4, path: strOrNull, why: { type: "string", enum: [...RETURN_REFUSALS] } })),
+        rejected_count: int,
+        fault: { type: ["string", "null"], enum: [...RETURNS_FAULTS, null] },
+        copied_to: strOrNull
+      })
+    },
+    {
+      args: [JOB_ID],
+      flags: [text3("--out", "dir", "copy the files into this folder, inside the project or an adopted worktree root (made if it is not there)")],
+      exits: e(0, 2),
+      examples: ["job artifacts j-20261201-101500-a1b2c3", "job artifacts j-20261201-101500-a1b2c3 --out .shots --json"]
+    }
+  ),
+  cmd(
+    {
+      noun: "job",
       verb: "list",
       cls: "read",
       summary: "every job with its state and pool, whether the controller is paused (each open hold: its id, who opened it, why and since when), and the job labs the runs in flight keep",
       result: obj3({
-        // a job that ended with step timings recorded has its `steps`; the rest of a row is as `status` and the pool fields give it
-        jobs: list(obj3({ steps: list(reportStep) }, [])),
+        // a job that ended with step timings recorded has its `steps`; a v1 request carries `checks`; the rest of a row is as `status` and the pool fields give it
+        jobs: list(obj3({ checks: jobChecks, steps: list(reportStep) }, [])),
         holds: list(obj3({ id: str4, by: str4, why: str4, at: str4 })),
         notes: strs2,
         job_labs: list(obj3({ job: str4, port: int, pgid: int, state: { type: "string", enum: ["up", "gone", "changed"] } })),
@@ -51761,7 +54038,8 @@ var COMMANDS = [
             result: { type: ["string", "null"], enum: ["green", "red", "none", null] },
             separation: { type: ["string", "null"], enum: ["user", "sequence", null] },
             passed_on_rerun: bool,
-            equals_base: bool
+            equals_base: bool,
+            checks: jobChecks
           }, ["job", "submitted", "placed", "started", "done", "result", "separation", "passed_on_rerun"])),
           open: bool,
           first_submitted: str4,
@@ -52479,7 +54757,7 @@ var COMMANDS = [
       noun: "procs",
       verb: null,
       cls: "read",
-      summary: "what this folder has running on this machine now, read only (process snapshot, schema_version 1): the tool's own tagged processes with their roles, the verified live followers following in-flight jobs at snapshot time (from whole-lifetime follower presence leases and per-tick advance locks), the unfollowed non-held in-flight jobs (orphaned), and the job labs the runs in flight keep, each with its pid and group when known, its elapsed time, CPU share and resident memory summed over its descendants where the platform reads them, and the commands that inspect or stop it; labels are ids and closed words, never a process's arguments, a path or a variable. It writes nothing, not even the folder's id",
+      summary: "what this folder has running on this machine now, read only (process snapshot, schema_version 1): the tool's own tagged processes with their roles, the verified live followers following in-flight jobs at snapshot time (from whole-lifetime follower presence leases and per-tick advance locks), the unfollowed non-held in-flight jobs (role orphaned-job, flagged by how bad it is: unfollowed-queued for one waiting for a free place or behind a followed stream, unfollowed-running for one whose stream follows other jobs, orphaned for one nobody is coming for, which alone gets a cancel suggestion), and the job labs the runs in flight keep, each with its pid and group when known, its elapsed time, CPU share and resident memory summed over its descendants where the platform reads them, and the commands that inspect or stop it; labels are ids and closed words, never a process's arguments, a path or a variable. It writes nothing, not even the folder's id",
       result: procsResult
     },
     { flags: [now], examples: ["procs", "procs --json"] }
@@ -52547,7 +54825,10 @@ function usageOf(c, name) {
     const body13 = f.kind === "switch" ? f.name : `${f.name} <${f.value ?? "value"}>`;
     return f.required === true ? body13 : `[${body13}]`;
   };
-  const args = c.args.map((a) => a.many === true ? `<${a.name}>...` : a.optional === true ? `[<${a.name}>]` : `<${a.name}>`);
+  const args = c.args.map((a) => {
+    const word = a.many === true ? `<${a.name}>...` : `<${a.name}>`;
+    return a.optional === true ? `[${word}]` : word;
+  });
   const flags = c.flags.filter((f) => !(c.oneOf ?? []).some((g) => g.includes(f.name))).map(flag2);
   const groups = (c.oneOf ?? []).map((g) => g.map((n3) => `${n3} <${c.flags.find((f) => f.name === n3)?.value ?? "value"}>`).join(" | "));
   if (c.passthrough === true) return [name, c.noun, ...c.verb === null ? [] : [c.verb], ...flags, "--", ...args].join(" ");
@@ -52618,11 +54899,11 @@ function topHelp(name, commands) {
 
 // src/adapters/env-run.ts
 import { spawn as spawn6 } from "node:child_process";
-import { constants as constants10 } from "node:os";
+import { constants as constants11 } from "node:os";
 function runCommand(argv, options) {
   const [program, ...args] = argv;
   if (program === void 0 || program === "") return Promise.resolve({ error: "no command was given" });
-  return new Promise((resolve8) => {
+  return new Promise((resolve9) => {
     let settled = false;
     const forwarded = ["SIGINT", "SIGQUIT", "SIGTERM", "SIGHUP"];
     let child = null;
@@ -52632,7 +54913,7 @@ function runCommand(argv, options) {
       if (settled) return;
       settled = true;
       for (const [signal, handler] of handlers) process.off(signal, handler);
-      resolve8(end);
+      resolve9(end);
     };
     for (const [signal, handler] of handlers) process.on(signal, handler);
     try {
@@ -52649,7 +54930,7 @@ function runCommand(argv, options) {
     });
     child.once("exit", (code, signal) => {
       if (code !== null) return done({ code });
-      const n3 = signal === null ? void 0 : constants10.signals[signal];
+      const n3 = signal === null ? void 0 : constants11.signals[signal];
       done({ code: n3 === void 0 ? 1 : 128 + n3 });
     });
   });
@@ -52914,10 +55195,10 @@ var count3 = (call3, name) => {
 };
 var has = (call3, name) => call3.flags.get(name) === true;
 var ok = (result, more = {}) => ({ exit: 0, result, ...more });
-var refuse4 = (exit, code, message2, more = {}) => ({ exit, why: { code, message: message2 }, ...more });
-var usage = (message2, hint2 = null) => refuse4(64, "usage", message2, { hint: hint2 });
-var unknownName = (message2, hint2 = null) => refuse4(64, "unknown-name", message2, { hint: hint2 });
-var cannotJudge2 = (message2, more = {}) => refuse4(2, "cannot-judge", message2, more);
+var refuse5 = (exit, code, message2, more = {}) => ({ exit, why: { code, message: message2 }, ...more });
+var usage = (message2, hint2 = null) => refuse5(64, "usage", message2, { hint: hint2 });
+var unknownName = (message2, hint2 = null) => refuse5(64, "unknown-name", message2, { hint: hint2 });
+var cannotJudge2 = (message2, more = {}) => refuse5(2, "cannot-judge", message2, more);
 function fromOutcome(outcome, stdout, more = {}) {
   const lines6 = (stdout ?? "").split("\n").filter((l, i, all) => !(l === "" && i === all.length - 1));
   if (outcome.kind === "yes") return ok({ lines: lines6 }, more);
@@ -52925,11 +55206,11 @@ function fromOutcome(outcome, stdout, more = {}) {
   return { exit: outcome.kind === "no" ? 1 : 2, result: { lines: lines6 }, why: { code, message: outcome.why }, ...more };
 }
 var asCannot = (c, more = {}) => isLatched(c) ? latchedReply(c, more) : isProposed(c) ? proposedReply(c, more) : cannotJudge2(c.why, more);
-var proposedReply = (c, more = {}) => refuse4(3, "held", c.why, { hint: hint("policy", null), ...more });
+var proposedReply = (c, more = {}) => refuse5(3, "held", c.why, { hint: hint("policy", null), ...more });
 function latchedReply(c, more = {}) {
   const { latch } = c.estop;
   const shown2 = find("estop", null)?.status === "built" ? hint("estop", null) : null;
-  return refuse4(3, "estop-latched", refusalText(latch, localTime(latch.at)), { hint: shown2, ...more });
+  return refuse5(3, "estop-latched", refusalText(latch, localTime(latch.at)), { hint: shown2, ...more });
 }
 
 // src/cli/env.ts
@@ -52962,8 +55243,8 @@ var ENV_RUN = async (call3) => {
   if ("kind" in files) return asCannot(files);
   const env = {};
   for (const [k, v] of Object.entries(call3.env)) if (v !== void 0) env[k] = v;
-  const merged = envRunEnv(env, layersFor(files, { place: "local" }));
-  const end = await (call3.io.runCommand ?? runCommand)(argv, { env: merged.value, cwd: call3.io.cwd });
+  const merged2 = envRunEnv(env, layersFor(files, { place: "local" }));
+  const end = await (call3.io.runCommand ?? runCommand)(argv, { env: merged2.value, cwd: call3.io.cwd });
   if ("error" in end) return cannotJudge2(`${end.error}; nothing ran`);
   return { exit: 0, passthrough: end.code };
 };
@@ -52991,7 +55272,7 @@ var ENV_RENDERERS = {
 import { isAbsolute as isAbsolute8, resolve as resolve5 } from "node:path";
 
 // src/adapters/init-assets.ts
-import { readFileSync as readFileSync26 } from "node:fs";
+import { readFileSync as readFileSync27 } from "node:fs";
 var INIT_ASSET_FILES = {
   launcher: "integrations/launcher/nuf",
   policy: "examples/config/policy.yaml",
@@ -53005,14 +55286,14 @@ var INIT_ASSET_FILES = {
 };
 function embedded() {
   try {
-    return JSON.parse(`{"launcher":"#!/usr/bin/env sh\\n# nuf's launcher: the one file a nuf folder (<project folder>/.nuf/) holds besides its settings. It finds its own folder, with links\\n# resolved, and runs the nuf installed there: node <its folder>/node_modules/@n-uf/nuf/dist/nuf.mjs. No package manager runs and nothing\\n# is fetched; with nuf not installed in the folder it answers 2. Needs node on the search path: without it (a timer's bare search path)\\n# it says so, with the search path it had, and answers 127; an exec that fails all the same ends the shell, which answers 127 itself.\\n# Not 2: that is one of \`breaker check\`'s own answers, and a timer unit counts it as success; 127 is the shell's \\"command not found\\",\\n# no answer of nuf's.\\n# The path is resolved with /bin/realpath, or without it by a walk in the shell (and /usr/bin/readlink), never with whatever\\n# \`realpath\` the search path happens to hold. NUF_LAUNCHER_RESOLVE=shell forces the walk (a test seam).\\n\\nresolve() {\\n  p=$1\\n  if [ \\"\${NUF_LAUNCHER_RESOLVE:-}\\" != shell ] && [ -x /bin/realpath ]; then\\n    /bin/realpath -- \\"$p\\"\\n    return\\n  fi\\n  hops=0\\n  while [ -L \\"$p\\" ]; do\\n    hops=$((hops + 1))\\n    [ \\"$hops\\" -le 40 ] || return 1\\n    link=$(/usr/bin/readlink \\"$p\\") || return 1\\n    case $p in */*) base=\${p%/*} ;; *) base=. ;; esac\\n    case $link in /*) p=$link ;; *) p=$base/$link ;; esac\\n  done\\n  case $p in */*) dir=\${p%/*} ;; *) dir=. ;; esac\\n  dir=$(CDPATH= cd -P -- \\"\${dir:-/}\\" 2>/dev/null && pwd -P) || return 1\\n  printf '%s/%s\\\\n' \\"\${dir%/}\\" \\"\${p##*/}\\"\\n}\\n\\nself=$(resolve \\"$0\\") || {\\n  echo \\"nuf: cannot resolve the path of $0\\" >&2\\n  exit 2\\n}\\nhere=\${self%/*}\\nbundle=$here/node_modules/@n-uf/nuf/dist/nuf.mjs\\nif [ ! -f \\"$bundle\\" ]; then\\n  echo \\"nuf is not installed in $here: install it with the folder's package manager\\" >&2\\n  exit 2\\nfi\\nif ! command -v node >/dev/null 2>&1; then\\n  echo \\"nuf: node is not on the search path (PATH=\${PATH:-})\\" >&2\\n  exit 127\\nfi\\n# the nuf folder a line runs in when it names none: this launcher's own\\nnuf_home=$here\\n# The node flags, by the command's class (memory-council.md, section 8, F4 and F5; the numbers are src/core/heap.ts's, and\\n# test/launcher-heap.test.ts holds this block to the command table and the two launchers to each other):\\n#   --max-semi-space-size=1   every process: the young generation stays small (a short command never needs 16 MB a space)\\n#   --max-old-space-size=256  a follower (\`job follow\`, \`check\`) and every read and question: past it the process dies, and the next follow\\n#                             or sweep takes the job up (every transition is idempotent)\\n#   --max-old-space-size=1024 the stops (\`job cancel\`, \`job stop-all\`, \`job release-all\`, \`estop set\` and its other verbs, \`breaker check\`,\\n#                             \`lab stop\`), every act, and any command this block does not know: they must not die of the guard\\n# The command is read as src/cli/run.ts reads it: the process tag (--nuf-proc <tag>) and \`--folder <dir>\` are taken off first, then\\n# the first word is the noun and the second the verb unless it starts with \`-\`; nothing after \`--\` counts. Only the listed reads and\\n# followers get the small limit.\\nnuf_heap_mb=1024\\nnuf_noun= nuf_verb= nuf_n=0 nuf_skip=0 nuf_exec=0 nuf_write=0 nuf_help=0\\nfor nuf_w in \\"$@\\"; do\\n  if [ \\"$nuf_skip\\" = 1 ]; then nuf_skip=0; continue; fi\\n  case $nuf_w in\\n    --) break ;;\\n    --folder | --nuf-proc) nuf_skip=1 ;;\\n    *)\\n      case $nuf_w in\\n        --exec) nuf_exec=1 ;;\\n        --write | --write=*) nuf_write=1 ;;\\n        -h | --help) nuf_help=1 ;;\\n      esac\\n      nuf_n=$((nuf_n + 1))\\n      if [ \\"$nuf_n\\" = 1 ]; then nuf_noun=$nuf_w; elif [ \\"$nuf_n\\" = 2 ]; then nuf_verb=$nuf_w; fi ;;\\n  esac\\ndone\\ncase $nuf_verb in -*) nuf_verb= ;; esac\\ncase \\"$nuf_noun $nuf_verb\\" in\\n  \\"job follow\\" | \\"job show\\" | \\"job logs\\" | \\"job list\\" | \\"job events\\" | \\"job board\\" | \\"job usage\\" | \\"job bill\\" | \\"job budget\\" | \\"job \\" | \\\\\\n  \\"check \\"* | \\"estop \\" | \\"cap \\" | \\"breaker \\" | \\"breaker timer\\" | \\"breaker relay-files\\" | \\"set list\\" | \\"set show\\" | \\"lab list\\" | \\"lab strays\\" | \\\\\\n  \\"bridge \\"* | \\"workload \\"* | \\"feedback list\\" | \\"eyes list\\" | \\"summary \\"* | \\"shadow \\"* | \\"pool \\"* | \\"policy \\" | \\"guard \\"* | \\"where \\"* | \\\\\\n  \\"env \\"* | \\"spend \\"* | \\"metrics \\"* | \\"procs \\"* | \\"board \\"* | \\"docs \\"* | \\"completion \\"* | \\" \\" | \\"-\\"*)\\n    nuf_heap_mb=256 ;;\\nesac\\n# Only guard merge --exec and breaker relay-files --write enable their subcommand-specific mutating modes (never with -h/--help).\\nnuf_guard_exec=0\\nnuf_relay_write=0\\nif [ \\"$nuf_help\\" = 0 ]; then\\n  [ \\"$nuf_noun $nuf_verb\\" = \\"guard merge\\" ] && [ \\"$nuf_exec\\" = 1 ] && nuf_guard_exec=1\\n  [ \\"$nuf_noun $nuf_verb\\" = \\"breaker relay-files\\" ] && [ \\"$nuf_write\\" = 1 ] && nuf_relay_write=1\\nfi\\n# Explicit launcher role tag (decoupled from nuf_heap_mb=256): pure reads/questions and -h/--help tag :read; job follow tags :follower;\\n# check, env, guard merge --exec, breaker relay-files --write and all acts/follow-ups tag :command.\\nnuf_role=command\\nif [ \\"$nuf_help\\" = 1 ]; then\\n  nuf_role=read\\nelse\\n  case \\"$nuf_noun $nuf_verb\\" in\\n    \\"job follow\\") nuf_role=follower ;;\\n    \\"job show\\" | \\"job logs\\" | \\"job list\\" | \\"job events\\" | \\"job board\\" | \\"job usage\\" | \\"job bill\\" | \\"job budget\\" | \\"job \\" | \\\\\\n    \\"estop \\" | \\"cap \\" | \\"breaker \\" | \\"breaker timer\\" | \\\\\\n    \\"summary \\"* | \\"pool \\"* | \\"policy \\" | \\"guard \\" | \\"guard list\\" | \\"where \\"* | \\\\\\n    \\"spend \\"* | \\"metrics \\"* | \\"procs \\"* | \\"board \\"* | \\"docs \\"* | \\"completion \\"* | \\" \\" | \\"-\\"*)\\n      nuf_role=read ;;\\n    \\"breaker relay-files\\")\\n      [ \\"$nuf_relay_write\\" = 0 ] && nuf_role=read ;;\\n    \\"guard merge\\")\\n      [ \\"$nuf_guard_exec\\" = 0 ] && nuf_role=read ;;\\n  esac\\nfi\\n# The process tag (src/core/proc-tag.ts; memory-council.md, card review stage 3, change 9): every line this launcher runs carries\\n# \\"--nuf-proc <folder id>:<role>\\" first in its arguments, and NUF_PROC=<the same> in its environment, so nuf finds its own processes by\\n# their arguments alone (src/adapters/proc-tag.ts, ownProcs). A line that already carries one (a waiter started as\\n# \\"<launcher> --nuf-proc <id>:waiter ...\\") keeps it; any other is a \\"command\\". The folder is the one --folder names, else this launcher's\\n# own; its id is one line of 16 hex digits in <folder>/state/folder-id, read with the shell's own read, and made here (from /dev/urandom,\\n# linked into place, so of two makers one wins) when the folder has a state/ and no id yet, by a line outside the reads above (the\\n# small heap limit): a read writes nothing, and before any other line has run in the folder it runs untagged. A folder with no state/\\n# has run nothing, and its line runs untagged.\\nnuf_dir=$nuf_home nuf_tag= nuf_take=\\nfor nuf_w in \\"$@\\"; do\\n  if [ \\"$nuf_take\\" = folder ]; then nuf_dir=$nuf_w; nuf_take=; continue; fi\\n  if [ \\"$nuf_take\\" = tag ]; then nuf_tag=$nuf_w; nuf_take=; continue; fi\\n  case $nuf_w in\\n    --) break ;;\\n    --folder) nuf_take=folder ;;\\n    --nuf-proc) nuf_take=tag ;;\\n  esac\\ndone\\n# nuf_folder_id <state folder> <make or read>: sets nuf_fid to the folder's id, made when it has none and the second word is make;\\n# empty when it has no state/, none was made, or it cannot be read\\nnuf_folder_id() {\\n  nuf_fid=\\n  [ -d \\"$1\\" ] || return 0\\n  if [ \\"$2\\" = make ] && [ ! -f \\"$1/folder-id\\" ]; then\\n    nuf_new=$(od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \\\\n') || nuf_new=\\n    if [ \\"\${#nuf_new}\\" = 16 ] && (umask 022 && printf '%s\\\\n' \\"$nuf_new\\" >\\"$1/.folder-id.$$.tmp\\") 2>/dev/null; then\\n      ln \\"$1/.folder-id.$$.tmp\\" \\"$1/folder-id\\" 2>/dev/null || :\\n      rm -f \\"$1/.folder-id.$$.tmp\\"\\n    fi\\n  fi\\n  if [ -r \\"$1/folder-id\\" ]; then IFS= read -r nuf_fid <\\"$1/folder-id\\" || :; fi\\n  case $nuf_fid in *[!0-9a-f]*) nuf_fid= ;; esac\\n  [ \\"\${#nuf_fid}\\" = 16 ] || nuf_fid=\\n}\\nif [ -n \\"$nuf_tag\\" ]; then\\n  export NUF_PROC=\\"$nuf_tag\\"\\nelif [ -n \\"$nuf_dir\\" ]; then\\n  nuf_make=make\\n  [ \\"$nuf_heap_mb\\" = 256 ] && [ \\"$nuf_guard_exec\\" = 0 ] && nuf_make=read\\n  [ \\"$nuf_help\\" = 1 ] && nuf_make=read\\n  nuf_folder_id \\"$nuf_dir/state\\" \\"$nuf_make\\"\\n  if [ -n \\"$nuf_fid\\" ]; then\\n    export NUF_PROC=\\"$nuf_fid:$nuf_role\\"\\n    set -- --nuf-proc \\"$NUF_PROC\\" \\"$@\\"\\n  fi\\nfi\\n# The runtime slot (memory-council.md: card review stage 3, changes 3 and 8; follow-up 4, rules 1 and 2): at most poll_slots runtime\\n# processes (Node processes) of nuf's at a time, 1 to 8, default 1, shared by rounds, looks (follow --once) and commands. A stop never\\n# takes one. The shell takes the slot and then runs node with exec, which keeps its pid and start time, so the holder named is the Node\\n# process. Part A runs every command through it; this block gives the primitive:\\n#   nuf_slot_class <role> <the line>: sets nuf_class to \\"none\\" for a stop, \\"yield\\" for a round (role round) or a look, else \\"command\\".\\n#   nuf_slot_take <slots folder> <count> <class> <limit seconds>: \\"none\\" takes nothing and answers 3 at once. \\"yield\\" gives way to a\\n#     waiting command: it answers 1 when one waits, looked at before it takes a slot and again after (then giving it back). \\"command\\"\\n#     tries, and while every slot is held marks itself waiting (<slots folder>/waiting/<pid>, an owner line) and tries again each nap,\\n#     for at most the earliest holder's time left (a newborn's: 11 s), at whose end that holder counts as gone and is taken back. The\\n#     answer: 0 with nuf_slot naming the slot held (<slots folder>/<n>), 1 busy, 2 unusable.\\n#   nuf_claim <dir> <limit seconds>: one slot. An atomic \\"mkdir <dir>\\" holds <dir>, and its owner file <dir>/owner names the holder,\\n#     one line \\"<pid> <until> <start time>\\", made under a temporary name and linked into place (a link never replaces a file, so a folder\\n#     has one owner at a time). <until> is the holder's deadline as its own age (ps etime, the seconds since it started): its age at the\\n#     claim plus the limit, so any shell judges it with the same one ps call and no shared clock. A held folder is taken back, in place,\\n#     by making the taker its owner, and only:\\n#   - when its owner is gone: the pid is no process of this user's (kill -0), ps gives it another start time, or its age is past its\\n#     <until> (ps did not answer: cannot tell, counted as alive). The owner file is moved aside first, so of two takers one moves it,\\n#     and the taker that did checks it moved the owner it judged (else it puts it back);\\n#   - or when it has no readable owner and is older than 10 s (the newborn rule): its creator may be between its mkdir and its owner\\n#     file. The age is what this shell saw on its own clock (nuf_c_clock: the seconds counter SECONDS, else its own age from ps), from a\\n#     mark it left in that folder (so a folder made again since is a new one): a lower bound of the true age. An owner file that turns\\n#     up meanwhile is its creator's and is left alone.\\n# Start times are ps's lstart in UTC (TZ=UTC on the call: lstart is local time, and two claimers in different zones would each read\\n# the other's start as another), compared to the second, give or take one (a process table that works out start times from the uptime\\n# can say one second more or less from one look to the next): a reused pid that started within a second of the owner counts as the\\n# owner, which holds the folder longer and never gives it to two. Portable shell: no stat, no date, no system named. POSIX has no\\n# sleeping builtin: a nap is the shell's own read -t on a fifo it holds open (made once), one second, a fifth in bash 4 or later; a\\n# shell without read -t (dash) runs sleep 1.\\n# nuf_claim answers 0 when this shell ($$) now holds <dir>; 1 when another holder (alive, cannot tell, or a newborn) has it, with\\n# nuf_c_left its time left at most; 2 when it cannot be used (no parent folder, not writable, no start time of its own, no limit).\\n# nuf_unclaim <dir> gives back a claim this shell holds.\\nnuf_start_of() {\\n  nuf_c_seen= nuf_c_age=\\n  kill -0 \\"$1\\" 2>/dev/null || return 0\\n  if nuf_c_out=$(LC_ALL=C TZ=UTC ps -o etime= -o lstart= -p \\"$1\\" 2>&1); then\\n    set -f\\n    set -- $nuf_c_out\\n    set +f\\n    [ \\"$#\\" -ge 2 ] && nuf_c_etime \\"$1\\" || return 2\\n    nuf_c_age=$nuf_c_v\\n    shift\\n    nuf_c_seen=$*\\n    return 0\\n  fi\\n  [ -z \\"$nuf_c_out\\" ] && return 0\\n  return 2\\n}\\n# nuf_c_etime <[[dd-]hh:]mm:ss>: sets nuf_c_v to its seconds\\nnuf_c_etime() {\\n  nuf_c_d=0 nuf_c_t=$1\\n  case $nuf_c_t in *-*) nuf_c_d=\${nuf_c_t%%-*} nuf_c_t=\${nuf_c_t#*-} ;; esac\\n  case $nuf_c_d in \\"\\" | *[!0-9]*) return 1 ;; esac\\n  while :; do case $nuf_c_d in 0?*) nuf_c_d=\${nuf_c_d#0} ;; *) break ;; esac; done\\n  case $nuf_c_t in *:*:*) ;; *:*) nuf_c_t=0:$nuf_c_t ;; *) return 1 ;; esac\\n  nuf_c_secs \\"$nuf_c_t\\" || return 1\\n  nuf_c_v=$((nuf_c_d * 86400 + nuf_c_v))\\n}\\n# nuf_c_clock: sets nuf_c_now to this shell's seconds, empty when it has no clock\\nnuf_c_clock() {\\n  nuf_c_now=\${SECONDS:-}\\n  case $nuf_c_now in\\n    \\"\\" | *[!0-9]*) nuf_c_now= ; nuf_start_of \\"$$\\" && nuf_c_now=$nuf_c_age ;;\\n  esac\\n}\\nnuf_same_start() {\\n  [ \\"$1\\" = \\"$2\\" ] && return 0\\n  set -f\\n  set -- $1 $2\\n  set +f\\n  [ \\"$#\\" = 10 ] || return 1\\n  nuf_c_secs \\"$4\\" && nuf_c_a=$nuf_c_v && nuf_c_secs \\"$9\\" && nuf_c_b=$nuf_c_v || return 1\\n  if [ \\"$1 $2 $3 $5\\" != \\"$6 $7 $8 \${10}\\" ]; then\\n    # the next day, one second apart across midnight\\n    [ \\"$nuf_c_a $nuf_c_b\\" = \\"86399 0\\" ] || [ \\"$nuf_c_a $nuf_c_b\\" = \\"0 86399\\" ]\\n    return\\n  fi\\n  [ $((nuf_c_a - nuf_c_b)) -le 1 ] && [ $((nuf_c_b - nuf_c_a)) -le 1 ]\\n}\\nnuf_c_secs() {\\n  case $1 in *[!0-9:]* | \\"\\" | *:*:*:*) return 1 ;; *:*:*) ;; *) return 1 ;; esac\\n  nuf_c_h=\${1%%:*} nuf_c_r=\${1#*:}\\n  nuf_c_m=\${nuf_c_r%%:*} nuf_c_s=\${nuf_c_r#*:}\\n  nuf_c_h=\${nuf_c_h#0} nuf_c_m=\${nuf_c_m#0} nuf_c_s=\${nuf_c_s#0}\\n  nuf_c_v=$(( \${nuf_c_h:-0} * 3600 + \${nuf_c_m:-0} * 60 + \${nuf_c_s:-0} ))\\n}\\n# nuf_c_owner <file>: reads an owner line into nuf_c_pid, nuf_c_until and nuf_c_start (nuf_c_line: the text read, or empty)\\nnuf_c_owner() {\\n  nuf_c_pid= nuf_c_until= nuf_c_start= nuf_c_line=\\n  [ -r \\"$1\\" ] || return 1\\n  IFS= read -r nuf_c_line <\\"$1\\" || [ -n \\"$nuf_c_line\\" ] || return 1\\n  nuf_c_pid=\${nuf_c_line%% *} nuf_c_r=\${nuf_c_line#* }\\n  nuf_c_until=\${nuf_c_r%% *} nuf_c_start=\${nuf_c_r#* }\\n  case $nuf_c_pid$nuf_c_until in *[!0-9]*) nuf_c_pid= ; return 1 ;; esac\\n  [ -n \\"$nuf_c_pid\\" ] && [ -n \\"$nuf_c_until\\" ] && [ -n \\"$nuf_c_start\\" ] && [ \\"$nuf_c_start\\" != \\"$nuf_c_r\\" ] || { nuf_c_pid=; return 1; }\\n}\\n# nuf_c_holds <pid> <until> <start>: 0 while that owner counts (alive and within its deadline, or cannot tell), with nuf_c_left its time\\n# left at most; 1 when it is gone\\nnuf_c_holds() {\\n  nuf_c_left=$2\\n  nuf_start_of \\"$1\\" || return 0\\n  [ -n \\"$nuf_c_seen\\" ] && nuf_same_start \\"$nuf_c_seen\\" \\"$3\\" || return 1\\n  [ \\"$nuf_c_age\\" -le \\"$2\\" ] || return 1\\n  nuf_c_left=$(($2 - nuf_c_age))\\n}\\nnuf_c_install() {\\n  (umask 077 && printf '%s %s %s\\\\n' \\"$$\\" \\"$nuf_c_due\\" \\"$nuf_c_self\\" >\\"$1/.mine.$$\\") 2>/dev/null || return 2\\n  if ln \\"$1/.mine.$$\\" \\"$1/owner\\" 2>/dev/null; then\\n    rm -f \\"$1/.mine.$$\\" \\"$1/.seen.$$\\"\\n    return 0\\n  fi\\n  rm -f \\"$1/.mine.$$\\"\\n  return 1\\n}\\n# nuf_c_swap <dir>: moves the owner file aside (of two takers, one does) and checks it is the one judged (nuf_c_judged), else puts it back\\nnuf_c_swap() {\\n  mv \\"$1/owner\\" \\"$1/.gone.$$\\" 2>/dev/null || return 1\\n  nuf_c_line=\\n  IFS= read -r nuf_c_line <\\"$1/.gone.$$\\" || :\\n  if [ \\"$nuf_c_line\\" != \\"$nuf_c_judged\\" ]; then\\n    ln \\"$1/.gone.$$\\" \\"$1/owner\\" 2>/dev/null || :\\n    rm -f \\"$1/.gone.$$\\"\\n    return 1\\n  fi\\n  rm -f \\"$1/.gone.$$\\"\\n}\\nnuf_claim() {\\n  nuf_c_left=0\\n  case \${2:-} in \\"\\" | *[!0-9]*) return 2 ;; esac\\n  nuf_start_of \\"$$\\" || return 2\\n  nuf_c_self=$nuf_c_seen\\n  [ -n \\"$nuf_c_self\\" ] || return 2\\n  nuf_c_due=$((nuf_c_age + $2))\\n  if mkdir \\"$1\\" 2>/dev/null; then\\n    nuf_c_install \\"$1\\"\\n    return\\n  fi\\n  [ -d \\"$1\\" ] || return 2\\n  nuf_c_had=\\n  [ -e \\"$1/owner\\" ] && nuf_c_had=1\\n  if nuf_c_owner \\"$1/owner\\"; then\\n    nuf_c_judged=$nuf_c_line\\n    [ \\"$nuf_c_pid\\" = \\"$$\\" ] && nuf_same_start \\"$nuf_c_start\\" \\"$nuf_c_self\\" && return 0\\n    nuf_c_holds \\"$nuf_c_pid\\" \\"$nuf_c_until\\" \\"$nuf_c_start\\" && return 1\\n    # gone: become the owner in its place\\n    nuf_c_swap \\"$1\\" || return 1\\n    nuf_c_install \\"$1\\"\\n    return\\n  fi\\n  nuf_c_judged=$nuf_c_line\\n  # no readable owner: a newborn until this shell has seen it so for more than 10 s, from its own mark in this very folder\\n  nuf_c_left=11\\n  nuf_c_clock\\n  [ -n \\"$nuf_c_now\\" ] || return 1\\n  if [ ! -f \\"$1/.seen.$$\\" ]; then\\n    : >\\"$1/.seen.$$\\" 2>/dev/null || return 1\\n    nuf_c_mark \\"$1\\" \\"$nuf_c_now\\"\\n    return 1\\n  fi\\n  nuf_c_since \\"$1\\"\\n  [ -n \\"$nuf_c_at\\" ] && [ $((nuf_c_now - nuf_c_at)) -gt 10 ] || {\\n    [ -n \\"$nuf_c_at\\" ] || nuf_c_mark \\"$1\\" \\"$nuf_c_now\\"\\n    [ -z \\"$nuf_c_at\\" ] || nuf_c_left=$((11 - nuf_c_now + nuf_c_at))\\n    return 1\\n  }\\n  if [ -n \\"$nuf_c_had\\" ]; then\\n    # an owner file that could not be read as one: moved aside by one taker, then replaced\\n    nuf_c_swap \\"$1\\" || return 1\\n  elif [ -e \\"$1/owner\\" ]; then\\n    # its creator wrote it since the look\\n    return 1\\n  fi\\n  nuf_c_install \\"$1\\"\\n}\\n# the first sight of each ownerless folder, one \\"<seconds> <dir>\\" line each, in this shell's memory\\nnuf_c_marks=\\nnuf_c_mark() {\\n  nuf_c_marks=\\"$nuf_c_marks$2 $1\\n\\"\\n}\\nnuf_c_since() {\\n  nuf_c_at=\\n  nuf_c_ifs=$IFS\\n  IFS='\\n'\\n  set -f\\n  for nuf_c_l in $nuf_c_marks; do\\n    [ \\"\${nuf_c_l#* }\\" = \\"$1\\" ] && nuf_c_at=\${nuf_c_l%% *}\\n  done\\n  set +f\\n  IFS=$nuf_c_ifs\\n}\\n# nuf_slot_class <role> <the line>: the line read as the node-flags block reads it (the tag and --folder taken off, the first word the\\n# noun, the second the verb unless it starts with -, nothing after --); a look is \\"job follow\\" with --once\\nnuf_slot_class() {\\n  nuf_class=command\\n  if [ \\"$1\\" = round ]; then nuf_class=yield; return 0; fi\\n  shift\\n  nuf_s_noun= nuf_s_verb= nuf_s_once= nuf_s_skip= nuf_s_w=0\\n  for nuf_s_a in \\"$@\\"; do\\n    if [ -n \\"$nuf_s_skip\\" ]; then nuf_s_skip=; continue; fi\\n    case $nuf_s_a in\\n      --) break ;;\\n      --folder | --nuf-proc) nuf_s_skip=1 ;;\\n      --once) nuf_s_once=1 ;;\\n      *)\\n        nuf_s_w=$((nuf_s_w + 1))\\n        if [ \\"$nuf_s_w\\" = 1 ]; then nuf_s_noun=$nuf_s_a; elif [ \\"$nuf_s_w\\" = 2 ]; then nuf_s_verb=$nuf_s_a; fi ;;\\n    esac\\n  done\\n  case $nuf_s_verb in -*) nuf_s_verb= ;; esac\\n  case \\"$nuf_s_noun $nuf_s_verb\\" in\\n    \\"job cancel\\" | \\"job stop-all\\" | \\"job release-all\\" | \\"estop \\"?* | \\"breaker check\\" | \\"lab stop\\") nuf_class=none ;;\\n    \\"job follow\\") if [ -n \\"$nuf_s_once\\" ]; then nuf_class=yield; fi ;;\\n  esac\\n}\\nnuf_slot_take() {\\n  nuf_slot=\\n  [ \\"$3\\" = none ] && return 3\\n  nuf_s_n=$2\\n  case $nuf_s_n in [1-8]) ;; *) nuf_s_n=1 ;; esac\\n  mkdir \\"$1\\" 2>/dev/null || [ -d \\"$1\\" ] || return 2\\n  if [ \\"$3\\" = yield ]; then\\n    nuf_s_waiting \\"$1\\" && return 1\\n    nuf_s_try \\"$1\\" \\"$4\\" || return\\n    if nuf_s_waiting \\"$1\\"; then\\n      # a command began waiting while this took the slot: it is the command's\\n      nuf_unclaim \\"$nuf_slot\\" || :\\n      nuf_slot=\\n      return 1\\n    fi\\n    return 0\\n  fi\\n  nuf_s_rc=0\\n  nuf_s_try \\"$1\\" \\"$4\\" || nuf_s_rc=$?\\n  [ \\"$nuf_s_rc\\" = 1 ] || return \\"$nuf_s_rc\\"\\n  # every slot held: wait, marked, for at most the earliest holder's time left (its age reads in whole seconds: one more, and one nap)\\n  nuf_s_cap=$((nuf_s_left + 2))\\n  nuf_c_clock\\n  [ -n \\"$nuf_c_now\\" ] || return 1\\n  nuf_s_t0=$nuf_c_now\\n  mkdir \\"$1/waiting\\" 2>/dev/null || :\\n  if nuf_start_of \\"$$\\" && [ -n \\"$nuf_c_seen\\" ] &&\\n    (umask 077 && printf '%s %s %s\\\\n' \\"$$\\" \\"$((nuf_c_age + nuf_s_cap))\\" \\"$nuf_c_seen\\" >\\"$1/waiting/.$$.tmp\\") 2>/dev/null; then\\n    mv \\"$1/waiting/.$$.tmp\\" \\"$1/waiting/$$\\" 2>/dev/null || :\\n  fi\\n  nuf_c_nap_open \\"$1\\"\\n  while :; do\\n    nuf_c_nap\\n    nuf_s_rc=0\\n    nuf_s_try \\"$1\\" \\"$4\\" || nuf_s_rc=$?\\n    [ \\"$nuf_s_rc\\" = 1 ] || break\\n    nuf_c_clock\\n    [ -n \\"$nuf_c_now\\" ] && [ $((nuf_c_now - nuf_s_t0)) -le \\"$nuf_s_cap\\" ] || break\\n  done\\n  nuf_c_nap_close\\n  rm -f \\"$1/waiting/$$\\"\\n  return \\"$nuf_s_rc\\"\\n}\\n# nuf_s_try <slots folder> <limit>: one claim of each slot in turn; nuf_s_left, the least time left of the holders found\\nnuf_s_try() {\\n  nuf_s_i=1 nuf_s_left= nuf_s_busy=\\n  while [ \\"$nuf_s_i\\" -le \\"$nuf_s_n\\" ]; do\\n    nuf_s_r=0\\n    nuf_claim \\"$1/$nuf_s_i\\" \\"$2\\" || nuf_s_r=$?\\n    if [ \\"$nuf_s_r\\" = 0 ]; then nuf_slot=$1/$nuf_s_i; return 0; fi\\n    if [ \\"$nuf_s_r\\" = 1 ]; then\\n      nuf_s_busy=1\\n      if [ -z \\"$nuf_s_left\\" ] || [ \\"$nuf_c_left\\" -lt \\"$nuf_s_left\\" ]; then nuf_s_left=$nuf_c_left; fi\\n    fi\\n    nuf_s_i=$((nuf_s_i + 1))\\n  done\\n  [ -n \\"$nuf_s_busy\\" ] && return 1\\n  return 2\\n}\\n# nuf_s_waiting <slots folder>: 0 when another command waits (its mark names a live process within its deadline)\\nnuf_s_waiting() {\\n  for nuf_s_f in \\"$1\\"/waiting/*; do\\n    [ -f \\"$nuf_s_f\\" ] || continue\\n    nuf_c_owner \\"$nuf_s_f\\" || continue\\n    [ \\"$nuf_c_pid\\" = \\"$$\\" ] && continue\\n    nuf_c_holds \\"$nuf_c_pid\\" \\"$nuf_c_until\\" \\"$nuf_c_start\\" && return 0\\n  done\\n  return 1\\n}\\nnuf_c_nap_open() {\\n  nuf_c_napfd=\\n  [ -n \\"\${BASH_VERSION:-}\${ZSH_VERSION:-}\${KSH_VERSION:-}\\" ] || return 0\\n  mkfifo \\"$1/.nap.$$\\" 2>/dev/null || return 0\\n  exec 8<>\\"$1/.nap.$$\\"\\n  nuf_c_napfd=8\\n  rm -f \\"$1/.nap.$$\\"\\n}\\nnuf_c_nap() {\\n  if [ -n \\"$nuf_c_napfd\\" ]; then\\n    case \${BASH_VERSION:-} in\\n      [4-9]* | [1-9][0-9]*) read -r -t 0.2 nuf_c_x <&8 || : ;;\\n      *) read -r -t 1 nuf_c_x <&8 || : ;;\\n    esac\\n    return 0\\n  fi\\n  sleep 1 2>/dev/null || :\\n}\\nnuf_c_nap_close() {\\n  if [ -n \\"$nuf_c_napfd\\" ]; then exec 8<&-; fi\\n  nuf_c_napfd=\\n}\\nnuf_unclaim() {\\n  nuf_start_of \\"$$\\" || return 2\\n  nuf_c_owner \\"$1/owner\\" || return 1\\n  [ \\"$nuf_c_pid\\" = \\"$$\\" ] && nuf_same_start \\"$nuf_c_start\\" \\"$nuf_c_seen\\" || return 1\\n  rm -rf \\"$1\\"\\n}\\n# The host's messaging socket and token go nowhere (memory-council.md, Follow-up 3, test 30): not into node, and so not into any process\\n# nuf starts. The bundle drops the whole CLAUDE_CODE_MESSAGING_ prefix again at every spawn (src/core/host-env.ts).\\nunset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN\\nexec node --max-semi-space-size=1 \\"--max-old-space-size=$nuf_heap_mb\\" \\"$bundle\\" \\"$@\\"\\n","policy":"# Policy of a made-up setup (examples/): the board's numbers and the providers and pools with their caps.\\n# Schemas: policy.schema.json for the file, pools.schema.json for its pools section. Strict YAML 1.2: no anchors,\\n# aliases, merge keys or tags. A comment changes nothing nuf reads, so Policy's hash stays the same.\\nversion: 1\\nas_of: examples/, 2026-11-29\\n\\nboard:\\n  stale_min:\\n    value: 30\\n    unit: minutes\\n    source: the made-up setup's choice\\n    note: a queued change with no event for longer than this is listed as unmoved\\n  coding_tail_min:\\n    value: 120\\n    unit: minutes\\n    source: the made-up setup's choice\\n    note: the section heading is the fixed text 'Coding over 2 h', whatever this value is\\n  park_stale_hours:\\n    value: 24\\n    unit: hours\\n    source: the made-up setup's choice\\n    note: a park open this long gets the hint to end it\\n  title_width_sections:\\n    value: 40\\n    unit: code points\\n    source: the board's text\\n  title_width_table:\\n    value: 36\\n    unit: code points\\n    source: the board's text\\n  live_width:\\n    value: 30\\n    unit: code points\\n    source: the board's text\\n  waits_width:\\n    value: 36\\n    unit: code points\\n    source: the board's text\\n  finished_states:\\n    value: [done, dropped]\\n    source: hidden without --all\\n  waiting_states:\\n    value: [ready, coded, guarded]\\n    source: queued for someone's hands, so they can be unmoved\\n  state_order:\\n    value: [building, coded, guarded, blocked, designing, ready, live, swept, on-develop, done, dropped]\\n    source: the board sorts the rows by it, then by the id's number\\n\\n# The guard classes: which checks a change of each class needs before its guard is enough. A list of\\n# names is a choice: any one of them meets the need.\\nguard:\\n  as_of: \\"examples/: the guard classes of the made-up setup\\"\\n  check_names: [types, lint, unit, cases, property, compare]\\n  classes:\\n    leaf:\\n      needs: [[types], [lint]]\\n      source: the made-up setup's rule for this class\\n    behaviour:\\n      needs: [[types], [lint], [unit], [cases, property]]\\n      source: the made-up setup's rule for this class\\n    contract:\\n      needs: [[types], [lint], [unit], [property]]\\n      refactor_adds: [[compare]]\\n      source: the made-up setup's rule for this class\\n\\n# No remote pool: this machine's jobs all run locally by default. The example below uses the v2 4-layer\\n# shape (billing_systems, channels, pools): one made-up metered billing system (acme-paid, off) and empty\\n# channel and pool lists. A channel with no relay stages nothing, so the repository's private code never leaves\\n# the local machine through it. nuf init writes empty lists.\\npools:\\n  as_of: 2026-11-29\\n  warn_at: [0.5, 0.8]\\n  billing_systems:\\n    - id: acme-paid\\n      vendor: acme-cloud\\n      account_ref: acme-cloud/acme\\n      billing_mode: metered\\n      owner: acme\\n      on: false\\n      # What vendor hard limit backs the billing system: the operator's statement of the vendor's terms, as the plan's price is (nuf cannot check\\n      # it): text of at most 120 characters on one line, or the word none. Required of a billing system's entry when a Policy is\\n      # adopted: nuf policy change refuses a new one that leaves it out, and an adopted file that predates the field reads as unstated\\n      # (read as none), with a warning. none is legal, and is shown on every nuf breaker read as guarded by nuf alone, and only while\\n      # this machine's power stays on.\\n      vendor_limit: none\\n  channels: []\\n  # Example v2 billing system, channel, and pool (commented out):\\n  # - billing_systems owns each account's vendor, account_ref, billing_mode, cap_usd_month, and vendor's limit;\\n  # - channels owns each driver's mode, channel's clearance ceiling, and relay's staging parameters;\\n  # - pools owns each pool's billing_system, channel, machine size, pool's clearance (at or below its channel's), and billing step's unit.\\n  #   billing_systems:\\n  #     - id: sandbox-account\\n  #       vendor: sandbox-cloud\\n  #       account_ref: sandbox-cloud/main\\n  #       billing_mode: metered\\n  #       cap_usd_month: 10\\n  #       vendor_limit: \\"prepaid plan, top-up off\\"\\n  #       on: true\\n  #   channels:\\n  #     - id: sandbox-open\\n  #       driver: boat\\n  #       mode: sandbox\\n  #       clearance: public\\n  #       parameters:\\n  #         environment: nuf-open\\n  #         secrets: [boat-api-key, boat-stop-key]\\n  #         stop_key: boat-stop-key\\n  # with, in secret_store's references, boat-api-key's item BOAT_API_KEY and boat-stop-key's item BOAT_STOP_KEY.\\n  #   pools:\\n  #     - id: sandbox-account-sandbox-small\\n  #       billing_system: sandbox-account\\n  #       channel: sandbox-open\\n  #       usd_per_min: 0.0006\\n  #       cpus: 4\\n  #       image: ubuntu-24.04-x64\\n  #       platform: ubuntu-x64\\n  #       caps: [outbound]\\n  #       max_limit_min: 30\\n  #       billing_step: 1s\\n  #       on: true\\n  #       parameters: { type: default }\\n  pools: []\\n\\n# The remote owners code may be pushed to, keyed host/owner, each with the names of its production branches (nothing merges\\n# into one; an empty list ships from its base branch). An owner not listed is not allowed. Every key is written as the one key\\n# form writes it: the host in lower case, owner and name as written. nuf init lists none. Optional, as are placement and jobs:\\n# a section or a key left out is its default.\\nrepositories:\\n  owners:\\n    host.example/acme: { production_branches: [main] }\\n    host.example/tools: { production_branches: [] }\\n  merge_guard_waived: [host.example/acme/docs]\\n\\n# The priority classes, highest first; the most jobs one caller may have placed or running; the quantile of the run history\\n# the estimate reads; how long a meter reading is reused. A duration is an integer and s, m or h.\\nplacement:\\n  classes: [interactive, bulk]\\n  per_caller: 10\\n  history_quantile: 0.75\\n  meter_max_age: 60s\\n\\n# The limits of a job's states (the margin is the one margin: a run's vendor-side limit is its type's limit plus it), the\\n# job types a request may name, and the most reruns of one content key. Every cap is hard. A remote type may also ask for a\\n# lease (lease: 10m, a duration above 0): it is then placed only on a pool whose driver can hold a lease. Today no installed driver\\n# can, so such a type finds no pool; renewing a lease and cutting a run whose lease lapsed come with the first driver that holds one.\\n# Left out, the default: none, and no lease ever ends the type's runs.\\njobs:\\n  limits:\\n    queued: 24h\\n    launch: 10m\\n    margin: 5m\\n    clean_up: 1h\\n    attempts: 3\\n    extra_fetches: 1\\n  types:\\n    quick:\\n      kind: execution\\n      class: interactive\\n      place: local\\n      limit: 15m\\n    full:\\n      kind: execution\\n      class: bulk\\n      place: remote\\n      limit: 45m\\n      machines: 1\\n      image: base-24.04-x64\\n      requires: { cpus: 4, caps: [outbound] }\\n  reruns: 1\\n\\n# The spend breaker: every is how often the check (nuf breaker check) is expected to run, a duration in whole minutes from 1m to\\n# 24h: nuf installs no timer, nuf breaker timer prints the platform's entry made from it, and the breaker is late after no check\\n# for twice it. notify names who each recorded crossing goes to, once, from a closed list (desktop: a desktop notification, where the\\n# platform file gives one), never a command; none named: the status line alone. Optional: left out, every is 5m and notify is empty.\\nbreaker:\\n  every: 5m\\n  notify: [desktop]\\n\\n# The caps' calendar: the one fixed UTC offset a cap's day and month, job bill's days and every per-day grouping of a read are\\n# counted at, \\"+HH:MM\\" or \\"-HH:MM\\", from -12:00 to +14:00 in whole quarter hours. An offset, never a zone name. Optional: left\\n# out, it is the default below, the UTC calendar.\\n# calendar:\\n#   offset: \\"+00:00\\"\\n","machine":"# The machine settings of a made-up setup (examples/), the shared layer: the defaults every machine of the project folder starts\\n# from. Two layers go over it, the last winning each key it gives: the \`platforms:\` section below for this machine's platform, then\\n# config/local/machine.yaml (this machine only, not shared). Schemas: machine.schema.json (memory and cores) and machine-b.schema.json\\n# (the tools and places the jobs use). A path is absolute, starts with ~/, or is relative: then it is taken from the project folder.\\nversion: 1\\nas_of: 2026-11-29\\n\\nmodel:\\n  value: Example Machine\\n  source: made up\\nmemory_bytes:\\n  value: 17179869184\\n  source: made up (16 GiB)\\ncores_logical:\\n  value: 8\\n  source: made up\\ncores_physical:\\n  value: 8\\n  source: made up\\n\\n# The helper programs are optional, each with a built-in default: with no heavy_path nuf takes a slot itself (a lock per\\n# slot under the nuf folder's state/, \`slots\` of them); with no hk_path nothing is held and nuf cleans its frozen trees itself;\\n# with no lab_script_path a workload that needs a job lab, and a builder lab, cannot be judged.\\nheavy_path:\\n  value: ~/bin/heavy.sh\\n  source: the slot manager of the made-up setup\\nlab_script_path:\\n  value: ~/bin/lab-server.sh\\n  source: the script that starts a lab\\nhk_path:\\n  value: ~/bin/hk.py\\n  source: the hygiene tool; \`hk.py hold <path> <why>\` protects a worktree from its clean\\nslots:\\n  value: 1\\n  source: the default; read only when no heavy_path is named\\nmemory_floor_mb:\\n  value: 2048\\n  source: the default; the free memory a job and a job lab each want before they start\\nold_tool_path:\\n  value: ~/bin/fastlane.py\\n  source: the old tool\\nfrozen_root:\\n  value: /srv/nuf-frozen\\n  source: one tree per repo per slot, <root>/<slot>/<repo>\\njobs_desk_session:\\n  value: null\\n  source: no jobs desk in this setup\\njob_lab_ports:\\n  value: [4300, 4400]\\n  source: clear of every builder range in apps.json\\njob_env:\\n  value: [GITHUB_TOKEN]\\n  source: a name only; the value comes from the requester's environment\\nheavy_history_path:\\n  value: ~/bin/heavy/history.log\\n  source: the slot manager's history file\\ntrain_branch_prefix:\\n  value: fl/train-\\n  source: what a train's branch starts with\\n\\n# Per platform: a key here replaces the same key above, on that platform only. The sections are named as nuf's platform file\\n# names them; any other name is refused.\\nplatforms:\\n  macos:\\n    model:\\n      value: Example Laptop 1\\n      source: made up\\n  linux:\\n    model:\\n      value: Example Server 1\\n      source: made up\\n","env":"# The job environment's shared layer (schemas/env.schema.json): names to literal strings, in Git, so no secret. Every job's steps,\\n# and \`nuf env run\`, get these on top of the names machine settings pass through; config/local/env.yaml (this machine only, chmod\\n# 600) wins over them, the step's own env over both. Nothing is expanded: a \`$\` is a \`$\`. A \`platforms:\` section may hold per-platform\\n# values, each section named as \`nuf env\` names this machine's. These names are part of a job's identity: changing one starts fresh runs.\\nEXAMPLE_SETTING: \\"on\\"\\n","localMachine":"# The machine settings of a made-up setup (examples/), the local layer: this machine only, kept out of Git with the rest of\\n# config/local/. A key here replaces the same key of config/machine.yaml and of its platform's section, whole (its value and its\\n# source). It may not have a \`platforms:\` section of its own. The made-up machine needs nothing of its own, so it is empty: write a\\n# key here, for one machine, as in config/machine.yaml, for example:\\n#\\n# memory_bytes:\\n#   value: 34359738368\\n#   source: this machine (32 GiB)\\n","apps":"{\\n  \\"version\\": 1,\\n  \\"generated_by\\": \\"examples/: a made-up setup of three repositories (shop, kit, site); no real machine, person or project\\",\\n  \\"shared_worktree_rule\\": {\\n    \\"same_name\\": \\"{repo}-fastlane\\",\\n    \\"otherwise\\": \\"{repo}-{app}-fastlane\\"\\n  },\\n  \\"apps\\": {\\n    \\"admin\\": { \\"repo\\": \\"/srv/repos/shop\\", \\"base\\": \\"develop\\", \\"own_ports\\": [4021, 4030] },\\n    \\"web\\": { \\"repo\\": \\"/srv/repos/shop\\", \\"base\\": \\"develop\\", \\"own_ports\\": [4031, 4040] },\\n    \\"web-lab\\": { \\"repo\\": \\"/srv/repos/shop\\", \\"base\\": \\"develop\\", \\"shipping_worktree\\": \\"/srv/repos/shop-verify\\", \\"own_ports\\": [4042, 4050] },\\n    \\"kit\\": { \\"repo\\": \\"/srv/repos/kit\\", \\"base\\": \\"main\\", \\"own_ports\\": [4131, 4140] },\\n    \\"kit-lab\\": { \\"repo\\": \\"/srv/repos/kit\\", \\"base\\": \\"main\\", \\"live_worktree\\": \\"/srv/repos/kit-live\\", \\"own_ports\\": [4142, 4150] },\\n    \\"site\\": { \\"repo\\": \\"/srv/repos/site\\", \\"base\\": \\"main\\", \\"own_ports\\": [4231, 4240] }\\n  }\\n}\\n","repos":"{\\n  \\"version\\": 1,\\n  \\"as_of\\": \\"2026-11-29\\",\\n  \\"repos\\": {\\n    \\"shop\\": {\\n      \\"path\\": \\"/srv/repos/shop\\",\\n      \\"visibility\\": \\"private\\",\\n      \\"landing_worktree\\": \\"/srv/repos/shop-verify\\",\\n      \\"install\\": [\\"pnpm\\", \\"install\\", \\"--frozen-lockfile\\"],\\n      \\"dependency_folders\\": [\\"node_modules\\"]\\n    },\\n    \\"kit\\": {\\n      \\"path\\": \\"/srv/repos/kit\\",\\n      \\"visibility\\": \\"public\\",\\n      \\"landing_worktree\\": \\"/srv/repos/kit-live\\",\\n      \\"install\\": [\\"npm\\", \\"ci\\"],\\n      \\"dependency_folders\\": [\\"node_modules\\"]\\n    },\\n    \\"site\\": {\\n      \\"path\\": \\"/srv/repos/site\\",\\n      \\"visibility\\": \\"public\\",\\n      \\"landing_worktree\\": \\"/srv/repos/site-fastlane\\",\\n      \\"install\\": [\\"npm\\", \\"ci\\"],\\n      \\"dependency_folders\\": [\\"node_modules\\"]\\n    }\\n  }\\n}\\n","workloads":"{\\n  \\"version\\": 1,\\n  \\"as_of\\": \\"2026-11-29\\",\\n  \\"apps\\": {\\n    \\"admin\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"check-types\\",\\n              \\"--filter\\",\\n              \\"./admin/**\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 30,\\n        \\"covers\\": [\\n          \\"unit\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"test\\",\\n              \\"--filter\\",\\n              \\"./admin/**\\"\\n            ],\\n            \\"limit_s\\": 1200,\\n            \\"proving\\": true\\n          }\\n        ]\\n      }\\n    },\\n    \\"web\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"check-types\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"lint\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"lint\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"lint\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"lint\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 30,\\n        \\"covers\\": [\\n          \\"unit\\",\\n          \\"property\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 1200,\\n            \\"proving\\": true\\n          }\\n        ],\\n        \\"property_files\\": [\\n          \\"packages/layout/test/layout.property.test.ts\\"\\n        ]\\n      }\\n    },\\n    \\"web-lab\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"check-types\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"lint\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"lint\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"lint\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"lint\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 30,\\n        \\"covers\\": [\\n          \\"unit\\",\\n          \\"property\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 1200,\\n            \\"proving\\": true\\n          }\\n        ],\\n        \\"property_files\\": [\\n          \\"packages/layout/test/layout.property.test.ts\\"\\n        ]\\n      },\\n      \\"cases\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 40,\\n        \\"covers\\": [\\n          \\"cases\\"\\n        ],\\n        \\"job_lab\\": true,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"cases\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"exec\\",\\n              \\"playwright\\",\\n              \\"test\\",\\n              \\"--grep\\",\\n              \\"@smoke\\"\\n            ],\\n            \\"limit_s\\": 1800,\\n            \\"proving\\": true,\\n            \\"env\\": {\\n              \\"LAB_BASE_URL\\": \\"{lab_url}\\"\\n            }\\n          }\\n        ]\\n      },\\n      \\"cases-all\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 100,\\n        \\"covers\\": [\\n          \\"cases\\"\\n        ],\\n        \\"job_lab\\": true,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"cases\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"exec\\",\\n              \\"playwright\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 5400,\\n            \\"proving\\": true,\\n            \\"env\\": {\\n              \\"LAB_BASE_URL\\": \\"{lab_url}\\"\\n            }\\n          }\\n        ]\\n      }\\n    },\\n    \\"kit\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 15,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"run\\",\\n              \\"typecheck\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 15,\\n        \\"covers\\": [\\n          \\"unit\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      }\\n    },\\n    \\"kit-lab\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types-library\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"run\\",\\n              \\"typecheck\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          },\\n          {\\n            \\"name\\": \\"types-lab\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"run\\",\\n              \\"typecheck\\",\\n              \\"--workspace\\",\\n              \\"lab\\"\\n            ],\\n            \\"limit_s\\": 300,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"lint\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 15,\\n        \\"covers\\": [\\n          \\"lint\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"lint\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"run\\",\\n              \\"lint\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 15,\\n        \\"covers\\": [\\n          \\"unit\\",\\n          \\"property\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ],\\n        \\"property_files\\": [\\n          \\"test/fit.property.test.ts\\"\\n        ]\\n      }\\n    }\\n  }\\n}\\n","eyes":"{\\n  \\"version\\": 1,\\n  \\"as_of\\": \\"2026-11-25\\",\\n  \\"rules\\": []\\n}\\n"}`);
+    return JSON.parse(`{"launcher":"#!/usr/bin/env sh\\n# nuf's launcher: the one file a nuf folder (<project folder>/.nuf/) holds besides its settings. It finds its own folder, with links\\n# resolved, and runs the nuf installed there: node <its folder>/node_modules/@n-uf/nuf/dist/nuf.mjs. No package manager runs and nothing\\n# is fetched; with nuf not installed in the folder it answers 2. Needs node on the search path: without it (a timer's bare search path)\\n# it says so, with the search path it had, and answers 127; an exec that fails all the same ends the shell, which answers 127 itself.\\n# Not 2: that is one of \`breaker check\`'s own answers, and a timer unit counts it as success; 127 is the shell's \\"command not found\\",\\n# no answer of nuf's.\\n# The path is resolved with /bin/realpath, or without it by a walk in the shell (and /usr/bin/readlink), never with whatever\\n# \`realpath\` the search path happens to hold. NUF_LAUNCHER_RESOLVE=shell forces the walk (a test seam).\\n\\nresolve() {\\n  p=$1\\n  if [ \\"\${NUF_LAUNCHER_RESOLVE:-}\\" != shell ] && [ -x /bin/realpath ]; then\\n    /bin/realpath -- \\"$p\\"\\n    return\\n  fi\\n  hops=0\\n  while [ -L \\"$p\\" ]; do\\n    hops=$((hops + 1))\\n    [ \\"$hops\\" -le 40 ] || return 1\\n    link=$(/usr/bin/readlink \\"$p\\") || return 1\\n    case $p in */*) base=\${p%/*} ;; *) base=. ;; esac\\n    case $link in /*) p=$link ;; *) p=$base/$link ;; esac\\n  done\\n  case $p in */*) dir=\${p%/*} ;; *) dir=. ;; esac\\n  dir=$(CDPATH= cd -P -- \\"\${dir:-/}\\" 2>/dev/null && pwd -P) || return 1\\n  printf '%s/%s\\\\n' \\"\${dir%/}\\" \\"\${p##*/}\\"\\n}\\n\\nself=$(resolve \\"$0\\") || {\\n  echo \\"nuf: cannot resolve the path of $0\\" >&2\\n  exit 2\\n}\\nhere=\${self%/*}\\nbundle=$here/node_modules/@n-uf/nuf/dist/nuf.mjs\\nif [ ! -f \\"$bundle\\" ]; then\\n  echo \\"nuf is not installed in $here: install it with the folder's package manager\\" >&2\\n  exit 2\\nfi\\nif ! command -v node >/dev/null 2>&1; then\\n  echo \\"nuf: node is not on the search path (PATH=\${PATH:-})\\" >&2\\n  exit 127\\nfi\\n# the nuf folder a line runs in when it names none: this launcher's own\\nnuf_home=$here\\n# The node flags, by the command's class (memory-council.md, section 8, F4 and F5; the numbers are src/core/heap.ts's, and\\n# test/launcher-heap.test.ts holds this block to the command table and the two launchers to each other):\\n#   --max-semi-space-size=1   every process: the young generation stays small (a short command never needs 16 MB a space)\\n#   --max-old-space-size=256  a follower (\`job follow\`, \`check\`) and every read and question: past it the process dies, and the next follow\\n#                             or sweep takes the job up (every transition is idempotent)\\n#   --max-old-space-size=1024 the stops (\`job cancel\`, \`job stop-all\`, \`job release-all\`, \`estop set\` and its other verbs, \`breaker check\`,\\n#                             \`lab stop\`), every act, and any command this block does not know: they must not die of the guard\\n# The command is read as src/cli/run.ts reads it: the process tag (--nuf-proc <tag>) and \`--folder <dir>\` are taken off first, then\\n# the first word is the noun and the second the verb unless it starts with \`-\`; nothing after \`--\` counts. Only the listed reads and\\n# followers get the small limit.\\nnuf_heap_mb=1024\\nnuf_noun= nuf_verb= nuf_n=0 nuf_skip=0 nuf_exec=0 nuf_write=0 nuf_out=0 nuf_help=0\\nfor nuf_w in \\"$@\\"; do\\n  if [ \\"$nuf_skip\\" = 1 ]; then nuf_skip=0; continue; fi\\n  case $nuf_w in\\n    --) break ;;\\n    --folder | --nuf-proc) nuf_skip=1 ;;\\n    *)\\n      case $nuf_w in\\n        --exec) nuf_exec=1 ;;\\n        --write | --write=*) nuf_write=1 ;;\\n        --out | --out=*) nuf_out=1 ;;\\n        -h | --help) nuf_help=1 ;;\\n      esac\\n      nuf_n=$((nuf_n + 1))\\n      if [ \\"$nuf_n\\" = 1 ]; then nuf_noun=$nuf_w; elif [ \\"$nuf_n\\" = 2 ]; then nuf_verb=$nuf_w; fi ;;\\n  esac\\ndone\\ncase $nuf_verb in -*) nuf_verb= ;; esac\\ncase \\"$nuf_noun $nuf_verb\\" in\\n  \\"job follow\\" | \\"job show\\" | \\"job logs\\" | \\"job artifacts\\" | \\"job list\\" | \\"job events\\" | \\"job board\\" | \\"job usage\\" | \\"job bill\\" | \\"job budget\\" | \\"job \\" | \\\\\\n  \\"check \\"* | \\"estop \\" | \\"cap \\" | \\"breaker \\" | \\"breaker timer\\" | \\"breaker relay-files\\" | \\"set list\\" | \\"set show\\" | \\"lab list\\" | \\"lab strays\\" | \\\\\\n  \\"bridge \\"* | \\"workload \\"* | \\"feedback list\\" | \\"eyes list\\" | \\"summary \\"* | \\"shadow \\"* | \\"pool \\"* | \\"policy \\" | \\"guard \\"* | \\"where \\"* | \\\\\\n  \\"env \\"* | \\"spend \\"* | \\"metrics \\"* | \\"procs \\"* | \\"board \\"* | \\"docs \\"* | \\"completion \\"* | \\" \\" | \\"-\\"*)\\n    nuf_heap_mb=256 ;;\\nesac\\n# Only guard merge --exec, breaker relay-files --write and job artifacts --out enable their subcommand-specific mutating modes (never\\n# with -h/--help).\\nnuf_guard_exec=0\\nnuf_relay_write=0\\nnuf_artifacts_out=0\\nif [ \\"$nuf_help\\" = 0 ]; then\\n  [ \\"$nuf_noun $nuf_verb\\" = \\"guard merge\\" ] && [ \\"$nuf_exec\\" = 1 ] && nuf_guard_exec=1\\n  [ \\"$nuf_noun $nuf_verb\\" = \\"breaker relay-files\\" ] && [ \\"$nuf_write\\" = 1 ] && nuf_relay_write=1\\n  [ \\"$nuf_noun $nuf_verb\\" = \\"job artifacts\\" ] && [ \\"$nuf_out\\" = 1 ] && nuf_artifacts_out=1\\nfi\\n# Explicit launcher role tag (decoupled from nuf_heap_mb=256): pure reads/questions and -h/--help tag :read; job follow tags :follower;\\n# check, env, guard merge --exec, breaker relay-files --write, job artifacts --out and all acts/follow-ups tag :command.\\nnuf_role=command\\nif [ \\"$nuf_help\\" = 1 ]; then\\n  nuf_role=read\\nelse\\n  case \\"$nuf_noun $nuf_verb\\" in\\n    \\"job follow\\") nuf_role=follower ;;\\n    \\"job show\\" | \\"job logs\\" | \\"job list\\" | \\"job events\\" | \\"job board\\" | \\"job usage\\" | \\"job bill\\" | \\"job budget\\" | \\"job \\" | \\\\\\n    \\"estop \\" | \\"cap \\" | \\"breaker \\" | \\"breaker timer\\" | \\\\\\n    \\"summary \\"* | \\"pool \\"* | \\"policy \\" | \\"guard \\" | \\"guard list\\" | \\"where \\"* | \\\\\\n    \\"spend \\"* | \\"metrics \\"* | \\"procs \\"* | \\"board \\"* | \\"docs \\"* | \\"completion \\"* | \\" \\" | \\"-\\"*)\\n      nuf_role=read ;;\\n    \\"breaker relay-files\\")\\n      [ \\"$nuf_relay_write\\" = 0 ] && nuf_role=read ;;\\n    \\"job artifacts\\")\\n      [ \\"$nuf_artifacts_out\\" = 0 ] && nuf_role=read ;;\\n    \\"guard merge\\")\\n      [ \\"$nuf_guard_exec\\" = 0 ] && nuf_role=read ;;\\n  esac\\nfi\\n# The process tag (src/core/proc-tag.ts; memory-council.md, card review stage 3, change 9): every line this launcher runs carries\\n# \\"--nuf-proc <folder id>:<role>\\" first in its arguments, and NUF_PROC=<the same> in its environment, so nuf finds its own processes by\\n# their arguments alone (src/adapters/proc-tag.ts, ownProcs). A line that already carries one (a waiter started as\\n# \\"<launcher> --nuf-proc <id>:waiter ...\\") keeps it; any other is a \\"command\\". The folder is the one --folder names, else this launcher's\\n# own; its id is one line of 16 hex digits in <folder>/state/folder-id, read with the shell's own read, and made here (from /dev/urandom,\\n# linked into place, so of two makers one wins) when the folder has a state/ and no id yet, by a line outside the reads above (the\\n# small heap limit): a read writes nothing, and before any other line has run in the folder it runs untagged. A folder with no state/\\n# has run nothing, and its line runs untagged.\\nnuf_dir=$nuf_home nuf_tag= nuf_take=\\nfor nuf_w in \\"$@\\"; do\\n  if [ \\"$nuf_take\\" = folder ]; then nuf_dir=$nuf_w; nuf_take=; continue; fi\\n  if [ \\"$nuf_take\\" = tag ]; then nuf_tag=$nuf_w; nuf_take=; continue; fi\\n  case $nuf_w in\\n    --) break ;;\\n    --folder) nuf_take=folder ;;\\n    --nuf-proc) nuf_take=tag ;;\\n  esac\\ndone\\n# nuf_folder_id <state folder> <make or read>: sets nuf_fid to the folder's id, made when it has none and the second word is make;\\n# empty when it has no state/, none was made, or it cannot be read\\nnuf_folder_id() {\\n  nuf_fid=\\n  [ -d \\"$1\\" ] || return 0\\n  if [ \\"$2\\" = make ] && [ ! -f \\"$1/folder-id\\" ]; then\\n    nuf_new=$(od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \\\\n') || nuf_new=\\n    if [ \\"\${#nuf_new}\\" = 16 ] && (umask 022 && printf '%s\\\\n' \\"$nuf_new\\" >\\"$1/.folder-id.$$.tmp\\") 2>/dev/null; then\\n      ln \\"$1/.folder-id.$$.tmp\\" \\"$1/folder-id\\" 2>/dev/null || :\\n      rm -f \\"$1/.folder-id.$$.tmp\\"\\n    fi\\n  fi\\n  if [ -r \\"$1/folder-id\\" ]; then IFS= read -r nuf_fid <\\"$1/folder-id\\" || :; fi\\n  case $nuf_fid in *[!0-9a-f]*) nuf_fid= ;; esac\\n  [ \\"\${#nuf_fid}\\" = 16 ] || nuf_fid=\\n}\\nif [ -n \\"$nuf_tag\\" ]; then\\n  export NUF_PROC=\\"$nuf_tag\\"\\nelif [ -n \\"$nuf_dir\\" ]; then\\n  nuf_make=make\\n  [ \\"$nuf_heap_mb\\" = 256 ] && [ \\"$nuf_guard_exec\\" = 0 ] && nuf_make=read\\n  [ \\"$nuf_help\\" = 1 ] && nuf_make=read\\n  nuf_folder_id \\"$nuf_dir/state\\" \\"$nuf_make\\"\\n  if [ -n \\"$nuf_fid\\" ]; then\\n    export NUF_PROC=\\"$nuf_fid:$nuf_role\\"\\n    set -- --nuf-proc \\"$NUF_PROC\\" \\"$@\\"\\n  fi\\nfi\\n# The runtime slot (memory-council.md: card review stage 3, changes 3 and 8; follow-up 4, rules 1 and 2): at most poll_slots runtime\\n# processes (Node processes) of nuf's at a time, 1 to 8, default 1, shared by rounds, looks (follow --once) and commands. A stop never\\n# takes one. The shell takes the slot and then runs node with exec, which keeps its pid and start time, so the holder named is the Node\\n# process. Part A runs every command through it; this block gives the primitive:\\n#   nuf_slot_class <role> <the line>: sets nuf_class to \\"none\\" for a stop, \\"yield\\" for a round (role round) or a look, else \\"command\\".\\n#   nuf_slot_take <slots folder> <count> <class> <limit seconds>: \\"none\\" takes nothing and answers 3 at once. \\"yield\\" gives way to a\\n#     waiting command: it answers 1 when one waits, looked at before it takes a slot and again after (then giving it back). \\"command\\"\\n#     tries, and while every slot is held marks itself waiting (<slots folder>/waiting/<pid>, an owner line) and tries again each nap,\\n#     for at most the earliest holder's time left (a newborn's: 11 s), at whose end that holder counts as gone and is taken back. The\\n#     answer: 0 with nuf_slot naming the slot held (<slots folder>/<n>), 1 busy, 2 unusable.\\n#   nuf_claim <dir> <limit seconds>: one slot. An atomic \\"mkdir <dir>\\" holds <dir>, and its owner file <dir>/owner names the holder,\\n#     one line \\"<pid> <until> <start time>\\", made under a temporary name and linked into place (a link never replaces a file, so a folder\\n#     has one owner at a time). <until> is the holder's deadline as its own age (ps etime, the seconds since it started): its age at the\\n#     claim plus the limit, so any shell judges it with the same one ps call and no shared clock. A held folder is taken back, in place,\\n#     by making the taker its owner, and only:\\n#   - when its owner is gone: the pid is no process of this user's (kill -0), ps gives it another start time, or its age is past its\\n#     <until> (ps did not answer: cannot tell, counted as alive). The owner file is moved aside first, so of two takers one moves it,\\n#     and the taker that did checks it moved the owner it judged (else it puts it back);\\n#   - or when it has no readable owner and is older than 10 s (the newborn rule): its creator may be between its mkdir and its owner\\n#     file. The age is what this shell saw on its own clock (nuf_c_clock: the seconds counter SECONDS, else its own age from ps), from a\\n#     mark it left in that folder (so a folder made again since is a new one): a lower bound of the true age. An owner file that turns\\n#     up meanwhile is its creator's and is left alone.\\n# Start times are ps's lstart in UTC (TZ=UTC on the call: lstart is local time, and two claimers in different zones would each read\\n# the other's start as another), compared to the second, give or take one (a process table that works out start times from the uptime\\n# can say one second more or less from one look to the next): a reused pid that started within a second of the owner counts as the\\n# owner, which holds the folder longer and never gives it to two. Portable shell: no stat, no date, no system named. POSIX has no\\n# sleeping builtin: a nap is the shell's own read -t on a fifo it holds open (made once), one second, a fifth in bash 4 or later; a\\n# shell without read -t (dash) runs sleep 1.\\n# nuf_claim answers 0 when this shell ($$) now holds <dir>; 1 when another holder (alive, cannot tell, or a newborn) has it, with\\n# nuf_c_left its time left at most; 2 when it cannot be used (no parent folder, not writable, no start time of its own, no limit).\\n# nuf_unclaim <dir> gives back a claim this shell holds.\\nnuf_start_of() {\\n  nuf_c_seen= nuf_c_age=\\n  kill -0 \\"$1\\" 2>/dev/null || return 0\\n  if nuf_c_out=$(LC_ALL=C TZ=UTC ps -o etime= -o lstart= -p \\"$1\\" 2>&1); then\\n    set -f\\n    set -- $nuf_c_out\\n    set +f\\n    [ \\"$#\\" -ge 2 ] && nuf_c_etime \\"$1\\" || return 2\\n    nuf_c_age=$nuf_c_v\\n    shift\\n    nuf_c_seen=$*\\n    return 0\\n  fi\\n  [ -z \\"$nuf_c_out\\" ] && return 0\\n  return 2\\n}\\n# nuf_c_etime <[[dd-]hh:]mm:ss>: sets nuf_c_v to its seconds\\nnuf_c_etime() {\\n  nuf_c_d=0 nuf_c_t=$1\\n  case $nuf_c_t in *-*) nuf_c_d=\${nuf_c_t%%-*} nuf_c_t=\${nuf_c_t#*-} ;; esac\\n  case $nuf_c_d in \\"\\" | *[!0-9]*) return 1 ;; esac\\n  while :; do case $nuf_c_d in 0?*) nuf_c_d=\${nuf_c_d#0} ;; *) break ;; esac; done\\n  case $nuf_c_t in *:*:*) ;; *:*) nuf_c_t=0:$nuf_c_t ;; *) return 1 ;; esac\\n  nuf_c_secs \\"$nuf_c_t\\" || return 1\\n  nuf_c_v=$((nuf_c_d * 86400 + nuf_c_v))\\n}\\n# nuf_c_clock: sets nuf_c_now to this shell's seconds, empty when it has no clock\\nnuf_c_clock() {\\n  nuf_c_now=\${SECONDS:-}\\n  case $nuf_c_now in\\n    \\"\\" | *[!0-9]*) nuf_c_now= ; nuf_start_of \\"$$\\" && nuf_c_now=$nuf_c_age ;;\\n  esac\\n}\\nnuf_same_start() {\\n  [ \\"$1\\" = \\"$2\\" ] && return 0\\n  set -f\\n  set -- $1 $2\\n  set +f\\n  [ \\"$#\\" = 10 ] || return 1\\n  nuf_c_secs \\"$4\\" && nuf_c_a=$nuf_c_v && nuf_c_secs \\"$9\\" && nuf_c_b=$nuf_c_v || return 1\\n  if [ \\"$1 $2 $3 $5\\" != \\"$6 $7 $8 \${10}\\" ]; then\\n    # the next day, one second apart across midnight\\n    [ \\"$nuf_c_a $nuf_c_b\\" = \\"86399 0\\" ] || [ \\"$nuf_c_a $nuf_c_b\\" = \\"0 86399\\" ]\\n    return\\n  fi\\n  [ $((nuf_c_a - nuf_c_b)) -le 1 ] && [ $((nuf_c_b - nuf_c_a)) -le 1 ]\\n}\\nnuf_c_secs() {\\n  case $1 in *[!0-9:]* | \\"\\" | *:*:*:*) return 1 ;; *:*:*) ;; *) return 1 ;; esac\\n  nuf_c_h=\${1%%:*} nuf_c_r=\${1#*:}\\n  nuf_c_m=\${nuf_c_r%%:*} nuf_c_s=\${nuf_c_r#*:}\\n  nuf_c_h=\${nuf_c_h#0} nuf_c_m=\${nuf_c_m#0} nuf_c_s=\${nuf_c_s#0}\\n  nuf_c_v=$(( \${nuf_c_h:-0} * 3600 + \${nuf_c_m:-0} * 60 + \${nuf_c_s:-0} ))\\n}\\n# nuf_c_owner <file>: reads an owner line into nuf_c_pid, nuf_c_until and nuf_c_start (nuf_c_line: the text read, or empty)\\nnuf_c_owner() {\\n  nuf_c_pid= nuf_c_until= nuf_c_start= nuf_c_line=\\n  [ -r \\"$1\\" ] || return 1\\n  IFS= read -r nuf_c_line <\\"$1\\" || [ -n \\"$nuf_c_line\\" ] || return 1\\n  nuf_c_pid=\${nuf_c_line%% *} nuf_c_r=\${nuf_c_line#* }\\n  nuf_c_until=\${nuf_c_r%% *} nuf_c_start=\${nuf_c_r#* }\\n  case $nuf_c_pid$nuf_c_until in *[!0-9]*) nuf_c_pid= ; return 1 ;; esac\\n  [ -n \\"$nuf_c_pid\\" ] && [ -n \\"$nuf_c_until\\" ] && [ -n \\"$nuf_c_start\\" ] && [ \\"$nuf_c_start\\" != \\"$nuf_c_r\\" ] || { nuf_c_pid=; return 1; }\\n}\\n# nuf_c_holds <pid> <until> <start>: 0 while that owner counts (alive and within its deadline, or cannot tell), with nuf_c_left its time\\n# left at most; 1 when it is gone\\nnuf_c_holds() {\\n  nuf_c_left=$2\\n  nuf_start_of \\"$1\\" || return 0\\n  [ -n \\"$nuf_c_seen\\" ] && nuf_same_start \\"$nuf_c_seen\\" \\"$3\\" || return 1\\n  [ \\"$nuf_c_age\\" -le \\"$2\\" ] || return 1\\n  nuf_c_left=$(($2 - nuf_c_age))\\n}\\nnuf_c_install() {\\n  (umask 077 && printf '%s %s %s\\\\n' \\"$$\\" \\"$nuf_c_due\\" \\"$nuf_c_self\\" >\\"$1/.mine.$$\\") 2>/dev/null || return 2\\n  if ln \\"$1/.mine.$$\\" \\"$1/owner\\" 2>/dev/null; then\\n    rm -f \\"$1/.mine.$$\\" \\"$1/.seen.$$\\"\\n    return 0\\n  fi\\n  rm -f \\"$1/.mine.$$\\"\\n  return 1\\n}\\n# nuf_c_swap <dir>: moves the owner file aside (of two takers, one does) and checks it is the one judged (nuf_c_judged), else puts it back\\nnuf_c_swap() {\\n  mv \\"$1/owner\\" \\"$1/.gone.$$\\" 2>/dev/null || return 1\\n  nuf_c_line=\\n  IFS= read -r nuf_c_line <\\"$1/.gone.$$\\" || :\\n  if [ \\"$nuf_c_line\\" != \\"$nuf_c_judged\\" ]; then\\n    ln \\"$1/.gone.$$\\" \\"$1/owner\\" 2>/dev/null || :\\n    rm -f \\"$1/.gone.$$\\"\\n    return 1\\n  fi\\n  rm -f \\"$1/.gone.$$\\"\\n}\\nnuf_claim() {\\n  nuf_c_left=0\\n  case \${2:-} in \\"\\" | *[!0-9]*) return 2 ;; esac\\n  nuf_start_of \\"$$\\" || return 2\\n  nuf_c_self=$nuf_c_seen\\n  [ -n \\"$nuf_c_self\\" ] || return 2\\n  nuf_c_due=$((nuf_c_age + $2))\\n  if mkdir \\"$1\\" 2>/dev/null; then\\n    nuf_c_install \\"$1\\"\\n    return\\n  fi\\n  [ -d \\"$1\\" ] || return 2\\n  nuf_c_had=\\n  [ -e \\"$1/owner\\" ] && nuf_c_had=1\\n  if nuf_c_owner \\"$1/owner\\"; then\\n    nuf_c_judged=$nuf_c_line\\n    [ \\"$nuf_c_pid\\" = \\"$$\\" ] && nuf_same_start \\"$nuf_c_start\\" \\"$nuf_c_self\\" && return 0\\n    nuf_c_holds \\"$nuf_c_pid\\" \\"$nuf_c_until\\" \\"$nuf_c_start\\" && return 1\\n    # gone: become the owner in its place\\n    nuf_c_swap \\"$1\\" || return 1\\n    nuf_c_install \\"$1\\"\\n    return\\n  fi\\n  nuf_c_judged=$nuf_c_line\\n  # no readable owner: a newborn until this shell has seen it so for more than 10 s, from its own mark in this very folder\\n  nuf_c_left=11\\n  nuf_c_clock\\n  [ -n \\"$nuf_c_now\\" ] || return 1\\n  if [ ! -f \\"$1/.seen.$$\\" ]; then\\n    : >\\"$1/.seen.$$\\" 2>/dev/null || return 1\\n    nuf_c_mark \\"$1\\" \\"$nuf_c_now\\"\\n    return 1\\n  fi\\n  nuf_c_since \\"$1\\"\\n  [ -n \\"$nuf_c_at\\" ] && [ $((nuf_c_now - nuf_c_at)) -gt 10 ] || {\\n    [ -n \\"$nuf_c_at\\" ] || nuf_c_mark \\"$1\\" \\"$nuf_c_now\\"\\n    [ -z \\"$nuf_c_at\\" ] || nuf_c_left=$((11 - nuf_c_now + nuf_c_at))\\n    return 1\\n  }\\n  if [ -n \\"$nuf_c_had\\" ]; then\\n    # an owner file that could not be read as one: moved aside by one taker, then replaced\\n    nuf_c_swap \\"$1\\" || return 1\\n  elif [ -e \\"$1/owner\\" ]; then\\n    # its creator wrote it since the look\\n    return 1\\n  fi\\n  nuf_c_install \\"$1\\"\\n}\\n# the first sight of each ownerless folder, one \\"<seconds> <dir>\\" line each, in this shell's memory\\nnuf_c_marks=\\nnuf_c_mark() {\\n  nuf_c_marks=\\"$nuf_c_marks$2 $1\\n\\"\\n}\\nnuf_c_since() {\\n  nuf_c_at=\\n  nuf_c_ifs=$IFS\\n  IFS='\\n'\\n  set -f\\n  for nuf_c_l in $nuf_c_marks; do\\n    [ \\"\${nuf_c_l#* }\\" = \\"$1\\" ] && nuf_c_at=\${nuf_c_l%% *}\\n  done\\n  set +f\\n  IFS=$nuf_c_ifs\\n}\\n# nuf_slot_class <role> <the line>: the line read as the node-flags block reads it (the tag and --folder taken off, the first word the\\n# noun, the second the verb unless it starts with -, nothing after --); a look is \\"job follow\\" with --once\\nnuf_slot_class() {\\n  nuf_class=command\\n  if [ \\"$1\\" = round ]; then nuf_class=yield; return 0; fi\\n  shift\\n  nuf_s_noun= nuf_s_verb= nuf_s_once= nuf_s_skip= nuf_s_w=0\\n  for nuf_s_a in \\"$@\\"; do\\n    if [ -n \\"$nuf_s_skip\\" ]; then nuf_s_skip=; continue; fi\\n    case $nuf_s_a in\\n      --) break ;;\\n      --folder | --nuf-proc) nuf_s_skip=1 ;;\\n      --once) nuf_s_once=1 ;;\\n      *)\\n        nuf_s_w=$((nuf_s_w + 1))\\n        if [ \\"$nuf_s_w\\" = 1 ]; then nuf_s_noun=$nuf_s_a; elif [ \\"$nuf_s_w\\" = 2 ]; then nuf_s_verb=$nuf_s_a; fi ;;\\n    esac\\n  done\\n  case $nuf_s_verb in -*) nuf_s_verb= ;; esac\\n  case \\"$nuf_s_noun $nuf_s_verb\\" in\\n    \\"job cancel\\" | \\"job stop-all\\" | \\"job release-all\\" | \\"estop \\"?* | \\"breaker check\\" | \\"lab stop\\") nuf_class=none ;;\\n    \\"job follow\\") if [ -n \\"$nuf_s_once\\" ]; then nuf_class=yield; fi ;;\\n  esac\\n}\\nnuf_slot_take() {\\n  nuf_slot=\\n  [ \\"$3\\" = none ] && return 3\\n  nuf_s_n=$2\\n  case $nuf_s_n in [1-8]) ;; *) nuf_s_n=1 ;; esac\\n  mkdir \\"$1\\" 2>/dev/null || [ -d \\"$1\\" ] || return 2\\n  if [ \\"$3\\" = yield ]; then\\n    nuf_s_waiting \\"$1\\" && return 1\\n    nuf_s_try \\"$1\\" \\"$4\\" || return\\n    if nuf_s_waiting \\"$1\\"; then\\n      # a command began waiting while this took the slot: it is the command's\\n      nuf_unclaim \\"$nuf_slot\\" || :\\n      nuf_slot=\\n      return 1\\n    fi\\n    return 0\\n  fi\\n  nuf_s_rc=0\\n  nuf_s_try \\"$1\\" \\"$4\\" || nuf_s_rc=$?\\n  [ \\"$nuf_s_rc\\" = 1 ] || return \\"$nuf_s_rc\\"\\n  # every slot held: wait, marked, for at most the earliest holder's time left (its age reads in whole seconds: one more, and one nap)\\n  nuf_s_cap=$((nuf_s_left + 2))\\n  nuf_c_clock\\n  [ -n \\"$nuf_c_now\\" ] || return 1\\n  nuf_s_t0=$nuf_c_now\\n  mkdir \\"$1/waiting\\" 2>/dev/null || :\\n  if nuf_start_of \\"$$\\" && [ -n \\"$nuf_c_seen\\" ] &&\\n    (umask 077 && printf '%s %s %s\\\\n' \\"$$\\" \\"$((nuf_c_age + nuf_s_cap))\\" \\"$nuf_c_seen\\" >\\"$1/waiting/.$$.tmp\\") 2>/dev/null; then\\n    mv \\"$1/waiting/.$$.tmp\\" \\"$1/waiting/$$\\" 2>/dev/null || :\\n  fi\\n  nuf_c_nap_open \\"$1\\"\\n  while :; do\\n    nuf_c_nap\\n    nuf_s_rc=0\\n    nuf_s_try \\"$1\\" \\"$4\\" || nuf_s_rc=$?\\n    [ \\"$nuf_s_rc\\" = 1 ] || break\\n    nuf_c_clock\\n    [ -n \\"$nuf_c_now\\" ] && [ $((nuf_c_now - nuf_s_t0)) -le \\"$nuf_s_cap\\" ] || break\\n  done\\n  nuf_c_nap_close\\n  rm -f \\"$1/waiting/$$\\"\\n  return \\"$nuf_s_rc\\"\\n}\\n# nuf_s_try <slots folder> <limit>: one claim of each slot in turn; nuf_s_left, the least time left of the holders found\\nnuf_s_try() {\\n  nuf_s_i=1 nuf_s_left= nuf_s_busy=\\n  while [ \\"$nuf_s_i\\" -le \\"$nuf_s_n\\" ]; do\\n    nuf_s_r=0\\n    nuf_claim \\"$1/$nuf_s_i\\" \\"$2\\" || nuf_s_r=$?\\n    if [ \\"$nuf_s_r\\" = 0 ]; then nuf_slot=$1/$nuf_s_i; return 0; fi\\n    if [ \\"$nuf_s_r\\" = 1 ]; then\\n      nuf_s_busy=1\\n      if [ -z \\"$nuf_s_left\\" ] || [ \\"$nuf_c_left\\" -lt \\"$nuf_s_left\\" ]; then nuf_s_left=$nuf_c_left; fi\\n    fi\\n    nuf_s_i=$((nuf_s_i + 1))\\n  done\\n  [ -n \\"$nuf_s_busy\\" ] && return 1\\n  return 2\\n}\\n# nuf_s_waiting <slots folder>: 0 when another command waits (its mark names a live process within its deadline)\\nnuf_s_waiting() {\\n  for nuf_s_f in \\"$1\\"/waiting/*; do\\n    [ -f \\"$nuf_s_f\\" ] || continue\\n    nuf_c_owner \\"$nuf_s_f\\" || continue\\n    [ \\"$nuf_c_pid\\" = \\"$$\\" ] && continue\\n    nuf_c_holds \\"$nuf_c_pid\\" \\"$nuf_c_until\\" \\"$nuf_c_start\\" && return 0\\n  done\\n  return 1\\n}\\nnuf_c_nap_open() {\\n  nuf_c_napfd=\\n  [ -n \\"\${BASH_VERSION:-}\${ZSH_VERSION:-}\${KSH_VERSION:-}\\" ] || return 0\\n  mkfifo \\"$1/.nap.$$\\" 2>/dev/null || return 0\\n  exec 8<>\\"$1/.nap.$$\\"\\n  nuf_c_napfd=8\\n  rm -f \\"$1/.nap.$$\\"\\n}\\nnuf_c_nap() {\\n  if [ -n \\"$nuf_c_napfd\\" ]; then\\n    case \${BASH_VERSION:-} in\\n      [4-9]* | [1-9][0-9]*) read -r -t 0.2 nuf_c_x <&8 || : ;;\\n      *) read -r -t 1 nuf_c_x <&8 || : ;;\\n    esac\\n    return 0\\n  fi\\n  sleep 1 2>/dev/null || :\\n}\\nnuf_c_nap_close() {\\n  if [ -n \\"$nuf_c_napfd\\" ]; then exec 8<&-; fi\\n  nuf_c_napfd=\\n}\\nnuf_unclaim() {\\n  nuf_start_of \\"$$\\" || return 2\\n  nuf_c_owner \\"$1/owner\\" || return 1\\n  [ \\"$nuf_c_pid\\" = \\"$$\\" ] && nuf_same_start \\"$nuf_c_start\\" \\"$nuf_c_seen\\" || return 1\\n  rm -rf \\"$1\\"\\n}\\n# The host's messaging socket and token go nowhere (memory-council.md, Follow-up 3, test 30): not into node, and so not into any process\\n# nuf starts. The bundle drops the whole CLAUDE_CODE_MESSAGING_ prefix again at every spawn (src/core/host-env.ts).\\nunset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN\\nexec node --max-semi-space-size=1 \\"--max-old-space-size=$nuf_heap_mb\\" \\"$bundle\\" \\"$@\\"\\n","policy":"# Policy of a made-up setup (examples/): the board's numbers and the providers and pools with their caps.\\n# Schemas: policy.schema.json for the file, pools.schema.json for its pools section. Strict YAML 1.2: no anchors,\\n# aliases, merge keys or tags. A comment changes nothing nuf reads, so Policy's hash stays the same.\\nversion: 1\\nas_of: examples/, 2026-11-29\\n\\nboard:\\n  stale_min:\\n    value: 30\\n    unit: minutes\\n    source: the made-up setup's choice\\n    note: a queued change with no event for longer than this is listed as unmoved\\n  coding_tail_min:\\n    value: 120\\n    unit: minutes\\n    source: the made-up setup's choice\\n    note: the section heading is the fixed text 'Coding over 2 h', whatever this value is\\n  park_stale_hours:\\n    value: 24\\n    unit: hours\\n    source: the made-up setup's choice\\n    note: a park open this long gets the hint to end it\\n  title_width_sections:\\n    value: 40\\n    unit: code points\\n    source: the board's text\\n  title_width_table:\\n    value: 36\\n    unit: code points\\n    source: the board's text\\n  live_width:\\n    value: 30\\n    unit: code points\\n    source: the board's text\\n  waits_width:\\n    value: 36\\n    unit: code points\\n    source: the board's text\\n  finished_states:\\n    value: [done, dropped]\\n    source: hidden without --all\\n  waiting_states:\\n    value: [ready, coded, guarded]\\n    source: queued for someone's hands, so they can be unmoved\\n  state_order:\\n    value: [building, coded, guarded, blocked, designing, ready, live, swept, on-develop, done, dropped]\\n    source: the board sorts the rows by it, then by the id's number\\n\\n# The guard classes: which checks a change of each class needs before its guard is enough. A list of\\n# names is a choice: any one of them meets the need.\\nguard:\\n  as_of: \\"examples/: the guard classes of the made-up setup\\"\\n  check_names: [types, lint, unit, cases, property, compare]\\n  classes:\\n    leaf:\\n      needs: [[types], [lint]]\\n      source: the made-up setup's rule for this class\\n    behaviour:\\n      needs: [[types], [lint], [unit], [cases, property]]\\n      source: the made-up setup's rule for this class\\n    contract:\\n      needs: [[types], [lint], [unit], [property]]\\n      refactor_adds: [[compare]]\\n      source: the made-up setup's rule for this class\\n\\n# No remote pool: this machine's jobs all run locally by default. The example below uses the v2 4-layer\\n# shape (billing_systems, channels, pools): one made-up metered billing system (acme-paid, off) and empty\\n# channel and pool lists. A channel with no relay stages nothing, so the repository's private code never leaves\\n# the local machine through it. nuf init writes empty lists.\\npools:\\n  as_of: 2026-11-29\\n  warn_at: [0.5, 0.8]\\n  billing_systems:\\n    - id: acme-paid\\n      vendor: acme-cloud\\n      account_ref: acme-cloud/acme\\n      billing_mode: metered\\n      owner: acme\\n      on: false\\n      # What vendor hard limit backs the billing system: the operator's statement of the vendor's terms, as the plan's price is (nuf cannot check\\n      # it): text of at most 120 characters on one line, or the word none. Required of a billing system's entry when a Policy is\\n      # adopted: nuf policy change refuses a new one that leaves it out, and an adopted file that predates the field reads as unstated\\n      # (read as none), with a warning. none is legal, and is shown on every nuf breaker read as guarded by nuf alone, and only while\\n      # this machine's power stays on.\\n      vendor_limit: none\\n  channels: []\\n  # Example v2 billing system, channel, and pool (commented out):\\n  # - billing_systems owns each account's vendor, account_ref, billing_mode, cap_usd_month, and vendor's limit;\\n  # - channels owns each driver's mode, channel's clearance ceiling, and relay's staging parameters;\\n  # - pools owns each pool's billing_system, channel, machine size, pool's clearance (at or below its channel's), and billing step's unit.\\n  #   billing_systems:\\n  #     - id: sandbox-account\\n  #       vendor: sandbox-cloud\\n  #       account_ref: sandbox-cloud/main\\n  #       billing_mode: metered\\n  #       cap_usd_month: 10\\n  #       vendor_limit: \\"prepaid plan, top-up off\\"\\n  #       on: true\\n  #   channels:\\n  #     - id: sandbox-open\\n  #       driver: boat\\n  #       mode: sandbox\\n  #       clearance: public\\n  #       parameters:\\n  #         environment: nuf-open\\n  #         secrets: [boat-api-key, boat-stop-key]\\n  #         stop_key: boat-stop-key\\n  # with, in secret_store's references, boat-api-key's item BOAT_API_KEY and boat-stop-key's item BOAT_STOP_KEY.\\n  #   pools:\\n  #     - id: sandbox-account-sandbox-small\\n  #       billing_system: sandbox-account\\n  #       channel: sandbox-open\\n  #       usd_per_min: 0.0006\\n  #       cpus: 4\\n  #       image: ubuntu-24.04-x64\\n  #       platform: ubuntu-x64\\n  #       caps: [outbound]\\n  #       max_limit_min: 30\\n  #       billing_step: 1s\\n  #       on: true\\n  #       parameters: { type: default }\\n  pools: []\\n\\n# The remote owners code may be pushed to, keyed host/owner, each with the names of its production branches (nothing merges\\n# into one; an empty list ships from its base branch). An owner not listed is not allowed. Every key is written as the one key\\n# form writes it: the host in lower case, owner and name as written. nuf init lists none. Optional, as are placement and jobs:\\n# a section or a key left out is its default.\\nrepositories:\\n  owners:\\n    host.example/acme: { production_branches: [main] }\\n    host.example/tools: { production_branches: [] }\\n  merge_guard_waived: [host.example/acme/docs]\\n\\n# The priority classes, highest first; the most jobs one caller may have placed or running; the quantile of the run history\\n# the estimate reads; how long a meter reading is reused. A duration is an integer and s, m or h.\\nplacement:\\n  classes: [interactive, bulk]\\n  per_caller: 10\\n  history_quantile: 0.75\\n  meter_max_age: 60s\\n\\n# The limits of a job's states (the margin is the one margin: a run's vendor-side limit is its type's limit plus it), the\\n# job types a request may name, and the most reruns of one content key. Every cap is hard. A remote type may also ask for a\\n# lease (lease: 10m, a duration above 0): it is then placed only on a pool whose driver can hold a lease. Today no installed driver\\n# can, so such a type finds no pool; renewing a lease and cutting a run whose lease lapsed come with the first driver that holds one.\\n# Left out, the default: none, and no lease ever ends the type's runs.\\njobs:\\n  limits:\\n    queued: 24h\\n    launch: 10m\\n    margin: 5m\\n    clean_up: 1h\\n    attempts: 3\\n    extra_fetches: 1\\n  types:\\n    quick:\\n      kind: execution\\n      class: interactive\\n      place: local\\n      limit: 15m\\n    full:\\n      kind: execution\\n      class: bulk\\n      place: remote\\n      limit: 45m\\n      machines: 1\\n      image: base-24.04-x64\\n      requires: { cpus: 4, caps: [outbound] }\\n  reruns: 1\\n\\n# The spend breaker: every is how often the check (nuf breaker check) is expected to run, a duration in whole minutes from 1m to\\n# 24h: nuf installs no timer, nuf breaker timer prints the platform's entry made from it, and the breaker is late after no check\\n# for twice it. notify names who each recorded crossing goes to, once, from a closed list (desktop: a desktop notification, where the\\n# platform file gives one), never a command; none named: the status line alone. Optional: left out, every is 5m and notify is empty.\\nbreaker:\\n  every: 5m\\n  notify: [desktop]\\n\\n# The caps' calendar: the one fixed UTC offset a cap's day and month, job bill's days and every per-day grouping of a read are\\n# counted at, \\"+HH:MM\\" or \\"-HH:MM\\", from -12:00 to +14:00 in whole quarter hours. An offset, never a zone name. Optional: left\\n# out, it is the default below, the UTC calendar.\\n# calendar:\\n#   offset: \\"+00:00\\"\\n","machine":"# The machine settings of a made-up setup (examples/), the shared layer: the defaults every machine of the project folder starts\\n# from. Two layers go over it, the last winning each key it gives: the \`platforms:\` section below for this machine's platform, then\\n# config/local/machine.yaml (this machine only, not shared). Schemas: machine.schema.json (memory and cores) and machine-b.schema.json\\n# (the tools and places the jobs use). A path is absolute, starts with ~/, or is relative: then it is taken from the project folder.\\nversion: 1\\nas_of: 2026-11-29\\n\\nmodel:\\n  value: Example Machine\\n  source: made up\\nmemory_bytes:\\n  value: 17179869184\\n  source: made up (16 GiB)\\ncores_logical:\\n  value: 8\\n  source: made up\\ncores_physical:\\n  value: 8\\n  source: made up\\n\\n# The helper programs are optional, each with a built-in default: with no heavy_path nuf takes a slot itself (a lock per\\n# slot under the nuf folder's state/, \`slots\` of them); with no hk_path nothing is held and nuf cleans its frozen trees itself;\\n# with no lab_script_path a workload that needs a job lab, and a builder lab, cannot be judged.\\nheavy_path:\\n  value: ~/bin/heavy.sh\\n  source: the slot manager of the made-up setup\\nlab_script_path:\\n  value: ~/bin/lab-server.sh\\n  source: the script that starts a lab\\nhk_path:\\n  value: ~/bin/hk.py\\n  source: the hygiene tool; \`hk.py hold <path> <why>\` protects a worktree from its clean\\nslots:\\n  value: 1\\n  source: the default; read only when no heavy_path is named\\nmemory_floor_mb:\\n  value: 2048\\n  source: the default; the free memory a job and a job lab each want before they start\\nold_tool_path:\\n  value: ~/bin/fastlane.py\\n  source: the old tool\\nfrozen_root:\\n  value: /srv/nuf-frozen\\n  source: one tree per repo per slot, <root>/<slot>/<repo>\\njobs_desk_session:\\n  value: null\\n  source: no jobs desk in this setup\\njob_lab_ports:\\n  value: [4300, 4400]\\n  source: clear of every builder range in apps.json\\njob_env:\\n  value: [GITHUB_TOKEN]\\n  source: a name only; the value comes from the requester's environment\\nheavy_history_path:\\n  value: ~/bin/heavy/history.log\\n  source: the slot manager's history file\\ntrain_branch_prefix:\\n  value: fl/train-\\n  source: what a train's branch starts with\\n\\n# Per platform: a key here replaces the same key above, on that platform only. The sections are named as nuf's platform file\\n# names them; any other name is refused.\\nplatforms:\\n  macos:\\n    model:\\n      value: Example Laptop 1\\n      source: made up\\n  linux:\\n    model:\\n      value: Example Server 1\\n      source: made up\\n","env":"# The job environment's shared layer (schemas/env.schema.json): names to literal strings, in Git, so no secret. Every job's steps,\\n# and \`nuf env run\`, get these on top of the names machine settings pass through; config/local/env.yaml (this machine only, chmod\\n# 600) wins over them, the step's own env over both. Nothing is expanded: a \`$\` is a \`$\`. A \`platforms:\` section may hold per-platform\\n# values, each section named as \`nuf env\` names this machine's. These names are part of a job's identity: changing one starts fresh runs.\\nEXAMPLE_SETTING: \\"on\\"\\n","localMachine":"# The machine settings of a made-up setup (examples/), the local layer: this machine only, kept out of Git with the rest of\\n# config/local/. A key here replaces the same key of config/machine.yaml and of its platform's section, whole (its value and its\\n# source). It may not have a \`platforms:\` section of its own. The made-up machine needs nothing of its own, so it is empty: write a\\n# key here, for one machine, as in config/machine.yaml, for example:\\n#\\n# memory_bytes:\\n#   value: 34359738368\\n#   source: this machine (32 GiB)\\n","apps":"{\\n  \\"version\\": 1,\\n  \\"generated_by\\": \\"examples/: a made-up setup of three repositories (shop, kit, site); no real machine, person or project\\",\\n  \\"shared_worktree_rule\\": {\\n    \\"same_name\\": \\"{repo}-fastlane\\",\\n    \\"otherwise\\": \\"{repo}-{app}-fastlane\\"\\n  },\\n  \\"apps\\": {\\n    \\"admin\\": { \\"repo\\": \\"/srv/repos/shop\\", \\"base\\": \\"develop\\", \\"own_ports\\": [4021, 4030] },\\n    \\"web\\": { \\"repo\\": \\"/srv/repos/shop\\", \\"base\\": \\"develop\\", \\"own_ports\\": [4031, 4040] },\\n    \\"web-lab\\": { \\"repo\\": \\"/srv/repos/shop\\", \\"base\\": \\"develop\\", \\"shipping_worktree\\": \\"/srv/repos/shop-verify\\", \\"own_ports\\": [4042, 4050] },\\n    \\"kit\\": { \\"repo\\": \\"/srv/repos/kit\\", \\"base\\": \\"main\\", \\"own_ports\\": [4131, 4140] },\\n    \\"kit-lab\\": { \\"repo\\": \\"/srv/repos/kit\\", \\"base\\": \\"main\\", \\"live_worktree\\": \\"/srv/repos/kit-live\\", \\"own_ports\\": [4142, 4150] },\\n    \\"site\\": { \\"repo\\": \\"/srv/repos/site\\", \\"base\\": \\"main\\", \\"own_ports\\": [4231, 4240] }\\n  }\\n}\\n","repos":"{\\n  \\"version\\": 1,\\n  \\"as_of\\": \\"2026-11-29\\",\\n  \\"repos\\": {\\n    \\"shop\\": {\\n      \\"path\\": \\"/srv/repos/shop\\",\\n      \\"visibility\\": \\"private\\",\\n      \\"landing_worktree\\": \\"/srv/repos/shop-verify\\",\\n      \\"install\\": [\\"pnpm\\", \\"install\\", \\"--frozen-lockfile\\"],\\n      \\"dependency_folders\\": [\\"node_modules\\"]\\n    },\\n    \\"kit\\": {\\n      \\"path\\": \\"/srv/repos/kit\\",\\n      \\"visibility\\": \\"public\\",\\n      \\"landing_worktree\\": \\"/srv/repos/kit-live\\",\\n      \\"install\\": [\\"npm\\", \\"ci\\"],\\n      \\"dependency_folders\\": [\\"node_modules\\"]\\n    },\\n    \\"site\\": {\\n      \\"path\\": \\"/srv/repos/site\\",\\n      \\"visibility\\": \\"public\\",\\n      \\"landing_worktree\\": \\"/srv/repos/site-fastlane\\",\\n      \\"install\\": [\\"npm\\", \\"ci\\"],\\n      \\"dependency_folders\\": [\\"node_modules\\"]\\n    }\\n  }\\n}\\n","workloads":"{\\n  \\"version\\": 1,\\n  \\"as_of\\": \\"2026-11-29\\",\\n  \\"apps\\": {\\n    \\"admin\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"check-types\\",\\n              \\"--filter\\",\\n              \\"./admin/**\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 30,\\n        \\"covers\\": [\\n          \\"unit\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"test\\",\\n              \\"--filter\\",\\n              \\"./admin/**\\"\\n            ],\\n            \\"limit_s\\": 1200,\\n            \\"proving\\": true\\n          }\\n        ]\\n      }\\n    },\\n    \\"web\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"check-types\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"lint\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"lint\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"lint\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"lint\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 30,\\n        \\"covers\\": [\\n          \\"unit\\",\\n          \\"property\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 1200,\\n            \\"proving\\": true\\n          }\\n        ],\\n        \\"property_files\\": [\\n          \\"packages/layout/test/layout.property.test.ts\\"\\n        ]\\n      }\\n    },\\n    \\"web-lab\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"check-types\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"lint\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"lint\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"lint\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"lint\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 30,\\n        \\"covers\\": [\\n          \\"unit\\",\\n          \\"property\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"run\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 1200,\\n            \\"proving\\": true\\n          }\\n        ],\\n        \\"property_files\\": [\\n          \\"packages/layout/test/layout.property.test.ts\\"\\n        ]\\n      },\\n      \\"cases\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 40,\\n        \\"covers\\": [\\n          \\"cases\\"\\n        ],\\n        \\"job_lab\\": true,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"cases\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"exec\\",\\n              \\"playwright\\",\\n              \\"test\\",\\n              \\"--grep\\",\\n              \\"@smoke\\"\\n            ],\\n            \\"limit_s\\": 1800,\\n            \\"proving\\": true,\\n            \\"env\\": {\\n              \\"LAB_BASE_URL\\": \\"{lab_url}\\"\\n            }\\n          }\\n        ]\\n      },\\n      \\"cases-all\\": {\\n        \\"repos\\": [\\n          \\"shop\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 100,\\n        \\"covers\\": [\\n          \\"cases\\"\\n        ],\\n        \\"job_lab\\": true,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"cases\\",\\n            \\"repo\\": \\"shop\\",\\n            \\"args\\": [\\n              \\"pnpm\\",\\n              \\"exec\\",\\n              \\"playwright\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 5400,\\n            \\"proving\\": true,\\n            \\"env\\": {\\n              \\"LAB_BASE_URL\\": \\"{lab_url}\\"\\n            }\\n          }\\n        ]\\n      }\\n    },\\n    \\"kit\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 15,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"run\\",\\n              \\"typecheck\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 15,\\n        \\"covers\\": [\\n          \\"unit\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      }\\n    },\\n    \\"kit-lab\\": {\\n      \\"types\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 20,\\n        \\"covers\\": [\\n          \\"types\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"types-library\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"run\\",\\n              \\"typecheck\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          },\\n          {\\n            \\"name\\": \\"types-lab\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"run\\",\\n              \\"typecheck\\",\\n              \\"--workspace\\",\\n              \\"lab\\"\\n            ],\\n            \\"limit_s\\": 300,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"lint\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 15,\\n        \\"covers\\": [\\n          \\"lint\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"lint\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"run\\",\\n              \\"lint\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ]\\n      },\\n      \\"unit\\": {\\n        \\"repos\\": [\\n          \\"kit\\"\\n        ],\\n        \\"place\\": \\"local\\",\\n        \\"limit_min\\": 15,\\n        \\"covers\\": [\\n          \\"unit\\",\\n          \\"property\\"\\n        ],\\n        \\"job_lab\\": false,\\n        \\"steps\\": [\\n          {\\n            \\"name\\": \\"unit\\",\\n            \\"repo\\": \\"kit\\",\\n            \\"args\\": [\\n              \\"npm\\",\\n              \\"test\\"\\n            ],\\n            \\"limit_s\\": 600,\\n            \\"proving\\": true\\n          }\\n        ],\\n        \\"property_files\\": [\\n          \\"test/fit.property.test.ts\\"\\n        ]\\n      }\\n    }\\n  }\\n}\\n","eyes":"{\\n  \\"version\\": 1,\\n  \\"as_of\\": \\"2026-11-25\\",\\n  \\"rules\\": []\\n}\\n"}`);
   } catch {
     return null;
   }
 }
 function readInitAssets(root) {
   const out = {};
-  for (const [name, file] of Object.entries(INIT_ASSET_FILES)) out[name] = readFileSync26(new URL(file, root), "utf8");
+  for (const [name, file] of Object.entries(INIT_ASSET_FILES)) out[name] = readFileSync27(new URL(file, root), "utf8");
   return out;
 }
 function initAssets() {
@@ -53062,7 +55343,7 @@ ${lines6}${keptLines}`;
 };
 
 // src/cli/policy.ts
-import { join as join57 } from "node:path";
+import { join as join59 } from "node:path";
 var POLICY_CHANGE = async (call3) => {
   const folder = here(call3);
   const by2 = flag(call3, "--by");
@@ -53070,7 +55351,7 @@ var POLICY_CHANGE = async (call3) => {
   if (policy.kind === "cannot") return asCannot(policy);
   const { hash } = policy;
   const unstated = unstatedLimits(policy.pools);
-  const ledger3 = join57(stateOf(folder), "ledger");
+  const ledger3 = join59(stateOf(folder), "ledger");
   const read2 = readRecords2(ledger3);
   if (read2.kind === "cannot") return asCannot(read2);
   const last = lastAdopted(read2.records);
@@ -53231,9 +55512,9 @@ var POLICY_CHANGE = async (call3) => {
     const short3 = hash.slice(0, SHORT);
     const typed2 = call3.io.terminal === void 0 ? null : await call3.io.terminal(adoptPrompt(short3, last === null ? null : last.hash.slice(0, SHORT), by2, roots.entries, previousRoots, warnings));
     if (typed2 === null) {
-      return refuse4(1, "not-confirmed", `standard input is not a terminal: an adoption is typed in the operator's own terminal, with the Policy's hash typed back; nothing was adopted, and ${WAITS_ON_OPERATOR}`, { hint: hint("policy", null) });
+      return refuse5(1, "not-confirmed", `standard input is not a terminal: an adoption is typed in the operator's own terminal, with the Policy's hash typed back; nothing was adopted, and ${WAITS_ON_OPERATOR}`, { hint: hint("policy", null) });
     }
-    if (typed2.trim() !== short3) return refuse4(1, "not-confirmed", `the hash typed back is not the Policy's (${short3}): nothing was adopted`, { hint: hint("policy", null) });
+    if (typed2.trim() !== short3) return refuse5(1, "not-confirmed", `the hash typed back is not the Policy's (${short3}): nothing was adopted`, { hint: hint("policy", null) });
   }
   const seen2 = last === null ? null : last.hash;
   const seenAct = last === null ? null : actIdOf(last);
@@ -53424,8 +55705,8 @@ var GUARD_RENDERERS = {
 };
 
 // src/adapters/job-labs.ts
-import { readFileSync as readFileSync27 } from "node:fs";
-import { join as join58 } from "node:path";
+import { readFileSync as readFileSync28 } from "node:fs";
+import { join as join60 } from "node:path";
 function probeJobLabs(home, jobs, tools) {
   const out = [];
   let ports;
@@ -53436,7 +55717,7 @@ function probeJobLabs(home, jobs, tools) {
   for (const job of jobs) {
     let doc;
     try {
-      doc = JSON.parse(readFileSync27(join58(home, "runs", job, "lab.json"), "utf8"));
+      doc = JSON.parse(readFileSync28(join60(home, "runs", job, "lab.json"), "utf8"));
     } catch {
       continue;
     }
@@ -53476,9 +55757,9 @@ function bounded2(deps, installed) {
   if (installed) return deps;
   const policy = offered(deps.data.pools, installed);
   const allowed = new Set(policy.pools.map((p) => p.id));
-  const { bridge: _bridge, relay: _relay, ...inside3 } = deps;
+  const { bridge: _bridge, relay: _relay, ...inside4 } = deps;
   return {
-    ...inside3,
+    ...inside4,
     data: { ...deps.data, pools: policy },
     // a test call's identity checks may name a local-path remote, read as `local/<parent>/<name>` (shared rule 6); an installed call never
     ...deps.identity === void 0 ? {} : { identity: { ...deps.identity, mode: "test", worktree_roots: [] } },
@@ -53503,8 +55784,8 @@ function boundedStop(deps, installed) {
 }
 
 // src/adapters/breaker-files.ts
-import { chmodSync as chmodSync6, closeSync as closeSync12, linkSync as linkSync8, lstatSync as lstatSync26, mkdirSync as mkdirSync22, openSync as openSync12, renameSync as renameSync17, unlinkSync as unlinkSync12, utimesSync, writeFileSync as writeFileSync20, writeSync as writeSync2 } from "node:fs";
-import { join as join59 } from "node:path";
+import { chmodSync as chmodSync6, closeSync as closeSync13, linkSync as linkSync8, lstatSync as lstatSync28, mkdirSync as mkdirSync24, openSync as openSync13, renameSync as renameSync19, unlinkSync as unlinkSync13, utimesSync as utimesSync2, writeFileSync as writeFileSync21, writeSync as writeSync3 } from "node:fs";
+import { join as join61 } from "node:path";
 var BREAKER_DIR = "cache";
 var BREAKER_CACHE_FILE = "breaker.json";
 var BREAKER_LOCK_FILE = "breaker.lock";
@@ -53516,16 +55797,16 @@ var WAS = ["open", "closed", "unread"];
 var MAX_CANCEL_WHY = 120;
 var MAX_KEPT_GATES = 8;
 var MAX_ID = 64;
-var isLink4 = (path) => {
+var isLink5 = (path) => {
   try {
-    return lstatSync26(path).isSymbolicLink();
+    return lstatSync28(path).isSymbolicLink();
   } catch {
     return false;
   }
 };
 var reading2 = (v) => typeof v === "string" && v.length > 0 && v.length <= MAX_AT2;
 function readJson2(file, max = MAX_FILE_BYTES3) {
-  if (isLink4(file)) return null;
+  if (isLink5(file)) return null;
   const read2 = readBounded(file, max);
   if (read2 === null || read2.cut) return null;
   try {
@@ -53535,7 +55816,7 @@ function readJson2(file, max = MAX_FILE_BYTES3) {
   }
 }
 function readBreakerCache(folder) {
-  const v = readJson2(join59(stateOf(folder), BREAKER_DIR, BREAKER_CACHE_FILE));
+  const v = readJson2(join61(stateOf(folder), BREAKER_DIR, BREAKER_CACHE_FILE));
   if (!isPlainObject(v) || v["version"] !== 1) return EMPTY_CACHE;
   const last = v["last_check"];
   const b = v["blind"];
@@ -53591,22 +55872,22 @@ function writeBreakerCache(folder, cache) {
   return writeCacheFile(folder, BREAKER_CACHE_FILE, body13, "the breaker's cache");
 }
 function writeCacheFile(folder, name, text5, what) {
-  const dir = join59(stateOf(folder), BREAKER_DIR);
-  const file = join59(dir, name);
-  const tmp = join59(dir, `${name}.${process.pid}.tmp`);
+  const dir = join61(stateOf(folder), BREAKER_DIR);
+  const file = join61(dir, name);
+  const tmp = join61(dir, `${name}.${process.pid}.tmp`);
   try {
-    if (isLink4(dir) || isLink4(file)) return `${dir} holds a link`;
-    mkdirSync22(dir, { recursive: true, mode: 448 });
+    if (isLink5(dir) || isLink5(file)) return `${dir} holds a link`;
+    mkdirSync24(dir, { recursive: true, mode: 448 });
     try {
-      unlinkSync12(tmp);
+      unlinkSync13(tmp);
     } catch {
     }
-    writeFileSync20(tmp, text5, { flag: "wx", mode: 384 });
-    renameSync17(tmp, file);
+    writeFileSync21(tmp, text5, { flag: "wx", mode: 384 });
+    renameSync19(tmp, file);
     return null;
   } catch (e2) {
     try {
-      unlinkSync12(tmp);
+      unlinkSync13(tmp);
     } catch {
     }
     const code = e2.code;
@@ -53652,10 +55933,10 @@ function gapOf(v) {
   return void 0;
 }
 function readRelayFindings(folder) {
-  const file = join59(stateOf(folder), BREAKER_DIR, RELAY_CACHE_FILE);
+  const file = join61(stateOf(folder), BREAKER_DIR, RELAY_CACHE_FILE);
   let there = false;
   try {
-    lstatSync26(file);
+    lstatSync28(file);
     there = true;
   } catch {
     there = false;
@@ -53704,8 +55985,8 @@ function writeRelayFindings(folder, findings) {
 function planOf2(dir, files) {
   const plan = [];
   for (const f of files) {
-    const file = join59(dir, f.path);
-    if (isLink4(file)) return { cannot: `${file} is a link, which is never written through` };
+    const file = join61(dir, f.path);
+    if (isLink5(file)) return { cannot: `${file} is a link, which is never written through` };
     const there = readBounded(file, f.bytes.length + 1);
     const same2 = there !== null && !there.cut && Buffer.from(there.bytes).equals(Buffer.from(f.bytes));
     plan.push({ file, path: f.path, bytes: f.bytes, outcome: there === null ? "written" : same2 ? "same" : "differs" });
@@ -53728,18 +56009,18 @@ function writeRelayFiles(dir, files, force) {
     if (!force && plan.some((p) => p.outcome === "differs")) return plan.filter((p) => p.outcome === "differs").map((p) => ({ path: p.path, outcome: "differs" }));
     for (const p of plan) {
       if (p.outcome === "same") continue;
-      const parent = join59(p.file, "..");
-      const first2 = mkdirSync22(parent, { recursive: true, mode: 493 });
+      const parent = join61(p.file, "..");
+      const first2 = mkdirSync24(parent, { recursive: true, mode: 493 });
       if (first2 !== void 0) {
-        for (let d2 = parent; ; d2 = join59(d2, "..")) {
+        for (let d2 = parent; ; d2 = join61(d2, "..")) {
           chmodSync6(d2, 493);
-          if (d2 === first2 || d2 === join59(d2, "..")) break;
+          if (d2 === first2 || d2 === join61(d2, "..")) break;
         }
       }
       const tmp = `${p.file}.${process.pid}.tmp`;
-      writeFileSync20(tmp, p.bytes, { flag: "wx", mode: 420 });
+      writeFileSync21(tmp, p.bytes, { flag: "wx", mode: 420 });
       chmodSync6(tmp, 420);
-      renameSync17(tmp, p.file);
+      renameSync19(tmp, p.file);
     }
     return plan.map((p) => ({ path: p.path, outcome: p.outcome === "same" ? "same" : "written" }));
   } catch (e2) {
@@ -53765,7 +56046,7 @@ var LOCK_MAKING_S = 10;
 function lockLook(file, alive, now_ms) {
   let mtime_ms;
   try {
-    mtime_ms = lstatSync26(file).mtimeMs;
+    mtime_ms = lstatSync28(file).mtimeMs;
   } catch {
     return "gone";
   }
@@ -53776,21 +56057,21 @@ function lockLook(file, alive, now_ms) {
   return alive(holder) ? `another breaker check is running (process ${holder})` : "stale";
 }
 function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms = Date.now) {
-  const dir = join59(stateOf(folder), BREAKER_DIR);
-  const file = join59(dir, BREAKER_LOCK_FILE);
+  const dir = join61(stateOf(folder), BREAKER_DIR);
+  const file = join61(dir, BREAKER_LOCK_FILE);
   const make = () => {
     let fd;
     try {
-      fd = openSync12(file, "wx", 384);
+      fd = openSync13(file, "wx", 384);
     } catch (e2) {
       if (e2.code === "EEXIST") return null;
       return { kind: "cannot", why: `the breaker's lock could not be made: ${e2.code ?? "an error"}` };
     }
     try {
-      writeSync2(fd, `${JSON.stringify({ pid })}
+      writeSync3(fd, `${JSON.stringify({ pid })}
 `);
     } finally {
-      closeSync12(fd);
+      closeSync13(fd);
     }
     let released = false;
     return {
@@ -53800,7 +56081,7 @@ function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms =
         if (released || holderOf2(file) !== pid) return;
         try {
           const at_s = now_ms() / 1e3;
-          utimesSync(file, at_s, at_s);
+          utimesSync2(file, at_s, at_s);
         } catch {
         }
       },
@@ -53809,15 +56090,15 @@ function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms =
         released = true;
         if (holderOf2(file) !== pid) return;
         try {
-          unlinkSync12(file);
+          unlinkSync13(file);
         } catch {
         }
       }
     };
   };
   try {
-    if (isLink4(dir) || isLink4(file)) return { kind: "cannot", why: `${dir} holds a link` };
-    mkdirSync22(dir, { recursive: true, mode: 448 });
+    if (isLink5(dir) || isLink5(file)) return { kind: "cannot", why: `${dir} holds a link` };
+    mkdirSync24(dir, { recursive: true, mode: 448 });
   } catch (e2) {
     return { kind: "cannot", why: `the breaker's cache folder could not be made: ${e2.code ?? "an error"}` };
   }
@@ -53826,9 +56107,9 @@ function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms =
   const look2 = lockLook(file, alive, now_ms);
   if (look2 === "gone") return make() ?? { kind: "busy", why: "another breaker check took the lock just now, so this one exits at once" };
   if (look2 !== "stale") return { kind: "busy", why: `${look2}, so this one exits at once` };
-  const aside = join59(dir, `${BREAKER_LOCK_FILE}.${pid}.stale`);
+  const aside = join61(dir, `${BREAKER_LOCK_FILE}.${pid}.stale`);
   try {
-    renameSync17(file, aside);
+    renameSync19(file, aside);
   } catch {
     return { kind: "busy", why: "another breaker check took the lock just now, so this one exits at once" };
   }
@@ -53839,13 +56120,13 @@ function takeCheckLock(folder, alive = processAlive, pid = process.pid, now_ms =
     } catch {
     }
     try {
-      unlinkSync12(aside);
+      unlinkSync13(aside);
     } catch {
     }
     return { kind: "busy", why: `${moved}, so this one exits at once` };
   }
   try {
-    unlinkSync12(aside);
+    unlinkSync13(aside);
   } catch {
   }
   return make() ?? { kind: "busy", why: "another breaker check took the lock just now, so this one exits at once" };
@@ -54316,6 +56597,24 @@ function clockOf2(call3) {
   return isInstant(now2) || isNaiveTime(now2) ? now2 : cannotJudge2(`cannot judge: the time ${JSON.stringify(now2)} is not YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS`);
 }
 
+// src/cli/artifacts-line.ts
+var FAULT_WORDS = {
+  "none-came": "the run sent no returned files back",
+  manifest: "the returned files' manifest does not read, so none was believed",
+  archive: "the returned files' archive was refused, so none was believed",
+  "not-stored": "the returned files could not be stored on this machine"
+};
+var sizeText = (n3) => n3 < 1024 ? `${n3} B` : n3 < 1024 * 1024 ? `${Math.round(n3 / 1024 * 10) / 10} KiB` : `${Math.round(n3 / 1024 / 1024 * 10) / 10} MiB`;
+function artifactsLine(job, a) {
+  if (a === void 0) return "";
+  if (a.fault !== void 0) return `  artifacts: none kept (${FAULT_WORDS[a.fault]})
+`;
+  const refused6 = a.rejected === 0 ? "" : `, ${a.rejected} refused`;
+  const where2 = a.count === 0 ? "" : a.available ? `  (${hint("job", "artifacts", job)})` : ", no longer kept here";
+  return `${oneLine(`  artifacts: ${a.count} file${a.count === 1 ? "" : "s"}, ${sizeText(a.total_bytes)}${refused6}${where2}`)}
+`;
+}
+
 // src/cli/jobs.ts
 function world(call3) {
   const made2 = call3.io.jobWorld(here(call3), call3.env, call3.io.now);
@@ -54338,8 +56637,8 @@ function estopWorldOf(call3) {
   const stop = call3.io.stopWorld?.(folder, call3.env, call3.io.now);
   if (stop === void 0) return { world: jobs === null ? null : { stop: jobs, jobs }, connected: jobs !== null, append, skipped: [], notes: [] };
   if ("cannot" in stop) {
-    const none = jobs === null ? null : withNoConnections(jobs);
-    return { world: none === null ? null : { stop: none, jobs: none }, connected: false, append, skipped: [], notes: [stop.cannot] };
+    const none2 = jobs === null ? null : withNoConnections(jobs);
+    return { world: none2 === null ? null : { stop: none2, jobs: none2 }, connected: false, append, skipped: [], notes: [stop.cannot] };
   }
   const deps = boundedStop(stop.deps, folder.installed);
   return { world: { stop: deps, jobs: jobs === null ? null : withAdoptedConnections(jobs, deps) }, connected: true, append, skipped: stop.skipped ?? [], notes: stop.notes ?? [] };
@@ -54542,14 +56841,14 @@ var LIST = async (call3) => {
 function refusedFor(deps, by2, what, requester) {
   if (mayStopOthers(deps, by2) || requester !== null && by2 === requester) return null;
   const who = requester === null ? `only the jobs desk (${deps.data.desk}) may ${what}` : `${what} is ${requester}'s; only the requester or the jobs desk (${deps.data.desk}) may`;
-  return refuse4(1, "refused", `${by2} is refused: ${who}`);
+  return refuse5(1, "refused", `${by2} is refused: ${who}`);
 }
 var stopEvents = (state, id2) => {
   const e2 = currentOf(state, id2);
   return e2 === null || e2.ended !== null || e2.stop !== null ? [] : ["job-stop"];
 };
-function holdLine(hold, joined, t) {
-  return joined ? oneLine(`joined hold ${hold.id}, opened by ${hold.by} at ${t(hold.at)}: a job resume of it ends it for every caller that asked for it`) : `hold ${hold.id} open: no new job starts until job resume ${hold.id}`;
+function holdLine(hold, joined2, t) {
+  return joined2 ? oneLine(`joined hold ${hold.id}, opened by ${hold.by} at ${t(hold.at)}: a job resume of it ends it for every caller that asked for it`) : `hold ${hold.id} open: no new job starts until job resume ${hold.id}`;
 }
 var cancelled2 = (id2, status2) => ({ job: id2, state: status2.state, status: status2 });
 var CANCEL = async (call3) => {
@@ -54692,7 +56991,7 @@ var JOB_RENDERERS = {
 ${fenced(g.reply.split("\n"))}`;
     }).join("");
     return `${statusLine(s, b["orphaned"] === true).replace(/\n$/, "")}${step}${tail2}${retired}
-${cacheLine(s.cache)}${costLine(b["cost"])}${vendorRunLines(b["vendor_runs"])}${refsLine(b["refs"])}${readingsLines(b["readings"])}${bridge}`;
+${cacheLine(s.cache)}${artifactsLine(s.job, s.artifacts)}${costLine(b["cost"])}${vendorRunLines(b["vendor_runs"])}${refsLine(b["refs"])}${readingsLines(b["readings"])}${bridge}`;
   },
   "job logs": (e2) => {
     const b = body5(e2);
@@ -54766,19 +57065,19 @@ ${open2}${rows(b["ended"]).map((s) => statusLine(s)).join("")}${(b["problems"] ?
 };
 
 // src/adapters/usage-reads.ts
-import { createHash as createHash22 } from "node:crypto";
-import { linkSync as linkSync9, lstatSync as lstatSync27, mkdirSync as mkdirSync23, readFileSync as readFileSync28, renameSync as renameSync18, unlinkSync as unlinkSync13, writeFileSync as writeFileSync21 } from "node:fs";
-import { join as join60 } from "node:path";
+import { createHash as createHash23 } from "node:crypto";
+import { linkSync as linkSync9, lstatSync as lstatSync29, mkdirSync as mkdirSync25, readFileSync as readFileSync29, renameSync as renameSync20, unlinkSync as unlinkSync14, writeFileSync as writeFileSync22 } from "node:fs";
+import { join as join62 } from "node:path";
 
 // src/adapters/usage-stops.ts
-import { createHash as createHash21 } from "node:crypto";
+import { createHash as createHash22 } from "node:crypto";
 var USAGE_STOP_EVENT = "usage-reader-stopped";
 function canonical2(v) {
   if (Array.isArray(v)) return `[${v.map(canonical2).join(",")}]`;
   if (isPlainObject(v)) return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical2(v[k])}`).join(",")}}`;
   return JSON.stringify(v ?? null);
 }
-var settingsHash = (p) => createHash21("sha256").update(canonical2({ usage_reader: p.usage_reader ?? null, usage_parameters: p.usage_parameters ?? null })).digest("hex");
+var settingsHash = (p) => createHash22("sha256").update(canonical2({ usage_reader: p.usage_reader ?? null, usage_parameters: p.usage_parameters ?? null })).digest("hex");
 var MAX_STOP_WHY = 160;
 function heldStops(records, providers) {
   const held = /* @__PURE__ */ new Map();
@@ -54804,24 +57103,24 @@ var VERSION = 1;
 var MAX_FILE_BYTES4 = 256 * 1024;
 var MAX_PROVIDERS = 256;
 var MAX_DETAIL = 300;
-var isLink5 = (path) => {
+var isLink6 = (path) => {
   try {
-    return lstatSync27(path).isSymbolicLink();
+    return lstatSync29(path).isSymbolicLink();
   } catch {
     return false;
   }
 };
-function trusted3(path) {
-  const st = lstatSync27(path);
+function trusted4(path) {
+  const st = lstatSync29(path);
   if (!st.isFile() || st.size > MAX_FILE_BYTES4) return false;
   if (typeof process.getuid === "function" && st.uid !== process.getuid()) return false;
   return (st.mode & 18) === 0;
 }
 var MAX_STOPS = 256;
 function readCacheDoc(state) {
-  const file = join60(state, USAGE_CACHE_DIR, USAGE_CACHE_FILE);
+  const file = join62(state, USAGE_CACHE_DIR, USAGE_CACHE_FILE);
   try {
-    if (!trusted3(file)) return null;
+    if (!trusted4(file)) return null;
     const held = readBounded(file, MAX_FILE_BYTES4);
     if (held === null || held.cut) return null;
     const doc = JSON.parse(new TextDecoder().decode(held.bytes));
@@ -54841,7 +57140,7 @@ function usageReaderKey(pools, table2, b) {
   const refMeta = {};
   for (const ref of refs) refMeta[ref] = Object.hasOwn(table2.references, ref) ? table2.references[ref] : null;
   const program = isPlainObject(table2) && typeof table2.program === "string" ? table2.program : null;
-  return createHash22("sha256").update(canonicalKeyJson({
+  return createHash23("sha256").update(canonicalKeyJson({
     usage_reader: b.usage_reader ?? null,
     usage_parameters: b.usage_parameters ?? null,
     account_ref: b.account_ref ?? null,
@@ -54932,30 +57231,30 @@ function lockOwnerLives(text5) {
   return owner.pid === process.pid || isPidAlive(owner.pid);
 }
 function writeUsageCache(state, providers, stops, canCommit) {
-  const dir = join60(state, USAGE_CACHE_DIR);
-  const file = join60(dir, USAGE_CACHE_FILE);
+  const dir = join62(state, USAGE_CACHE_DIR);
+  const file = join62(dir, USAGE_CACHE_FILE);
   try {
-    if (isLink5(dir) || isLink5(file)) return false;
-    mkdirSync23(dir, { recursive: true });
-    const tmp = join60(dir, `${USAGE_CACHE_FILE}.${process.pid}.${++cacheTmpSeq}.tmp`);
+    if (isLink6(dir) || isLink6(file)) return false;
+    mkdirSync25(dir, { recursive: true });
+    const tmp = join62(dir, `${USAGE_CACHE_FILE}.${process.pid}.${++cacheTmpSeq}.tmp`);
     try {
       try {
-        unlinkSync13(tmp);
+        unlinkSync14(tmp);
       } catch {
       }
-      writeFileSync21(tmp, `${JSON.stringify({ version: VERSION, providers, ...stops.length === 0 ? {} : { stops } }, null, 2)}
+      writeFileSync22(tmp, `${JSON.stringify({ version: VERSION, providers, ...stops.length === 0 ? {} : { stops } }, null, 2)}
 `, { flag: "wx", mode: 384 });
       if (canCommit !== void 0 && !canCommit()) {
         try {
-          unlinkSync13(tmp);
+          unlinkSync14(tmp);
         } catch {
         }
         return false;
       }
-      renameSync18(tmp, file);
+      renameSync20(tmp, file);
     } catch (error) {
       try {
-        unlinkSync13(tmp);
+        unlinkSync14(tmp);
       } catch {
       }
       throw error;
@@ -54966,39 +57265,39 @@ function writeUsageCache(state, providers, stops, canCommit) {
   }
 }
 function modifyUsageCacheSync(state, mutator) {
-  const dir = join60(state, USAGE_CACHE_DIR);
-  const file = join60(dir, USAGE_CACHE_FILE);
-  const lockFile = join60(dir, "usage.lock");
+  const dir = join62(state, USAGE_CACHE_DIR);
+  const file = join62(dir, USAGE_CACHE_FILE);
+  const lockFile = join62(dir, "usage.lock");
   const mine = JSON.stringify({ pid: process.pid, start: getSelfStart(), nonce: ++lockNonce });
   let lockStat = null;
   let acquired = false;
   const ownsLock = () => {
     if (!acquired || lockStat === null) return false;
     try {
-      const st = lstatSync27(lockFile);
+      const st = lstatSync29(lockFile);
       if (!st.isFile() || st.ino !== lockStat.ino || st.dev !== lockStat.dev) return false;
-      return readFileSync28(lockFile, "utf8") === mine;
+      return readFileSync29(lockFile, "utf8") === mine;
     } catch {
       return false;
     }
   };
   try {
-    if (isLink5(dir) || isLink5(file) || isLink5(lockFile)) {
+    if (isLink6(dir) || isLink6(file) || isLink6(lockFile)) {
       const diskP = readUsageCacheEntries(state);
       return { locked: false, wrote: false, providers: diskP, mergedProviders: diskP, stops: readCachedStops(state) };
     }
-    mkdirSync23(dir, { recursive: true });
+    mkdirSync25(dir, { recursive: true });
     for (let i = 0; i < LOCK_TRIES; i++) {
-      const tmpLock = join60(dir, `.usage-lock.${process.pid}.${++lockTmpSeq}.tmp`);
+      const tmpLock = join62(dir, `.usage-lock.${process.pid}.${++lockTmpSeq}.tmp`);
       let linked = false;
       try {
-        writeFileSync21(tmpLock, mine, { flag: "wx", mode: 384 });
+        writeFileSync22(tmpLock, mine, { flag: "wx", mode: 384 });
         try {
           linkSync9(tmpLock, lockFile);
           linked = true;
         } finally {
           try {
-            unlinkSync13(tmpLock);
+            unlinkSync14(tmpLock);
           } catch {
           }
         }
@@ -55008,8 +57307,8 @@ function modifyUsageCacheSync(state, mutator) {
       }
       if (linked) {
         try {
-          const st = lstatSync27(lockFile);
-          if (st.isFile() && readFileSync28(lockFile, "utf8") === mine) {
+          const st = lstatSync29(lockFile);
+          if (st.isFile() && readFileSync29(lockFile, "utf8") === mine) {
             lockStat = { ino: st.ino, dev: st.dev };
             acquired = true;
             break;
@@ -55019,12 +57318,12 @@ function modifyUsageCacheSync(state, mutator) {
         continue;
       }
       try {
-        const st = lstatSync27(lockFile);
+        const st = lstatSync29(lockFile);
         if (st.isSymbolicLink()) {
           const diskP = readUsageCacheEntries(state);
           return { locked: false, wrote: false, providers: diskP, mergedProviders: diskP, stops: readCachedStops(state) };
         }
-        const heldText2 = readFileSync28(lockFile, "utf8");
+        const heldText2 = readFileSync29(lockFile, "utf8");
         const parsed = parseLockOwner(heldText2);
         if (parsed !== null) {
           if (lockOwnerLives(heldText2)) {
@@ -55041,12 +57340,12 @@ function modifyUsageCacheSync(state, mutator) {
           continue;
         }
         try {
-          const again = readFileSync28(lockFile, "utf8");
+          const again = readFileSync29(lockFile, "utf8");
           if (again === heldText2) {
-            const aside = join60(dir, `.stale-usage-lock.${process.pid}.${++lockTmpSeq}.tmp`);
+            const aside = join62(dir, `.stale-usage-lock.${process.pid}.${++lockTmpSeq}.tmp`);
             try {
-              renameSync18(lockFile, aside);
-              unlinkSync13(aside);
+              renameSync20(lockFile, aside);
+              unlinkSync14(aside);
             } catch {
             }
           }
@@ -55084,7 +57383,7 @@ function modifyUsageCacheSync(state, mutator) {
   } finally {
     if (ownsLock()) {
       try {
-        unlinkSync13(lockFile);
+        unlinkSync14(lockFile);
       } catch {
       }
     }
@@ -55399,22 +57698,22 @@ async function usageStates(o) {
     return mergeCachedEntry(base, incoming, byId.get(id2), o.pools, o.window.from);
   };
   const applyUpdates = (base, prune) => {
-    const merged = { ...base };
+    const merged2 = { ...base };
     let changed = false;
     for (const [id2, incoming] of updates) {
-      const mergedEntry = resolveUpdate(id2, merged[id2], incoming);
-      if (merged[id2] === void 0 || JSON.stringify(merged[id2]) !== JSON.stringify(mergedEntry)) {
-        merged[id2] = mergedEntry;
+      const mergedEntry = resolveUpdate(id2, merged2[id2], incoming);
+      if (merged2[id2] === void 0 || JSON.stringify(merged2[id2]) !== JSON.stringify(mergedEntry)) {
+        merged2[id2] = mergedEntry;
         changed = true;
       }
       if (startedFuture.get(id2) === true) {
         const b = byId.get(id2);
         for (const legacy of b?.legacy_ids ?? []) {
-          const legDisk = merged[legacy];
+          const legDisk = merged2[legacy];
           if (legDisk !== void 0 && legDisk.key === incoming.key && isEntryFuture(legDisk) && JSON.stringify(legDisk) === JSON.stringify(kept2[legacy])) {
             const stripped = stripFutureParts(legDisk);
-            if (stripped.last === null && stripped.failure === null) delete merged[legacy];
-            else merged[legacy] = stripped;
+            if (stripped.last === null && stripped.failure === null) delete merged2[legacy];
+            else merged2[legacy] = stripped;
             changed = true;
           }
         }
@@ -55422,14 +57721,14 @@ async function usageStates(o) {
     }
     if (prune) {
       const activeIds = activeReaderIds(prunePools);
-      for (const id2 of Object.keys(merged)) {
+      for (const id2 of Object.keys(merged2)) {
         if (!activeIds.has(id2)) {
-          delete merged[id2];
+          delete merged2[id2];
           changed = true;
         }
       }
     }
-    return { providers: merged, changed };
+    return { providers: merged2, changed };
   };
   const setOutFromProviders = (providersMap) => {
     for (const [id2, incoming] of updates) {
@@ -55448,13 +57747,13 @@ async function usageStates(o) {
     const res = modifyUsageCacheSync(o.state, (diskProviders, diskStops) => {
       const stillValidLocked = o.stillAdopted === void 0 || o.stillAdopted();
       appliedUpdates = stillValidLocked;
-      const { providers: merged, changed } = stillValidLocked ? applyUpdates(diskProviders, o.pruneRetired === true) : { providers: { ...diskProviders }, changed: false };
+      const { providers: merged2, changed } = stillValidLocked ? applyUpdates(diskProviders, o.pruneRetired === true) : { providers: { ...diskProviders }, changed: false };
       let dirty = changed;
       const stops = [...stoppedNow.map((s) => s.stop), ...diskStops.filter((c) => !stoppedNow.some((s) => same2(s.stop, c)))].slice(0, MAX_STOPS);
       if (stoppedNow.length > 0 && stoppedNow.some((s) => !diskStops.some((c) => same2(s.stop, c) && c.why === s.stop.why))) {
         dirty = true;
       }
-      return { providers: merged, stops, dirty };
+      return { providers: merged2, stops, dirty };
     });
     cached = res.wrote || stoppedNow.length > 0 && stoppedNow.every((s) => res.stops.some((c) => same2(s.stop, c)));
     modifiedStops = res.stops;
@@ -55716,8 +58015,8 @@ var RENDER_BILL = (e2) => {
 var JOB_MONEY_RENDERERS = { "job budget": RENDER_BUDGET, "job usage": RENDER_USAGE, "job bill": RENDER_BILL };
 
 // src/adapters/metrics-files.ts
-import { readFileSync as readFileSync29 } from "node:fs";
-import { join as join61 } from "node:path";
+import { readFileSync as readFileSync30 } from "node:fs";
+import { join as join63 } from "node:path";
 
 // src/core/metrics.ts
 var spanMinutes = (e2, frame) => {
@@ -55946,7 +58245,7 @@ function readReportFacts(home, state) {
 }
 function heavyHistoryPath(env, fromMachine) {
   const dir = env["HEAVY_DIR"];
-  if (dir !== void 0 && dir !== "") return join61(dir.replace(/\/+$/, ""), "history.log");
+  if (dir !== void 0 && dir !== "") return join63(dir.replace(/\/+$/, ""), "history.log");
   const home = env["HOME"];
   if (fromMachine === null) return null;
   return home !== void 0 && home.startsWith("/") ? expandHome(fromMachine, home) : fromMachine.startsWith("/") ? fromMachine : null;
@@ -55954,7 +58253,7 @@ function heavyHistoryPath(env, fromMachine) {
 function readHeavyHistory(path) {
   let text5;
   try {
-    text5 = readFileSync29(path, "utf8");
+    text5 = readFileSync30(path, "utf8");
   } catch (e2) {
     if (e2.code === "ENOENT") return { kind: "missing", path };
     return { kind: "unreadable", path, why: e2.message };
@@ -56125,8 +58424,8 @@ function kindOfJob(s) {
     if (o.kind === "red") return "failed";
     return doneCauseOf(o) === "refused" ? "refused" : "none";
   }
-  const standing = standingOfStatus(s);
-  return standing === "needs-operator" ? "operator" : standing === "held" ? "paused" : "moving";
+  const standing2 = standingOfStatus(s);
+  return standing2 === "needs-operator" ? "operator" : standing2 === "held" ? "paused" : "moving";
 }
 function submitAnswer(s) {
   const k = kindOfJob(s);
@@ -56142,6 +58441,15 @@ function placementAnswer(answer3) {
   return { exit: 0, why: null };
 }
 var exitOfJob = (command, s) => command === "submit" ? submitAnswer(s) : followAnswer(s);
+var MANY_PRIORITY = ["timed-out", "did-not-run", "waits-on-operator", "held", "check-red", "refused"];
+function followManyAnswer(statuses) {
+  const answers2 = statuses.map(followAnswer);
+  for (const why2 of MANY_PRIORITY) {
+    const found = answers2.find((a) => a.why === why2);
+    if (found !== void 0) return found;
+  }
+  return { exit: 0, why: null };
+}
 function followAnswer(s) {
   switch (kindOfJob(s)) {
     case "passed":
@@ -56162,43 +58470,90 @@ function followAnswer(s) {
 }
 
 // src/cli/job-follow.ts
-var FOLLOW = async (call3) => {
-  const w = world(call3);
-  if (isReply(w)) return w;
-  const l = ledger(w.deps);
-  if (isLedgerReply(l)) return l;
-  const id2 = call3.args[0];
-  const unknown3 = unknownJob(l.state, [id2]);
-  if (unknown3 !== null) return unknown3;
-  const followed = await followUntil(w.deps, id2, { timeout_s: timeoutOf(call3) });
-  if (followed.kind === "cannot") return asCannot(followed);
-  const read2 = readJobState(w.deps.folder);
-  if (read2.kind === "cannot") return asCannot(read2);
-  const s = followed.status;
-  const actor2 = flag(call3, "--actor");
-  const claimed = followed.end === "done" ? await claimResult(w.deps, id2, flag(call3, "--by"), actor2 ?? void 0) : null;
-  const result = displayOf(call3, read2.state.frame).show({
-    job: s.job,
-    state: s.state,
-    wait: s.wait,
-    outcome: s.outcome,
-    timed_out: followed.end === "timeout",
-    status: s,
-    events: eventsOf(s.job, read2.records),
-    claimed: claimed !== null && claimed.kind === "yes" && (claimed.claim === "claimed" || claimed.claim === "already")
-  }, EVENT_TIMES);
-  const answer3 = followAnswer(s);
-  if (answer3.exit === 0 || answer3.why === null) return ok(result);
+function followMessage(s, why2) {
   const o = s.outcome;
-  const message2 = {
+  return {
     "check-red": `${s.workload} is red at ${o?.kind === "red" ? o.step : "?"} (${s.job})`,
     refused: `${s.job} was refused: ${o?.kind === "did-not-run" ? o.why : "a rule said no"}`,
     "did-not-run": `${s.job} ${stateText(s)}`,
     "timed-out": `timed out: ${s.job} is ${stateText(s)}; nothing was stopped`,
     held: `${s.job} is paused and its time is up; nothing is wrong, and it goes on when the hold ends`,
     "waits-on-operator": `${s.job} waits for the operator: ${s.wait?.reason ?? "?"}; nothing is wrong, and it goes on once that is fixed`
-  }[answer3.why];
-  return refuse4(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", s.job) });
+  }[why2];
+}
+async function claimedAtDone(call3, deps, item) {
+  if (item.end !== "done") return false;
+  const claimed = await claimResult(deps, item.status.job, flag(call3, "--by"), flag(call3, "--actor") ?? void 0);
+  return claimed.kind === "yes" && (claimed.claim === "claimed" || claimed.claim === "already");
+}
+var jobResult = (item, events, claimed) => {
+  const s = item.status;
+  return { job: s.job, state: s.state, wait: s.wait, outcome: s.outcome, timed_out: item.end === "timeout", status: s, events, claimed };
+};
+function inFlightOf2(state, by2) {
+  const flying = new Set(inFlight(state).map((e2) => e2.id));
+  const runs = jobList(state, by2).map((r) => currentOf(state, r.job)?.id);
+  return [...new Set(runs.filter((id2) => id2 !== void 0 && flying.has(id2)))];
+}
+var COUNTED_AS = {
+  passed: "passed",
+  failed: "failed",
+  refused: "refused",
+  none: "did_not_run",
+  operator: "operator",
+  paused: "held",
+  moving: "timed_out"
+};
+function countsOf(statuses) {
+  const counts = { total: statuses.length, passed: 0, failed: 0, refused: 0, did_not_run: 0, operator: 0, held: 0, timed_out: 0 };
+  for (const s of statuses) counts[COUNTED_AS[kindOfJob(s)]]++;
+  return counts;
+}
+async function followOne(call3, deps, id2) {
+  const followed = await followUntil(deps, id2, { timeout_s: timeoutOf(call3) });
+  if (followed.kind === "cannot") return asCannot(followed);
+  const read2 = readJobState(deps.folder);
+  if (read2.kind === "cannot") return asCannot(read2);
+  const s = followed.status;
+  const item = { status: s, end: followed.end };
+  const claimed = await claimedAtDone(call3, deps, item);
+  const result = displayOf(call3, read2.state.frame).show(jobResult(item, eventsOf(s.job, read2.records), claimed), EVENT_TIMES);
+  const answer3 = followAnswer(s);
+  if (answer3.exit === 0 || answer3.why === null) return ok(result);
+  return refuse5(answer3.exit, answer3.why, followMessage(s, answer3.why), { result, hint: hint("job", "show", s.job) });
+}
+async function followSet(call3, deps, ids) {
+  const followed = await followMany(deps, ids, { timeout_s: timeoutOf(call3) });
+  if (followed.kind === "cannot") return asCannot(followed);
+  const read2 = readJobState(deps.folder);
+  if (read2.kind === "cannot") return asCannot(read2);
+  const jobs = [];
+  for (const item of followed.items) {
+    const claimed = await claimedAtDone(call3, deps, item);
+    jobs.push(jobResult(item, eventsOf(item.status.job, read2.records), claimed));
+  }
+  const statuses = followed.items.map((i) => i.status);
+  const counts = countsOf(statuses);
+  const result = displayOf(call3, read2.state.frame).show({ jobs, timed_out: followed.end === "timeout", counts }, { jobs: [EVENT_TIMES] });
+  const answer3 = followManyAnswer(statuses);
+  if (answer3.exit === 0 || answer3.why === null) return ok(result);
+  const about = statuses.find((s) => followAnswer(s).why === answer3.why);
+  const message2 = `${followMessage(about, answer3.why)} (${counts.passed} of ${counts.total} passed)`;
+  return refuse5(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", about.job) });
+}
+var FOLLOW = async (call3) => {
+  const mine = has(call3, "--mine");
+  if (mine && call3.args.length > 0) return usage("--mine takes no job id: it follows the stream's jobs in flight", helpHint("job", "follow"));
+  if (!mine && call3.args.length === 0) return usage("give a job id, or --mine", helpHint("job", "follow"));
+  const w = world(call3);
+  if (isReply(w)) return w;
+  const l = ledger(w.deps);
+  if (isLedgerReply(l)) return l;
+  if (mine) return followSet(call3, w.deps, inFlightOf2(l.state, flag(call3, "--by")));
+  const ids = [...new Set(call3.args)];
+  const unknown3 = unknownJob(l.state, ids);
+  if (unknown3 !== null) return unknown3;
+  return call3.args.length === 1 ? followOne(call3, w.deps, ids[0]) : followSet(call3, w.deps, ids);
 };
 var FOLLOW_HANDLERS = { "job follow": FOLLOW };
 var EVENT_TIMES = { events: [{ at: "rec" }] };
@@ -56226,12 +58581,21 @@ function eventLine(e2, t) {
   return `${oneLine(`${e2.n}  ${e2.type}  ${t(e2.at)}  ${what}`.trimEnd())}
 `;
 }
+function setText(jobs, counts) {
+  if (jobs.length === 0) return "followed 0 jobs: none is in flight\n";
+  const lines6 = jobs.map((j) => `${statusLine(j.status)}${artifactsLine(j.status.job, j.status.artifacts)}`).join("");
+  const parts = Object.values(COUNTED_AS).filter((k) => counts[k] > 0).map((k) => `${counts[k]} ${k.replaceAll("_", " ")}`);
+  return `${lines6}followed ${counts.total} job${counts.total === 1 ? "" : "s"}: ${parts.join(", ")}
+`;
+}
 var FOLLOW_RENDERERS = {
   "job follow": (e2, about) => {
     const b = body5(e2);
+    if (Array.isArray(b["jobs"])) return setText(b["jobs"], b["counts"]);
     const t = timeText(about);
     const events = (b["events"] ?? []).map((v) => eventLine(v, t)).join("");
-    return `${events}${statusLine(asStatus(b["status"]))}`;
+    const s = asStatus(b["status"]);
+    return `${events}${statusLine(s)}${artifactsLine(s.job, s.artifacts)}`;
   }
 };
 
@@ -56253,6 +58617,73 @@ var EVENTS_RENDERERS = {
   }
 };
 
+// src/cli/job-artifacts.ts
+import { join as join64, resolve as resolve6 } from "node:path";
+var ARTIFACTS = async (call3) => {
+  const id2 = call3.args[0];
+  const folder = here(call3);
+  const read2 = readJobState(folder);
+  if (read2.kind === "cannot") return asCannot(read2);
+  const unknown3 = unknownJob(read2.state, [id2]);
+  if (unknown3 !== null) return unknown3;
+  const e2 = currentOf(read2.state, id2);
+  const run3 = e2?.id ?? id2;
+  const summary = e2?.ended?.artifacts;
+  const home = stateOf(folder);
+  const kept2 = summary === void 0 || summary.fault !== void 0 ? null : readKept(home, run3);
+  const available = (summary?.count ?? 0) > 0 && kept2 !== null;
+  const out = flag(call3, "--out");
+  let copied_to = null;
+  if (out !== null) {
+    if (!available) {
+      const why2 = e2 === null || e2.ended === null ? "the job has not ended" : summary === void 0 ? "no step of the job returns files" : summary.fault !== void 0 ? FAULT_WORDS[summary.fault] : summary.count === 0 ? "no file of the job was taken" : "its files are no longer kept here";
+      return refuse5(2, "no-artifacts", `nothing to copy: ${why2}`);
+    }
+    const roots = [folder.project, ...folder.installed === true ? readAdoptedWorktreeRoots(folder) : []];
+    const copied = copyKept(home, run3, resolve6(call3.io.cwd, out), roots);
+    if (copied.kind === "no") return refuse5(2, "not-copied", `the files are not copied: ${copied.why}`);
+    copied_to = copied.dir;
+  }
+  return ok({
+    job: id2,
+    run: run3,
+    available,
+    dir: available ? join64(home, ARTIFACTS_DIR, run3) : null,
+    count: summary?.count ?? 0,
+    total_bytes: summary?.total_bytes ?? 0,
+    files: kept2?.manifest.files ?? [],
+    rejected: kept2?.manifest.rejected ?? [],
+    rejected_count: summary?.rejected ?? 0,
+    fault: summary?.fault ?? null,
+    copied_to
+  });
+};
+var ARTIFACTS_HANDLERS = { "job artifacts": ARTIFACTS };
+var ARTIFACTS_RENDERERS = {
+  "job artifacts": (e2) => {
+    const b = body5(e2);
+    const files = b["files"];
+    const rejected2 = b["rejected"];
+    const fault = b["fault"];
+    const count4 = b["count"];
+    const said = `${count4} file${count4 === 1 ? "" : "s"}, ${sizeText(b["total_bytes"])}`;
+    const head = fault !== null ? `no files: ${FAULT_WORDS[fault]}` : count4 > 0 && b["available"] !== true ? `${said}: no longer kept here` : said;
+    const more = b["rejected_count"] - rejected2.length;
+    return [
+      `${head}
+`,
+      ...files.map((f) => `${oneLine(`${f.step}/${f.path}  ${sizeText(f.bytes)}`)}
+`),
+      ...rejected2.map((r) => `${oneLine(`refused  ${r.step}/${r.path ?? "(a name that is not plain)"}: ${r.why}`)}
+`),
+      more > 0 ? `refused  ${more} more, not named
+` : "",
+      b["copied_to"] === null ? "" : `${oneLine(`copied to ${String(b["copied_to"])}`)}
+`
+    ].join("");
+  }
+};
+
 // src/cli/job-claim.ts
 var CLAIM = async (call3) => {
   const by2 = flag(call3, "--by");
@@ -56268,7 +58699,7 @@ var CLAIM = async (call3) => {
   const refused6 = judgements.find((j) => j.judge === "not-holder" || j.judge === "not-done");
   if (refused6 !== void 0) {
     const message2 = refused6.judge === "not-holder" ? `${by2} does not hold ${refused6.id}: only a stream that holds the job may claim its result` : `${refused6.id} is not done yet: only a done job's result can be claimed`;
-    return refuse4(1, "refused", message2, { hint: hint("job", "show", refused6.id) });
+    return refuse5(1, "refused", message2, { hint: hint("job", "show", refused6.id) });
   }
   const existingAct = (id2) => {
     const run3 = currentOf(l.state, id2);
@@ -56294,7 +58725,7 @@ var CLAIM = async (call3) => {
     if (r.claim === "unknown") return unknownName(`no job ${id2} in the ledger`, hint("job", "list"));
     if (r.claim === "not-holder" || r.claim === "not-done") {
       const message2 = r.claim === "not-holder" ? `${by2} does not hold ${id2}: only a stream that holds the job may claim its result` : `${id2} is not done yet: only a done job's result can be claimed`;
-      return refuse4(1, "refused", message2, { hint: hint("job", "show", id2) });
+      return refuse5(1, "refused", message2, { hint: hint("job", "show", id2) });
     }
     claims.push({ job: id2, status: r.claim });
     if (r.claim === "already") {
@@ -56362,7 +58793,7 @@ var RECONCILE = async (call3) => {
     if ("why" in in_flight2) return cannotJudge2(in_flight2.why);
     const unclaimed_done2 = unclaimedResults(l2.records, { stream, machine: readerMachine(here(call3)) });
     return ok(
-      displayOf(call3, l2.state.frame).show({ advanced: [], stream, in_flight: in_flight2, unclaimed_done: unclaimed_done2, relay: EMPTY_RELAY }, RECONCILE_TIMES),
+      displayOf(call3, l2.state.frame).show({ advanced: [], stream, in_flight: in_flight2, unclaimed_done: unclaimed_done2, relay: EMPTY_RELAY, artifacts: { removed: [] } }, RECONCILE_TIMES),
       { plan: [] }
     );
   }
@@ -56376,13 +58807,20 @@ var RECONCILE = async (call3) => {
     const text5 = err instanceof Error ? err.message : String(err);
     relay = { removed: [], unknown: [], problems: [plainText(text5) || "relay clean-up failed"] };
   }
+  let swept = [];
+  try {
+    const now_ms = Date.parse(deps.now());
+    swept = sweepArtifacts(stateOf(here(call3)), Number.isFinite(now_ms) ? now_ms : Date.now());
+  } catch {
+    swept = [];
+  }
   const l = ledger(effectiveDeps);
   if (isLedgerReply(l)) return l;
   const in_flight = await inFlightFor(effectiveDeps, l, stream);
   if ("why" in in_flight) return cannotJudge2(in_flight.why);
   const unclaimed_done = unclaimedResults(l.records, { stream, machine: readerMachine(here(call3)) });
   return ok(
-    displayOf(call3, l.state.frame).show({ advanced: pass.advanced, stream, in_flight, unclaimed_done, relay }, RECONCILE_TIMES)
+    displayOf(call3, l.state.frame).show({ advanced: pass.advanced, stream, in_flight, unclaimed_done, relay, artifacts: { removed: swept } }, RECONCILE_TIMES)
   );
 };
 var RECONCILE_HANDLERS = { "job reconcile": RECONCILE };
@@ -56409,21 +58847,24 @@ var RECONCILE_RENDERERS = {
 `).join("");
     const relay = b["relay"] ?? {};
     const count4 = (v) => Array.isArray(v) ? v.length : 0;
+    const swept = count4(b["artifacts"]?.removed);
     const said = [
       count4(relay.removed) > 0 ? `removed ${count4(relay.removed)} ref${count4(relay.removed) === 1 ? "" : "s"} of released jobs from the code relay
 ` : "",
       count4(relay.unknown) > 0 ? `the code relay holds ${count4(relay.unknown)} job ref${count4(relay.unknown) === 1 ? "" : "s"} this ledger does not know, left there
 ` : "",
       ...Array.isArray(relay.problems) ? relay.problems.map((p) => `${oneLine(String(p))}
-`) : []
+`) : [],
+      swept > 0 ? `removed the returned files of ${swept} job${swept === 1 ? "" : "s"}
+` : ""
     ].join("");
     return head + errLines + inFlight2.map((s) => statusLine(asStatus(s))).join("") + unclaimed.map((u) => unclaimedText(u, t)).join("") + said;
   }
 };
 
 // src/adapters/request-source.ts
-import { closeSync as closeSync13, constants as constants11, fstatSync as fstatSync5, openSync as openSync13, readSync as readSync4 } from "node:fs";
-import { resolve as resolve6 } from "node:path";
+import { closeSync as closeSync14, constants as constants12, fstatSync as fstatSync5, openSync as openSync14, readSync as readSync4 } from "node:fs";
+import { resolve as resolve7 } from "node:path";
 var STANDARD_INPUT = "-";
 var CHUNK = 16 * 1024;
 function readUpTo(fd, limit) {
@@ -56462,10 +58903,10 @@ function readRequestText(source, cwd, max, stdin = 0) {
       return { kind: "cannot", why: `cannot judge: standard input could not be read (${error.code ?? "error"})` };
     }
   }
-  const path = resolve6(cwd, source);
+  const path = resolve7(cwd, source);
   let fd;
   try {
-    fd = openSync13(path, constants11.O_RDONLY | constants11.O_NONBLOCK);
+    fd = openSync14(path, constants12.O_RDONLY | constants12.O_NONBLOCK);
   } catch (error) {
     const code = error.code;
     return code === "ENOENT" || code === "ENOTDIR" || code === "EISDIR" ? { kind: "missing", why: "no such request file" } : { kind: "cannot", why: `cannot judge: the request file could not be opened (${typeof code === "string" ? code : "error"})` };
@@ -56476,7 +58917,7 @@ function readRequestText(source, cwd, max, stdin = 0) {
   } catch (error) {
     return { kind: "cannot", why: `cannot judge: the request file could not be read (${error.code ?? "error"})` };
   } finally {
-    closeSync13(fd);
+    closeSync14(fd);
   }
 }
 
@@ -56486,14 +58927,44 @@ var shellWord2 = (word) => PLAIN_WORD.test(word) ? word : `'${word.replace(/'/g,
 function followCommand(job, by2) {
   const row = find("job", "follow");
   if (row === null || row.verb === null) throw new Error("job follow is not in the command table");
-  return [COMMAND, row.noun, row.verb, shellWord2(job), "--by", shellWord2(by2)].join(" ");
+  const jobs = typeof job === "string" ? [job] : job;
+  return [COMMAND, row.noun, row.verb, ...jobs.map(shellWord2), "--by", shellWord2(by2)].join(" ");
+}
+function batchCounts(jobs) {
+  const how = (...words) => jobs.filter((j) => words.includes(j.how)).length;
+  const done = jobs.filter((j) => j.status.outcome !== null).length;
+  const started = jobs.filter((j) => j.status.outcome === null && j.status.pool !== null).length;
+  return { sets: jobs.length, new: how("new", "held"), joined: how("joined"), reused: how("reused"), done, started, queued: jobs.length - done - started };
+}
+var worstOf = (answers2) => answers2.find((a) => a.exit === 1) ?? answers2.find((a) => a.exit !== 0) ?? { exit: 0, why: null };
+function batchTaken(jobs, by2) {
+  const result = { batch: true, jobs, follow: followCommand([...new Set(jobs.map((j) => j.job))], by2), counts: batchCounts(jobs) };
+  const answers2 = jobs.map((j) => exitOfJob("submit", j.status));
+  const answer3 = worstOf(answers2);
+  if (answer3.exit === 0 || answer3.why === null) return { exit: 0, result };
+  const those = jobs.filter((_, i) => answers2[i]?.why === answer3.why).map((j) => j.job);
+  const named3 = `${those.slice(0, 3).join(", ")}${those.length > 3 ? ", \u2026" : ""}`;
+  const message2 = `${those.length} of ${jobs.length} jobs ${answer3.why === "refused" ? "refused" : "waiting for the operator"}: ${named3}${those.length === jobs.length ? "" : "; the others are taken"}`;
+  return refuse5(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", those[0]) });
+}
+function batchChecked(r) {
+  const { kind: _kind, ...rest } = r;
+  const result = { dry_run: true, batch: true, ...rest };
+  const answers2 = r.sets.map((s) => placementAnswer(s.estimate.answer));
+  const answer3 = worstOf(answers2);
+  if (answer3.why === null) return { exit: 0, result };
+  const i = answers2.findIndex((a) => a.why === answer3.why);
+  const first2 = r.sets[i]?.estimate.answer;
+  const why2 = first2 !== void 0 && "why" in first2 ? first2.why : "";
+  const would = answer3.why === "refused" ? "be refused as a whole" : "leave a job waiting for the operator";
+  return refuse5(answer3.exit, answer3.why, `a submit would ${would} (set ${r.sets[i]?.set ?? "?"}): ${why2}; ${baseCopyNote(r.repositories)}; nothing was written or started`, { result });
 }
 function refused5(r) {
   const result = { state: r.state, reasons: r.reasons, ...r.repositories === void 0 ? {} : { repositories: r.repositories } };
   if (r.exit === 64 && r.reasons.length > 0 && r.reasons.every((x) => x.code === "removed-spelling")) {
-    return refuse4(64, "removed-spelling", r.why, { result, hint: r.reasons.map((x) => x.message).join("; ") });
+    return refuse5(64, "removed-spelling", r.why, { result, hint: r.reasons.map((x) => x.message).join("; ") });
   }
-  return r.exit === 64 ? refuse4(64, "usage", r.why, { result, hint: helpHint("job", "submit") }) : refuse4(1, "refused", r.why, { result });
+  return r.exit === 64 ? refuse5(64, "usage", r.why, { result, hint: helpHint("job", "submit") }) : refuse5(1, "refused", r.why, { result });
 }
 var SUBMIT = async (call3) => {
   const by2 = flag(call3, "--by");
@@ -56515,17 +58986,22 @@ var SUBMIT = async (call3) => {
       const result_ = { dry_run: true, ...result };
       if (answer3.why === null) return { exit: 0, result: result_ };
       const text5 = r.estimate.answer.kind === "refuse" ? r.estimate.answer.why : r.estimate.answer.kind === "wait" ? r.estimate.answer.why : "";
-      return refuse4(answer3.exit, answer3.why, `a submit would ${answer3.why === "refused" ? "be refused" : "wait for the operator"}: ${text5}; ${baseCopyNote(r.repositories)}; nothing was written or started`, { result: result_ });
+      return refuse5(answer3.exit, answer3.why, `a submit would ${answer3.why === "refused" ? "be refused" : "wait for the operator"}: ${text5}; ${baseCopyNote(r.repositories)}; nothing was written or started`, { result: result_ });
     }
     case "refused":
       return refused5(r);
+    // each of the two answers comes only to its own call: a dry run takes nothing, and a submit is never only checked
+    case "batch":
+      return call3.dryRun ? cannotJudge2("cannot judge: a dry run took jobs") : batchTaken(r.jobs, by2);
+    case "batch-checked":
+      return call3.dryRun ? batchChecked(r) : cannotJudge2("cannot judge: the request was only checked, and nothing was taken");
     case "yes": {
       if (call3.dryRun) return cannotJudge2("cannot judge: a dry run took a job");
       const answer3 = exitOfJob("submit", r.status);
       const result = { job: r.job, how: r.how, status: r.status, follow: followCommand(r.job, by2) };
       if (answer3.exit === 0 || answer3.why === null) return { exit: 0, result };
       const message2 = answer3.why === "refused" ? `${r.job} was refused: ${r.status.outcome?.kind === "did-not-run" ? r.status.outcome.why : "a rule said no"}` : `${r.job} waits for the operator: ${r.status.wait?.reason ?? "?"}; nothing is wrong, and it goes on once that is fixed`;
-      return refuse4(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", r.job) });
+      return refuse5(answer3.exit, answer3.why, message2, { result, hint: hint("job", "show", r.job) });
     }
   }
 };
@@ -56538,6 +59014,9 @@ function baseLine(b) {
 var refusedLines = (b) => `${(b["reasons"] ?? []).map((x) => `${oneLine(`refused  ${x.code}  ${x.field}: ${x.message}`)}
 `).join("")}${baseLine(b)}`;
 function dryLines(b) {
+  const sets = b["sets"];
+  if (sets !== void 0) return `${baseLine(b)}${sets.map((s) => `${oneLine(`set ${s.set}`)}
+${dryLines(s)}`).join("")}`;
   const estimate2 = b["estimate"];
   const pools = estimate2.pools.map((p) => `${oneLine(`pool ${p.pool}  expected ${String(p.minutes)} min, ${String(p.usd)} USD  worst case ${p.worst_usd} USD${p.removed.length === 0 ? "" : `  removed by ${p.removed.map((r) => r.filter).join(", ")}`}`)}
 `);
@@ -56550,6 +59029,14 @@ var SUBMIT_RENDERERS = {
   "job submit": (e2) => {
     const b = body5(e2);
     if (b["dry_run"] === true) return dryLines(b);
+    if (b["batch"] === true) {
+      const counts = b["counts"];
+      const rows2 = b["jobs"].map((j) => `${oneLine(`${j.set}  ${j.how}`)}  ${statusLine(j.status)}${j.note === void 0 ? "" : `  ${oneLine(j.note)}
+`}`);
+      return `${rows2.join("")}${oneLine(`${counts.sets} sets: ${counts.new} new, ${counts.joined} joined, ${counts.reused} reused; ${counts.started} started, ${counts.queued} queued, ${counts.done} done`)}
+${oneLine(`follow: ${String(b["follow"])}`)}
+`;
+    }
     if (b["job"] === void 0) return refusedLines(b);
     return `${oneLine(`${String(b["job"])}  ${String(b["how"])}`)}
 ${statusLine(asStatus(b["status"]))}${oneLine(`follow: ${String(b["follow"])}`)}
@@ -56827,9 +59314,9 @@ var RENDER2 = (e2, about) => {
   const verdictOf = (provider, period) => b.verdicts.find((x) => x.provider === provider && x.period === period);
   const crossed = b.crossings.map((c) => {
     const now2 = verdictOf(c.provider, c.period);
-    const standing = now2 !== void 0 && "used_usd" in now2 ? `, now ${usd2(now2.used_usd)} of ${usd2(now2.cap_usd)} USD` : "";
+    const standing2 = now2 !== void 0 && "used_usd" in now2 ? `, now ${usd2(now2.used_usd)} of ${usd2(now2.cap_usd)} USD` : "";
     const carried = c.carried_from === null ? "" : `, carried from ${t(c.carried_from)}`;
-    return oneLine(`${c.provider} ${c.period}: crossed ${c.label} at ${t(c.at)} (job ${c.job}${carried})${c.ended_at === null ? standing : `, back below at ${t(c.ended_at)}`}`) + "\n";
+    return oneLine(`${c.provider} ${c.period}: crossed ${c.label} at ${t(c.at)} (job ${c.job}${carried})${c.ended_at === null ? standing2 : `, back below at ${t(c.ended_at)}`}`) + "\n";
   }).join("");
   const over = b.overspends.map((o) => oneLine(`overspent: ${o.provider}, job ${o.job} reserved ${usd2(o.reserved_usd)} USD, spent ${usd2(o.spent_usd)} USD; off until cleared in the pools of Policy`) + "\n").join("");
   const forecast = b.providers.filter((p) => p.cap_usd_month !== null || p.cap_usd_day !== null).map((p) => `${p.provider} forecast: ${usd2(p.forecast.month_usd)} USD for the month (${p.forecast.basis})
@@ -56841,7 +59328,7 @@ var SPEND_HANDLERS = { spend: SPEND };
 var SPEND_RENDERERS = { spend: RENDER2 };
 
 // src/views/feedback.ts
-import { join as join62 } from "node:path";
+import { join as join65 } from "node:path";
 var USAGE4 = "usage: feedback [--app A] [--json] [--now YYYY-MM-DDTHH:MM:SS]";
 var FINISHED_STATES = ["done", "dropped"];
 var verdict = (o) => o.kind === "yes" ? { verdict: "yes" } : { verdict: o.kind, why: o.why };
@@ -56879,6 +59366,7 @@ function matchRules(item, reads, picks, data2, git) {
     const app = pick.app ?? item.app;
     const place2 = app === null ? cannot("the pick names no app") : appRepoOf(app, data2.apps, data2.repos);
     if (place2.kind === "cannot") return { cannotTell: `the pick on line ${pick.line} cannot be placed in a repo: ${place2.why}` };
+    if (data2.eyes.rules.length === 0) continue;
     const g = git(place2.landing);
     const one2 = { commits: pick.picked.map((sha2) => g.resolve(sha2) ?? sha2), part: pick.part };
     changePicks[place2.repo] = [...changePicks[place2.repo] ?? [], one2];
@@ -56900,58 +59388,143 @@ function matchRules(item, reads, picks, data2, git) {
     }
   });
 }
+var push = (into, key, value) => {
+  const held = into.get(key);
+  if (held === void 0) into.set(key, [value]);
+  else held.push(value);
+};
+function byItem(of) {
+  const out = /* @__PURE__ */ new Map();
+  for (const one2 of of) push(out, one2.item, one2);
+  return out;
+}
+function indexLedger(records) {
+  const said = /* @__PURE__ */ new Map();
+  const sets = [];
+  const withSets = /* @__PURE__ */ new Set();
+  const runs = /* @__PURE__ */ new Map();
+  const restarts = [];
+  for (const r of records) {
+    switch (r.event) {
+      case "feedback":
+      case "eyes-mark":
+        push(said, r.item, r);
+        break;
+      case "set-new":
+        sets.push(r);
+        if (r.item !== null) withSets.add(r.item);
+        break;
+      case "set-rm":
+        sets.push(r);
+        break;
+      case "job-restart":
+        restarts.push(r);
+        break;
+      case "job-starting":
+      case "job-reuse":
+      case "job-joined":
+        if (r.item !== null) push(runs, r.item, r);
+        break;
+      case "job-queued": {
+        const item = queuedRequestOf(r.request)?.item;
+        if (typeof item === "string") push(runs, item, r);
+        break;
+      }
+    }
+  }
+  return {
+    said: (item) => said.get(item) ?? [],
+    // every set record, since another change's `set-new` of a name, or a `set-rm`, ends a set; a change that never had one has none open
+    openSets: (item) => withSets.has(item) ? openWorkSets(sets, item) : [],
+    // the change's own runs, after the restarts that say which runs answer for nothing
+    runs: (item) => {
+      const own2 = runs.get(item);
+      return own2 === void 0 ? [] : [...restarts, ...own2];
+    }
+  };
+}
+function toResolve(changes, withdrawn, data2) {
+  const asked2 = /* @__PURE__ */ new Map();
+  const ask3 = (app, shas) => {
+    if (app === null) return;
+    const place2 = appRepoOf(app, data2.apps, data2.repos);
+    if (place2.kind === "yes") for (const sha2 of shas) push(asked2, place2.landing, sha2);
+  };
+  for (const c of changes) {
+    if (!c.open) continue;
+    const sha2 = c.sets.length === 0 ? latestOldSha(c.item.id, c.reviews, c.guards, withdrawn) : null;
+    if (sha2 !== null) ask3(c.item.app, [sha2]);
+    if (data2.eyes.rules.length > 0) {
+      for (const pick of c.picks) if (!pick.landing) ask3(pick.app ?? c.item.app, pick.picked);
+    }
+  }
+  return asked2;
+}
 function feedbackView(args, deps) {
   const parsed = parseArgs2(args);
   if ("cannot" in parsed) return { outcome: cannot(parsed.cannot) };
   const now2 = parsed.now ?? deps.now();
   if (!isNaiveTime(now2)) return { outcome: cannot("--now takes a local time YYYY-MM-DDTHH:MM:SS") };
-  const data2 = loadStageBData(deps.folder);
+  const data2 = deps.data ?? loadStageBData(deps.folder);
   if (data2.kind === "cannot") return { outcome: data2 };
   if (parsed.app !== null && !Object.hasOwn(data2.data.apps.apps, parsed.app)) {
     return { outcome: cannot(`unknown app ${parsed.app} (known: ${Object.keys(data2.data.apps.apps).join(", ")})`) };
   }
   const home = stateOf(deps.folder);
-  const ledger3 = readRecords2(join62(home, "ledger"));
+  const ledger3 = deps.records === void 0 ? readRecords2(join65(home, "ledger")) : { kind: "yes", records: deps.records };
   if (ledger3.kind === "cannot") return { outcome: ledger3 };
-  const old = deps.readOld(deps.env);
+  const old = deps.old ?? deps.readOld(deps.env);
   if (old.kind === "cannot") return { outcome: old };
-  const git = withBatchedResolve(deps.git ?? gitIn, [...old.records.picks.flatMap((p) => p.picked), ...old.records.reviews.map((r) => r.sha), ...old.records.guards.map((g) => g.sha)]);
   const records = ledger3.records;
   const reports = reportOutcomes(home);
+  const index = indexLedger(records);
+  const picksOf = byItem(old.records.picks);
+  const reviewsOf = byItem(old.records.reviews);
+  const guardsOf = byItem(old.records.guards);
+  const changes = [...old.items.values()].filter((item) => parsed.app === null || item.app === parsed.app).map((item) => ({
+    item,
+    fb: feedbackOf(index.said(item.id), item.id),
+    sets: index.openSets(item.id),
+    picks: picksOf.get(item.id) ?? [],
+    reviews: reviewsOf.get(item.id) ?? [],
+    guards: guardsOf.get(item.id) ?? [],
+    open: !FINISHED_STATES.includes(item.state ?? "")
+  }));
+  const asked2 = toResolve(changes, old.records.withdrawn, data2.data);
+  const git = withBatchedResolve(deps.git ?? gitIn, (dir) => asked2.get(dir) ?? []);
   const rows2 = [];
   const quietNeeds = [];
   const afterLanding = [];
   let notInNuf = 0;
-  for (const item of old.items.values()) {
-    if (parsed.app !== null && item.app !== parsed.app) continue;
-    const fb = feedbackOf(records, item.id);
-    const sets = openWorkSets(records, item.id);
-    const pickedAt = old.records.picks.filter((p) => p.item === item.id).map((p) => p.at).sort()[0] ?? null;
+  for (const { item, fb, sets, picks, reviews, guards, open: open2 } of changes) {
+    const pickedAt = picks.map((p) => p.at).sort()[0] ?? null;
     const quick = judgeItem({ item: item.id, heads: null, feedback: fb.feedback, marks: fb.marks, rules: { cannotTell: "-" }, pickedAt });
     for (const f of quick.afterLanding) afterLanding.push({ item: item.id, f });
-    const open2 = !FINISHED_STATES.includes(item.state ?? "");
     if (!open2) continue;
     const quiet = sets.length === 0 && fb.feedback.length === 0 && fb.marks.length === 0;
     if (quiet) {
       notInNuf++;
-      const hasHead = latestOldSha(item.id, old.records.reviews, old.records.guards, old.records.withdrawn) !== null;
-      const hasPicks = old.records.picks.some((p) => p.item === item.id && !p.landing);
+      const hasHead = latestOldSha(item.id, reviews, guards, old.records.withdrawn) !== null;
+      const hasPicks = picks.some((p) => !p.landing);
       if (!hasHead && !hasPicks) continue;
     }
-    const reads = readItemHeads({ item: item.id, app: item.app, sets, old: old.records, data: data2.data, git });
-    const rules = matchRules(item, reads, old.records.picks, data2.data, git);
+    const reads = readItemHeads({ item: item.id, app: item.app, sets, old: { ...old.records, reviews, guards }, data: data2.data, git });
+    const rules = matchRules(item, reads, picks, data2.data, git);
     const judge2 = judgeItem({ item: item.id, heads: reads.heads, feedback: fb.feedback, marks: fb.marks, rules, pickedAt });
+    const evidence = checkEvidence(index.runs(item.id), item.id, reports.outcomeOf);
+    if (quiet) {
+      if (judge2.eyes.needsNow) quietNeeds.push({ item, judge: judge2, pickedAt });
+      continue;
+    }
     const place2 = item.app === null ? null : appRepoOf(item.app, data2.data.apps, data2.data.repos);
     const finished3 = finishedVerdict({
       heads: reads.heads,
       appRepo: place2 !== null && place2.kind === "yes" ? place2.repo : null,
-      evidence: checkEvidence(records, item.id, reports.outcomeOf),
-      reviews: old.records.reviews.filter((r) => r.item === item.id),
+      evidence,
+      reviews,
       withdrawn: old.records.withdrawn
     });
-    const row = { item, reads, judge: judge2, pickedAt, finished: finished3, mayLand: mayLandVerdict({ openChanges: judge2.openChanges, eyes: judge2.eyes }) };
-    if (!quiet) rows2.push(row);
-    else if (judge2.eyes.needsNow) quietNeeds.push(row);
+    rows2.push({ item, reads, judge: judge2, pickedAt, finished: finished3, mayLand: mayLandVerdict({ openChanges: judge2.openChanges, eyes: judge2.eyes }) });
   }
   const today = dayOf(now2);
   const oks = records.filter((r) => r.event === "feedback" && r.answer === "ok" && dayOf(r.at) === today);
@@ -57047,8 +59620,8 @@ async function jobsOf(call3, state, notes) {
   }
   const deps = made2 === null ? null : bounded2(made2.deps, here(call3).installed);
   let unverifiedFollowers = false;
-  for (const e2 of flying) {
-    const d2 = deps === null ? null : await describeJob(deps, state, e2.id);
+  const described = await Promise.all(flying.map((e2) => deps === null ? null : describeJob(deps, state, e2.id)));
+  for (const d2 of described) {
     if (d2 === null || d2.kind === "cannot") {
       jobs.unknown++;
       continue;
@@ -57077,20 +59650,21 @@ var SUMMARY = async (call3) => {
   const listed = [];
   const jobs = await jobsOf(call3, read2.state, notes);
   const holds3 = openHolds2(read2.state).map((h) => ({ id: h.id, scope: "jobs", by: h.by, why: h.why, at: h.at }));
+  const data2 = loadStageBData(here(call3));
+  const once = { data: data2, old: call3.io.old.view(call3.env), ...read2.asStrict ? { records: read2.records } : {} };
   let eyes = null;
-  const fb = feedbackView(["--json", "--now", oldNow], { folder: here(call3), env: call3.env, now: () => oldNow, readOld: call3.io.old.view });
+  const fb = feedbackView(["--json", "--now", oldNow], { folder: here(call3), env: call3.env, now: () => oldNow, readOld: call3.io.old.view, ...once });
   if (fb.outcome.kind === "yes") {
     const c = JSON.parse(fb.stdout ?? "{}").needs_eyes_counts;
     eyes = { rule_matched: c.rule_matched, cannot_tell: c.cannot_tell, total: c.rule_matched + c.cannot_tell };
   } else notes.push(`needs your eyes: not read (${fb.outcome.why.split("\n")[0]})`);
   let shadow = null;
-  const sh = call3.io.old.shadow(["--json", "--now", oldNow], { folder: here(call3), env: call3.env, now: () => oldNow });
+  const sh = call3.io.old.shadow(["--json", "--now", oldNow], { folder: here(call3), env: call3.env, now: () => oldNow, ...once });
   if (sh.outcome.kind === "yes") {
     const d2 = JSON.parse(sh.stdout ?? "{}");
     shadow = { unrecorded_movement: d2.totals.unrecorded_movement, differs: d2.totals.differs, cannot_compare: d2.totals.cannot_compare, left_out: d2.totals.left_out, pending: d2.apps.reduce((n3, a) => n3 + a.pending, 0) };
   } else notes.push(`shadow: not read (${sh.outcome.why.split("\n")[0]})`);
   let spend = null;
-  const data2 = loadStageBData(here(call3));
   if (data2.kind === "yes") {
     const policy = offered(poolPolicy(data2.data.pools), here(call3).installed);
     for (const id2 of unstatedLimits(data2.data.pools)) listed.push(unstatedLimitWarning(id2, COMMAND));
@@ -57169,7 +59743,7 @@ var RENDER3 = (e2, about) => {
 var SUMMARY_RENDERERS = { summary: RENDER3 };
 
 // src/cli/views.ts
-import { join as join63 } from "node:path";
+import { join as join66 } from "node:path";
 
 // src/cli/reads.ts
 var CLEARANCE_RANK = { public: 0, private: 1, everything: 2 };
@@ -57535,12 +60109,12 @@ var WHERE = async (call3) => {
     config: found === null ? null : configOf(found),
     local: found === null ? null : localConfigOf(found),
     state: found === null ? null : stateOf(found),
-    command: found === null ? null : join63(found.nuf, LAUNCHER_NAME),
+    command: found === null ? null : join66(found.nuf, LAUNCHER_NAME),
     installed: found?.installed ?? null,
     install: call3.io.install,
     cwd: call3.io.cwd,
     platform: thisPlatformSection ?? platform.os,
-    settings: found === null ? [] : settingsInUse(found.nuf).map((s) => ({ name: s.name, path: join63(found.nuf, s.file), ...s.section === void 0 ? {} : { section: s.section }, present: s.present })),
+    settings: found === null ? [] : settingsInUse(found.nuf).map((s) => ({ name: s.name, path: join66(found.nuf, s.file), ...s.section === void 0 ? {} : { section: s.section }, present: s.present })),
     version: call3.io.tag,
     commit: call3.io.commit,
     warnings,
@@ -57696,17 +60270,17 @@ ${table(used)}`) + warnings;
 };
 
 // src/adapters/run-job-world.ts
-import { createHash as createHash23 } from "node:crypto";
-import { readFileSync as readFileSync31 } from "node:fs";
-import { dirname as dirname13, isAbsolute as isAbsolute9, join as join65 } from "node:path";
+import { createHash as createHash24 } from "node:crypto";
+import { readFileSync as readFileSync32 } from "node:fs";
+import { dirname as dirname14, isAbsolute as isAbsolute9, join as join68 } from "node:path";
 
 // src/adapters/heavy-slot.ts
-import { readFileSync as readFileSync30, readdirSync as readdirSync23 } from "node:fs";
-import { join as join64 } from "node:path";
+import { readFileSync as readFileSync31, readdirSync as readdirSync24 } from "node:fs";
+import { join as join67 } from "node:path";
 function heavySlotOf(heavyDir, pid) {
   let names;
   try {
-    names = readdirSync23(heavyDir);
+    names = readdirSync24(heavyDir);
   } catch {
     return null;
   }
@@ -57714,7 +60288,7 @@ function heavySlotOf(heavyDir, pid) {
     const m = /^slot-(\d+)$/.exec(name);
     if (m === null) continue;
     try {
-      const owner = readFileSync30(join64(heavyDir, name, "owner"), "utf8").split(/\s+/, 1)[0];
+      const owner = readFileSync31(join67(heavyDir, name, "owner"), "utf8").split(/\s+/, 1)[0];
       if (owner === String(pid)) return Number(m[1]);
     } catch {
     }
@@ -57724,16 +60298,16 @@ function heavySlotOf(heavyDir, pid) {
 
 // src/adapters/step-run.ts
 import { spawn as spawn7 } from "node:child_process";
-import { closeSync as closeSync14, openSync as openSync14 } from "node:fs";
+import { closeSync as closeSync15, openSync as openSync15 } from "node:fs";
 function runStep(run3) {
-  return new Promise((resolve8) => {
+  return new Promise((resolve9) => {
     const [program, ...args] = run3.argv;
     if (program === void 0) {
-      resolve8({ exit: null, signal: null, ms: 0, limit: null, error: "the step has no program", aborted: false });
+      resolve9({ exit: null, signal: null, ms: 0, limit: null, error: "the step has no program", aborted: false });
       return;
     }
     const began = Date.now();
-    const fd = openSync14(run3.log, "a");
+    const fd = openSync15(run3.log, "a");
     let limit = null;
     let aborted = false;
     let ended = false;
@@ -57766,8 +60340,8 @@ function runStep(run3) {
       if (killTimer !== null) clearTimeout(killTimer);
       run3.signal.removeEventListener("abort", onAbort);
       if (pgid !== null) signalGroup(pgid, "SIGKILL");
-      closeSync14(fd);
-      resolve8({ exit, signal, ms: Date.now() - began, limit, error, aborted });
+      closeSync15(fd);
+      resolve9({ exit, signal, ms: Date.now() - began, limit, error, aborted });
     };
     child.on("error", (e2) => finish3(null, null, e2.message));
     child.on("close", (code, sig) => finish3(code, sig, null));
@@ -57781,9 +60355,9 @@ function heavyDirOf(env, historyPath) {
   if (historyPath === null) return cannot("cannot judge: HEAVY_DIR is not set and machine.yaml names no heavy_history_path, so the slot manager's folder is not known");
   const home = env["HOME"];
   const full = historyPath.startsWith("~/") ? home !== void 0 && isAbsolute9(home) ? expandHome(historyPath, home) : null : historyPath;
-  return full !== null && isAbsolute9(full) ? dirname13(full) : cannot(`cannot judge: the slot manager's history ${historyPath} is not an absolute path (HOME is not one)`);
+  return full !== null && isAbsolute9(full) ? dirname14(full) : cannot(`cannot judge: the slot manager's history ${historyPath} is not an absolute path (HOME is not one)`);
 }
-var ownSlotsDir = (state) => join65(state, "slots");
+var ownSlotsDir = (state) => join68(state, "slots");
 function runJobEnvOf(nuf) {
   const envFiles = readJobEnvFiles(nuf);
   return "kind" in envFiles ? { why: envFiles.why } : layersFor(envFiles, { place: "local" });
@@ -57813,7 +60387,7 @@ function realRunJobDeps(folder, env, version, abort) {
     const tools = {
       alive: isAlive,
       locked: (lockFile, take2) => withFlock(lockFile, () => take2()),
-      sleep: (ms2) => new Promise((resolve8) => setTimeout(resolve8, ms2)),
+      sleep: (ms2) => new Promise((resolve9) => setTimeout(resolve9, ms2)),
       stopped: () => abort.aborted
     };
     slots = { slot: () => null, ownSlots: { wait: () => waitOwnSlot(dir, count4, me, tools, OWN_SLOT_POLL_MS), release: (slot3) => releaseOwnSlot(dir, slot3, me) } };
@@ -57840,15 +60414,15 @@ function realRunJobDeps(folder, env, version, abort) {
     }),
     self: { pid: process.pid, started },
     now: () => Date.now(),
-    sleep: (ms2) => new Promise((resolve8) => setTimeout(resolve8, ms2)),
-    sha256: (text5) => createHash23("sha256").update(text5).digest("hex"),
+    sleep: (ms2) => new Promise((resolve9) => setTimeout(resolve9, ms2)),
+    sha256: (text5) => createHash24("sha256").update(text5).digest("hex"),
     git: runGit,
     runStep,
     lab: labTools(labScript),
     labScriptHash: () => {
       if (labScript === null) return null;
       try {
-        return createHash23("sha256").update(readFileSync31(labScript)).digest("hex");
+        return createHash24("sha256").update(readFileSync32(labScript)).digest("hex");
       } catch {
         return null;
       }
@@ -57928,20 +60502,20 @@ var RUN_JOB_HANDLERS = { "run-job": RUN_JOB };
 var RUN_JOB_RENDERERS = { "run-job": RENDER4 };
 
 // src/adapters/folder-launcher.ts
-import { lstatSync as lstatSync28, readFileSync as readFileSync32 } from "node:fs";
-import { dirname as dirname14, join as join66 } from "node:path";
+import { lstatSync as lstatSync30, readFileSync as readFileSync33 } from "node:fs";
+import { dirname as dirname15, join as join69 } from "node:path";
 var FOLDER_LAUNCHER = "nuf";
-var packageLauncherPath = (install) => join66(dirname14(dirname14(install)), INIT_ASSET_FILES.launcher);
+var packageLauncherPath = (install) => join69(dirname15(dirname15(install)), INIT_ASSET_FILES.launcher);
 function launcherFinding(folder, install) {
   if (!folder.installed) return null;
   const packaged = packageLauncherPath(install);
   let want;
   try {
-    want = readFileSync32(packaged);
+    want = readFileSync33(packaged);
   } catch {
     return null;
   }
-  const copy = join66(folder.nuf, FOLDER_LAUNCHER);
+  const copy = join69(folder.nuf, FOLDER_LAUNCHER);
   const finding = (state, why2) => ({
     state,
     folder_launcher: copy,
@@ -57951,14 +60525,14 @@ function launcherFinding(folder, install) {
   });
   let link2;
   try {
-    link2 = lstatSync28(copy).isSymbolicLink();
+    link2 = lstatSync30(copy).isSymbolicLink();
   } catch (e2) {
     const code = e2.code;
     return code === "ENOENT" || code === "ENOTDIR" ? null : finding("unreadable", code ?? "lstat failed");
   }
   let have;
   try {
-    have = readFileSync32(copy);
+    have = readFileSync33(copy);
   } catch (e2) {
     const code = e2.code;
     return finding("unreadable", code === "ENOENT" ? "a link to nothing" : code ?? "read failed");
@@ -57968,7 +60542,7 @@ function launcherFinding(folder, install) {
 }
 
 // src/cli/breaker.ts
-import { dirname as dirname15, isAbsolute as isAbsolute10, join as join67, resolve as resolvePath } from "node:path";
+import { dirname as dirname16, isAbsolute as isAbsolute10, join as join70, resolve as resolvePath } from "node:path";
 var NUF_ALONE = `guarded by ${COMMAND} alone, and only while this machine is awake`;
 var isConsolidated = (pools, p) => isConsolidatedAccount(pools, p.id);
 var capped = (p) => {
@@ -58271,7 +60845,7 @@ function relayKindFlag(call3) {
 function relayCheck(call3, dir) {
   const kind = relayKindFlag(call3);
   if (typeof kind !== "string") return kind;
-  const none = { month: null, blind: null, providers: [], crossings: [], told: [], trips: [], latched: [], notes: [] };
+  const none2 = { month: null, blind: null, providers: [], crossings: [], told: [], trips: [], latched: [], notes: [] };
   const pinFile = flag(call3, "--pin");
   const expected = flag(call3, "--expect-pin");
   if (typeof pinFile === "string" !== (typeof expected === "string")) return usage("--pin and --expect-pin go together: the pinned bundle and the blob id to judge it against");
@@ -58281,15 +60855,15 @@ function relayCheck(call3, dir) {
     pin2 = { pin: judged === void 0 ? { kind: "cannot", why: "no pin check is given here", lines: [] } : { ...judged.report, lines: judged.lines } };
   }
   const check2 = call3.io.relayCheck;
-  if (check2 === void 0) return cannotJudge2("cannot judge: no relay check is given here", { result: { ...none, relay: null, ...pin2 } });
+  if (check2 === void 0) return cannotJudge2("cannot judge: no relay check is given here", { result: { ...none2, relay: null, ...pin2 } });
   const at3 = isAbsolute10(dir) ? dir : resolvePath(call3.io.cwd, dir);
   const a = check2(at3, kind);
-  if ("cannot" in a) return cannotJudge2(`cannot judge: ${a.cannot}`, { result: { ...none, relay: null, ...pin2 } });
+  if ("cannot" in a) return cannotJudge2(`cannot judge: ${a.cannot}`, { result: { ...none2, relay: null, ...pin2 } });
   const folder = "folder" in a && typeof a.folder === "string" ? a.folder : at3;
-  if (a.files.length === 0) return cannotJudge2(`cannot judge: nothing was checked: no workflow file in ${folder}`, { result: { ...none, relay: null, ...pin2 } });
+  if (a.files.length === 0) return cannotJudge2(`cannot judge: nothing was checked: no workflow file in ${folder}`, { result: { ...none2, relay: null, ...pin2 } });
   const refused6 = a.files.filter((f) => f.refused.length > 0);
-  const result = { ...none, relay: { dir: folder, files: a.files }, ...pin2 };
-  if (refused6.length > 0) return refuse4(1, "relay-refused", `the relay check refuses ${refused6.map((f) => `${f.file} (${f.refused.join("; ")})`).join(", ")}`, { result });
+  const result = { ...none2, relay: { dir: folder, files: a.files }, ...pin2 };
+  if (refused6.length > 0) return refuse5(1, "relay-refused", `the relay check refuses ${refused6.map((f) => `${f.file} (${f.refused.join("; ")})`).join(", ")}`, { result });
   return ok(result);
 }
 var CHECK = async (call3) => {
@@ -58380,8 +60954,8 @@ var CHECK = async (call3) => {
   const more = call3.dryRun ? { plan: [...priorPlan, ...a.plan] } : {};
   const anyTrip = mergedTrips.some((t) => t.answer?.latched === true) || a.latched.length > 0;
   const effectiveExit = a.exit === 1 || anyTrip ? 1 : busyWhy !== null ? 2 : a.exit;
-  if (effectiveExit === 1) return refuse4(1, "breaker-tripped", a.exit === 1 ? a.text ?? "tripped" : "tripped", { result, ...more });
-  if (effectiveExit === 2) return refuse4(2, "cannot-judge", busyWhy ?? a.text ?? "cannot judge", { result, ...more });
+  if (effectiveExit === 1) return refuse5(1, "breaker-tripped", a.exit === 1 ? a.text ?? "tripped" : "tripped", { result, ...more });
+  if (effectiveExit === 2) return refuse5(2, "cannot-judge", busyWhy ?? a.text ?? "cannot judge", { result, ...more });
   return ok(result, more);
 };
 var READ = async (call3) => {
@@ -58500,17 +61074,17 @@ var TIMER = async (call3) => {
   const adopted = adoptedConnections(folder, INSTALLED_DRIVERS);
   if (adopted.kind === "none") return cannotJudge2(`cannot judge: ${adopted.why}, so the interval of the timer is not known: adopt Policy first`);
   const every_s = adopted.sections.breaker.every_s;
-  const command = join67(folder.nuf, LAUNCHER_NAME);
-  const log = join67(stateOf(folder), TIMER_LOG);
-  const none = (why2) => {
+  const command = join70(folder.nuf, LAUNCHER_NAME);
+  const log = join70(stateOf(folder), TIMER_LOG);
+  const none2 = (why2) => {
     const result = { available: false, why: why2, every_s, command, log, path: null, name: null, files: [], steps: [], check: null };
     return has(call3, "--check") ? cannotJudge2(`nothing to check: no entry was printed (${why2})`, { result }) : ok(result);
   };
-  if (call3.io.platform === void 0) return none("no timer entry here: this machine gives none");
+  if (call3.io.platform === void 0) return none2("no timer entry here: this machine gives none");
   const gh = folderOf("gh", call3.env["PATH"]);
-  if (gh === null) return none("gh is not on the search path, so a check run by the timer could not list or cancel a run: install it, then print the entry again");
-  const made2 = call3.io.platform.timer({ command, every_s, log, cwd: folder.project, path: [dirname15(process.execPath), gh] });
-  if (!made2.ok) return none(made2.why);
+  if (gh === null) return none2("gh is not on the search path, so a check run by the timer could not list or cancel a run: install it, then print the entry again");
+  const made2 = call3.io.platform.timer({ command, every_s, log, cwd: folder.project, path: [dirname16(process.execPath), gh] });
+  if (!made2.ok) return none2(made2.why);
   const entry = { available: true, why: null, every_s, command, log, path: made2.entry.path, name: made2.entry.name, files: made2.entry.files, steps: made2.entry.steps };
   if (!has(call3, "--check")) return ok({ ...entry, check: null });
   const check2 = tryEntry(made2.entry.files, call3.env);
@@ -58528,7 +61102,7 @@ function tryEntry(files, env) {
   const cwd = read2.cwd ?? "/";
   const dry = tryDryRun(read2.argv, cwd, given);
   const ghDir = read2.path === null ? null : folderOf("gh", read2.path);
-  const ghRun = ghDir === null ? null : runAsTimer([join67(ghDir, "gh"), "--version"], { cwd, env: given, timeoutMs: TRY_TIMEOUT_MS });
+  const ghRun = ghDir === null ? null : runAsTimer([join70(ghDir, "gh"), "--version"], { cwd, env: given, timeoutMs: TRY_TIMEOUT_MS });
   const gh = ghRun === null ? { pass: false, line: "gh is not on the printed search path" } : ghRun.exit === 0 ? { pass: true, line: null } : { pass: false, line: `gh --version ended with ${ghRun.exit ?? "no exit"}: ${firstLine3(ghRun.stderr) ?? "it said nothing"}` };
   return { pass: dry.pass && gh.pass, exit: dry.exit, line: dry.line ?? gh.line, gh };
 }
@@ -58577,7 +61151,7 @@ var RELAY_FILES = async (call3) => {
   const result = { files: files.map((f, i) => ({ ...listed[i], written: outcome.get(f.path) ?? (chosen.includes(f) ? "unchanged" : "skipped") })), dir: at3, phase, phases };
   const differs = wrote.filter((w) => w.outcome === "differs");
   if (differs.length > 0) {
-    return refuse4(2, "relay-file-differs", `${differs.map((w) => w.path).join(", ")} in ${at3} differ from the package's bytes: nothing was written (--force replaces them)`, { result, ...phases === null ? {} : { hint: TWO_PHASE_NOTE } });
+    return refuse5(2, "relay-file-differs", `${differs.map((w) => w.path).join(", ")} in ${at3} differ from the package's bytes: nothing was written (--force replaces them)`, { result, ...phases === null ? {} : { hint: TWO_PHASE_NOTE } });
   }
   return ok(result);
 };
@@ -58857,14 +61431,14 @@ var SET = async (call3) => {
   );
   const already = r.repeat && r.latch !== null ? [r.latch.act] : [];
   if (!r.latched) {
-    return refuse4(2, "estop-not-latched", `the latch could not be written (${r.not_latched ?? "the ledger could not be judged"}); the cancels still went out to everything the ledger and the listings name`, { result, hint: readHint() });
+    return refuse5(2, "estop-not-latched", `the latch could not be written (${r.not_latched ?? "the ledger could not be judged"}); the cancels still went out to everything the ledger and the listings name`, { result, hint: readHint() });
   }
   if (!allStopped(pass)) {
     const n3 = r.attempts.filter((a) => a.verdict === "unconfirmed").length + r.orphans.filter((o) => o.verdict === "unconfirmed").length;
-    return refuse4(2, "estop-unconfirmed", `the latch is set, and ${n3 === 1 ? "one attempt or orphan is" : `${n3} attempts and orphans are`} not shown stopped; run ${COMMAND} estop set again to retry them`, { result, already, hint: readHint() });
+    return refuse5(2, "estop-unconfirmed", `the latch is set, and ${n3 === 1 ? "one attempt or orphan is" : `${n3} attempts and orphans are`} not shown stopped; run ${COMMAND} estop set again to retry them`, { result, already, hint: readHint() });
   }
   if (!r.recorded) {
-    return refuse4(2, "estop-unconfirmed", `the latch is set and every stop was shown, but the pass could not be recorded, so \`${COMMAND} estop\` does not show it; run ${COMMAND} estop set again to record one`, { result, already, hint: readHint() });
+    return refuse5(2, "estop-unconfirmed", `the latch is set and every stop was shown, but the pass could not be recorded, so \`${COMMAND} estop\` does not show it; run ${COMMAND} estop set again to record one`, { result, already, hint: readHint() });
   }
   return ok(result, { already });
 };
@@ -58875,8 +61449,8 @@ var RELEASE = async (call3) => {
   const by2 = flag(call3, "--by");
   const why2 = flag(call3, "--why");
   const desk = w.deps.data.desk;
-  const notControl = () => refuse4(1, "not-control", `${by2} is not the control session (${desk ?? "none"}), which alone releases a latch`);
-  const noSuch = () => refuse4(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
+  const notControl = () => refuse5(1, "not-control", `${by2} is not the control session (${desk ?? "none"}), which alone releases a latch`);
+  const noSuch = () => refuse5(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
   const read2 = readJobState(w.deps.folder);
   if (read2.kind === "cannot") return asCannot(read2);
   const display = displayOf(call3, read2.state.frame);
@@ -58892,9 +61466,9 @@ var RELEASE = async (call3) => {
   if (asked2.kind === "ends") {
     const typed2 = call3.io.terminal === void 0 ? null : await call3.io.terminal(releasePrompt(set, asked2.latch));
     if (typed2 === null) {
-      return refuse4(1, "not-confirmed", `standard input is not a terminal: a release is typed in the operator's own terminal, with the latch's id typed back; nothing was released, and ${WAITS_ON_OPERATOR}`, { hint: readHint() });
+      return refuse5(1, "not-confirmed", `standard input is not a terminal: a release is typed in the operator's own terminal, with the latch's id typed back; nothing was released, and ${WAITS_ON_OPERATOR}`, { hint: readHint() });
     }
-    if (typed2.trim() !== set) return refuse4(1, "not-confirmed", `the id typed back is not the latch's (${set}): nothing was released`, { hint: readHint() });
+    if (typed2.trim() !== set) return refuse5(1, "not-confirmed", `the id typed back is not the latch's (${set}): nothing was released`, { hint: readHint() });
   }
   const ew = estopWorldOf(call3);
   const reached = ew.world !== null && ew.connected;
@@ -58902,7 +61476,7 @@ var RELEASE = async (call3) => {
   const r = await estopRelease(w.deps, desk, set, by2, why2, capCheckOf(call3), stop);
   if (r.kind === "cannot" && isOverCap(r) && (r.over_cap.code === "still-over-cap" || r.over_cap.code === "vendor-above")) {
     const o = r.over_cap;
-    return refuse4(1, o.code, r.why, {
+    return refuse5(1, o.code, r.why, {
       result: {
         set,
         released: false,
@@ -58926,7 +61500,7 @@ var RELEASE = async (call3) => {
     const more = already.length === 0 ? {} : { already: [...already] };
     if (unreached === null && shut.length === 0) return ok(result, more);
     const what = unreached !== null ? unreached : `the gate${shut.length === 1 ? "" : "s"} of ${shut.join(", ")} could not be opened`;
-    return refuse4(2, "gate-not-opened", `the latch is released, but ${what}; its jobs are skipped until the gate opens, which the same release opens again: ${WAITS_ON_OPERATOR}`, { result, ...more, hint: readHint() });
+    return refuse5(2, "gate-not-opened", `the latch is released, but ${what}; its jobs are skipped until the gate opens, which the same release opens again: ${WAITS_ON_OPERATOR}`, { result, ...more, hint: readHint() });
   };
   if (r.kind === "already") return done(display.show({ set, released: false, release: r.release.act, latch: null, gates: r.gates, gates_unreached: unreached }, RELEASE_TIMES), [r.release.act]);
   const after = readJobState(w.deps.folder);
@@ -58944,7 +61518,7 @@ function endedReply(call3, r, set, unreachedNote) {
   const shut = r.gates.filter((g) => !g.opened).map((g) => g.pool);
   if (r.gates_unreached === null && shut.length === 0) return ok(result, already);
   const what = r.gates_unreached !== null ? `${r.gates_unreached}${unreachedNote}` : `the gate${shut.length === 1 ? "" : "s"} of ${shut.join(", ")} could not be opened`;
-  return refuse4(2, "gate-not-opened", `the latch is ended, but ${what}; its jobs are skipped until the gate opens, which the same command opens again`, { result, ...already, hint: readHint() });
+  return refuse5(2, "gate-not-opened", `the latch is ended, but ${what}; its jobs are skipped until the gate opens, which the same command opens again`, { result, ...already, hint: readHint() });
 }
 var END_DRILL = async (call3) => {
   const set = call3.args[0];
@@ -58954,16 +61528,16 @@ var END_DRILL = async (call3) => {
   if (read2.kind === "cannot") return asCannot(read2);
   if (call3.dryRun) {
     const a = drillEndAnswer(read2.state.estop, set);
-    if (a.kind === "no-such-latch") return refuse4(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
-    if (a.kind === "not-drill") return refuse4(1, "not-drill", notDrillText(set, a.latch), { hint: readHint() });
+    if (a.kind === "no-such-latch") return refuse5(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
+    if (a.kind === "not-drill") return refuse5(1, "not-drill", notDrillText(set, a.latch), { hint: readHint() });
     return a.kind === "already" ? ok(null, { plan: [], already: [a.release.act] }) : ok(null, { plan: ["estop-released"] });
   }
   const ew = estopWorldOf(call3);
   const reached = ew.world !== null && ew.connected;
   const r = await estopEndDrill(ew.append, set, by2, why2, reached ? ew.world?.stop ?? null : null);
   if (r.kind === "cannot") return asCannot(r);
-  if (r.kind === "no-such-latch") return refuse4(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
-  if (r.kind === "not-drill") return refuse4(1, "not-drill", notDrillText(set, r.latch), { hint: readHint() });
+  if (r.kind === "no-such-latch") return refuse5(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
+  if (r.kind === "not-drill") return refuse5(1, "not-drill", notDrillText(set, r.latch), { hint: readHint() });
   return endedReply(call3, r, set, ew.notes.length === 0 ? "" : `: ${ew.notes.join("; ")}`);
 };
 var notDrillText = (set, latch) => isProviderLatch(latch) ? `the latch ${set} is the spend breaker's trip of ${latch.provider}, not a drill: nothing was ended, and ${latch.cap_source === "hold" ? "a trip against a cap hold is ended with `estop end-trip`" : WAITS_ON_OPERATOR}` : `the latch ${set} holds a set made without the drill mark, so it is not a drill's: nothing was ended, and ${WAITS_ON_OPERATOR}`;
@@ -59015,21 +61589,21 @@ var END_TRIP = async (call3) => {
 function tripRefusal(r, set) {
   switch (r.kind) {
     case "no-such-latch":
-      return refuse4(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
+      return refuse5(1, "no-such-latch", `no estop-set has the act ${set}`, { hint: readHint() });
     case "not-hold-trip":
-      return refuse4(1, "not-hold-trip", notHoldTripText(set, r.latch), { hint: readHint() });
+      return refuse5(1, "not-hold-trip", notHoldTripText(set, r.latch), { hint: readHint() });
     case "hold-open":
-      return refuse4(1, "hold-open", `the trip of ${r.latch.provider} ends only once no cap hold on it is open; open: ${r.holds.map((h) => `${h.act} (${h.cap_usd} USD, by ${h.by})`).join(", ")}; nothing was ended`, {
+      return refuse5(1, "hold-open", `the trip of ${r.latch.provider} ends only once no cap hold on it is open; open: ${r.holds.map((h) => `${h.act} (${h.cap_usd} USD, by ${h.by})`).join(", ")}; nothing was ended`, {
         result: { set, released: false, release: null, latch: null, provider: r.latch.provider, holds: r.holds.map((h) => h.act) },
         hint: hint("cap", null)
       });
     case "still-over-cap":
-      return refuse4(1, "still-over-cap", `${r.latch.provider} is still above its adopted cap: ${r.figure_usd} USD of ${r.adopted_cap_usd} USD; nothing was ended, and ${STILL_OVER_CAP_HINT}`, {
+      return refuse5(1, "still-over-cap", `${r.latch.provider} is still above its adopted cap: ${r.figure_usd} USD of ${r.adopted_cap_usd} USD; nothing was ended, and ${STILL_OVER_CAP_HINT}`, {
         result: { set, released: false, release: null, latch: null, provider: r.latch.provider, figure_usd: r.figure_usd, cap_usd: r.adopted_cap_usd },
         hint: hint("breaker", null)
       });
     case "vendor-above":
-      return refuse4(1, "vendor-above", `${r.latch.provider} has a vendor usage discrepancy: vendor reports ${r.figure_usd} USD above the ledger's ${r.own_usd} USD (adopted cap ${r.adopted_cap_usd} USD); nothing was ended, and ${VENDOR_ABOVE_HINT}`, {
+      return refuse5(1, "vendor-above", `${r.latch.provider} has a vendor usage discrepancy: vendor reports ${r.figure_usd} USD above the ledger's ${r.own_usd} USD (adopted cap ${r.adopted_cap_usd} USD); nothing was ended, and ${VENDOR_ABOVE_HINT}`, {
         result: { set, released: false, release: null, latch: null, provider: r.latch.provider, figure_usd: r.figure_usd, own_usd: r.own_usd, cap_usd: r.adopted_cap_usd },
         hint: hint("breaker", null)
       });
@@ -59243,7 +61817,7 @@ var HOLD = async (call3) => {
   if (capped2.kind === "cannot") return cannotJudge2(capped2.why);
   const adopted = capped2.caps.get(provider);
   if (adopted === void 0) {
-    return refuse4(1, "no-cap-to-hold", `${provider} has no monthly cap in the adopted Policy, so a hold on it would narrow nothing; nothing was written`, { hint: hint("cap", null) });
+    return refuse5(1, "no-cap-to-hold", `${provider} has no monthly cap in the adopted Policy, so a hold on it would narrow nothing; nothing was written`, { hint: hint("cap", null) });
   }
   if (call3.dryRun) return ok(null, { plan: ["cap-hold-set"] });
   const r = await capHoldSet({ folder: here(call3), env: call3.env, now: call3.io.now }, provider, usd4, by2, why2, capped2.policyHash);
@@ -59264,7 +61838,7 @@ var END = async (call3) => {
   const hold = call3.args[0];
   const by2 = flag(call3, "--by");
   const why2 = flag(call3, "--why");
-  const noSuch = () => refuse4(1, "no-such-hold", `no cap-hold-set has the act ${hold}`, { hint: hint("cap", null) });
+  const noSuch = () => refuse5(1, "no-such-hold", `no cap-hold-set has the act ${hold}`, { hint: hint("cap", null) });
   if (call3.dryRun) {
     const read2 = readJobState(here(call3));
     if (read2.kind === "cannot") return asCannot(read2);
@@ -59323,7 +61897,7 @@ var PROCS = async (call3) => {
   if (typeof now2 !== "string") return now2;
   const folder = here(call3);
   const state = stateOf(folder);
-  const read2 = readJobState(folder);
+  const read2 = readJobView(folder);
   if (read2.kind === "cannot") return asCannot(read2);
   if (read2.bad > 0) return cannotJudge2(`cannot judge: ${read2.bad} ledger line${read2.bad === 1 ? "" : "s"} did not decode`);
   const asOf = displayOf(call3, read2.state.frame).clock(now2);
@@ -59340,7 +61914,7 @@ var PROCS = async (call3) => {
   const waits = { five: read2.view.five, starts: read2.view.startWaits };
   const flying = inFlight(read2.state);
   const jobs = flying.map((e2) => {
-    const standing = standingOf(read2.state, e2, waits);
+    const standing2 = standingOf(read2.state, e2, waits);
     const superseded = currentOf(read2.state, e2.id)?.id !== e2.id;
     const ancestors = superseded ? [] : restartChainOf(read2.state, e2).slice(1);
     const followers = readJobFollowers(state, e2.id, lockWorld, ancestors);
@@ -59355,7 +61929,9 @@ var PROCS = async (call3) => {
       pool: rawPool !== null && rawPool !== "" ? rawPool : null,
       by: e2.by,
       limitS: effectiveJobLimitS(e2, workloads),
-      held: standing.kind === "held" || standing.kind === "needs-operator",
+      held: standing2.kind === "held" || standing2.kind === "needs-operator",
+      phase: e2.started_at !== null || e2.handle !== null || isJobPlaced(e2) ? "running" : "queued",
+      waitReason: standing2.wait?.reason ?? null,
       followedBy: owners.map((o) => ({ pid: o.pid, started: o.start })),
       followedByPid: primary === null ? null : primary.pid,
       followedByStarted: primary === null ? null : primary.start,
@@ -59424,8 +62000,8 @@ var PROCS_HANDLERS = { procs: PROCS };
 var PROCS_RENDERERS = { procs: PROCS_TEXT };
 
 // src/cli/run.ts
-var HANDLERS = { ...INIT_HANDLERS, ...JOB_HANDLERS, ...SUBMIT_HANDLERS, ...FOLLOW_HANDLERS, ...EVENTS_HANDLERS, ...RECONCILE_HANDLERS, ...CLAIM_HANDLERS, ...JOB_MONEY_HANDLERS, ...JOB_BOARD_HANDLERS, ...VIEW_HANDLERS, ...METRICS_HANDLERS, ...SPEND_HANDLERS, ...SUMMARY_HANDLERS, ...RUN_JOB_HANDLERS, ...POLICY_HANDLERS, ...ENV_HANDLERS, ...GUARD_HANDLERS, ...ESTOP_HANDLERS, ...BREAKER_HANDLERS, ...CAP_HANDLERS, ...PROCS_HANDLERS };
-var RENDERERS = { ...INIT_RENDERERS, ...JOB_RENDERERS, ...SUBMIT_RENDERERS, ...FOLLOW_RENDERERS, ...EVENTS_RENDERERS, ...RECONCILE_RENDERERS, ...CLAIM_RENDERERS, ...JOB_MONEY_RENDERERS, ...JOB_BOARD_RENDERERS, ...VIEW_RENDERERS, ...METRICS_RENDERERS, ...SPEND_RENDERERS, ...SUMMARY_RENDERERS, ...RUN_JOB_RENDERERS, ...POLICY_RENDERERS, ...ENV_RENDERERS, ...GUARD_RENDERERS, ...ESTOP_RENDERERS, ...BREAKER_RENDERERS, ...CAP_RENDERERS, ...PROCS_RENDERERS };
+var HANDLERS = { ...INIT_HANDLERS, ...JOB_HANDLERS, ...SUBMIT_HANDLERS, ...FOLLOW_HANDLERS, ...EVENTS_HANDLERS, ...RECONCILE_HANDLERS, ...CLAIM_HANDLERS, ...ARTIFACTS_HANDLERS, ...JOB_MONEY_HANDLERS, ...JOB_BOARD_HANDLERS, ...VIEW_HANDLERS, ...METRICS_HANDLERS, ...SPEND_HANDLERS, ...SUMMARY_HANDLERS, ...RUN_JOB_HANDLERS, ...POLICY_HANDLERS, ...ENV_HANDLERS, ...GUARD_HANDLERS, ...ESTOP_HANDLERS, ...BREAKER_HANDLERS, ...CAP_HANDLERS, ...PROCS_HANDLERS };
+var RENDERERS = { ...INIT_RENDERERS, ...JOB_RENDERERS, ...SUBMIT_RENDERERS, ...FOLLOW_RENDERERS, ...EVENTS_RENDERERS, ...RECONCILE_RENDERERS, ...CLAIM_RENDERERS, ...ARTIFACTS_RENDERERS, ...JOB_MONEY_RENDERERS, ...JOB_BOARD_RENDERERS, ...VIEW_RENDERERS, ...METRICS_RENDERERS, ...SPEND_RENDERERS, ...SUMMARY_RENDERERS, ...RUN_JOB_RENDERERS, ...POLICY_RENDERERS, ...ENV_RENDERERS, ...GUARD_RENDERERS, ...ESTOP_RENDERERS, ...BREAKER_RENDERERS, ...CAP_RENDERERS, ...PROCS_RENDERERS };
 function policyHeld(folder) {
   const policy = loadPolicy(folder.nuf);
   const cannot3 = (why2) => ({ exit: 2, why: { code: "cannot-judge", message: `${why2}; so whether Policy is adopted cannot be judged, and nothing was written` } });
@@ -59458,7 +62034,7 @@ function callIo(command, io) {
   };
 }
 var unknown2 = (message2, hintText, code = "usage") => ({ reply: { exit: 64, why: { code, message: message2 }, hint: hintText } });
-function resolve7(words) {
+function resolve8(words) {
   const first2 = words[0];
   const verbs = nouns(COMMANDS).get(first2);
   if (verbs !== void 0) {
@@ -59535,7 +62111,7 @@ async function runCli(whole2, io) {
   const argv = globals.words;
   if (argv[0] === "-h" || argv[0] === "--help") return helpDone(topHelp(COMMAND, COMMANDS), json, COMMAND);
   const words = argv.length === 0 || argv[0].startsWith("--") && argv[0] !== "--version" ? [SUMMARY2, ...argv] : [...argv];
-  const found = resolve7(words);
+  const found = resolve8(words);
   if ("reply" in found) return usageDone(found.reply.why?.message ?? "usage", json, "", found.reply.hint ?? null, found.reply.why?.code ?? "usage");
   if ("noun" in found) return helpDone(nounHelp(found.noun, COMMAND, COMMANDS), json, found.noun);
   const { command, rest } = found;
@@ -59632,10 +62208,10 @@ async function runCli(whole2, io) {
 
 // src/cli.ts
 var tag = true ? "0.1.0" : "dev";
-var commit = true ? "971b90da" : "dev";
+var commit = true ? "bfc01a57" : "dev";
 var real3 = (path) => {
   try {
-    return realpathSync9.native(path());
+    return realpathSync10.native(path());
   } catch {
     return "";
   }
@@ -59645,9 +62221,9 @@ async function terminal(prompt) {
   process.stderr.write(prompt);
   const lines6 = createInterface({ input: process.stdin, terminal: false });
   try {
-    return await new Promise((resolve8) => {
-      lines6.once("line", (line2) => resolve8(line2));
-      lines6.once("close", () => resolve8(null));
+    return await new Promise((resolve9) => {
+      lines6.once("line", (line2) => resolve9(line2));
+      lines6.once("close", () => resolve9(null));
     });
   } finally {
     lines6.close();
