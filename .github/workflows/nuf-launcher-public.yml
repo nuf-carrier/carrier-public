@@ -5,8 +5,8 @@
 
 # Started by dispatch only, with seven required inputs plus optional `gate_number` (no `pkg_auth` input, no `run-pkg` job, zero
 # secret references anywhere).
-# Single job `run` on `PUBLIC_RELAY_PROFILE` (`ghpub2`, `ubuntu-24.04`, 18 slots, 30m ceiling), `concurrency.group`
-# (`nuf-ghpub2-<slot>`), and `queue: max`. Runs `start check` against the shared `-gate` repository (`nuf_base=${GITHUB_REPOSITORY%-public}`),
+# Single job `run` on `PUBLIC_RELAY_PROFILE` (`ghpub2`, `ubuntu-24.04`, 18 slots; `ghpubmac`, `macos-26`, 5 slots; 30m ceiling),
+# `concurrency.group` (`nuf-ghpub2-<slot>`, `nuf-ghpubmac-<slot>`), and `queue: max`. Runs `start check` against the shared `-gate` repository (`nuf_base=${GITHUB_REPOSITORY%-public}`),
 # cross-checks `plan.json` / `plan-lines` to refuse `gh-pkg` and `cache_private_store` fail-closed in `fetch`, performs strictly
 # pre-`steps` SHA-pinned `actions/cache/restore` and `actions/cache/save` for public immutable stores, seals read-only dirs and
 # writes telemetry in `cache-finalize` before `steps`, and runs `run steps` and `run result`.
@@ -51,19 +51,19 @@ permissions:
   contents: read
 jobs:
   run:
-    name: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
-    if: ${{ (fromJSON('{"ubuntu-24.04":true}')[format('{0}', inputs.runs_on)] || false) }}
-    runs-on: ${{ fromJSON('{"ubuntu-24.04":"ubuntu-24.04"}')[format('{0}', inputs.runs_on)] || 'ubuntu-24.04' }}
+    name: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18","macos-26/1":"nuf-ghpubmac-1","macos-26/2":"nuf-ghpubmac-2","macos-26/3":"nuf-ghpubmac-3","macos-26/4":"nuf-ghpubmac-4","macos-26/5":"nuf-ghpubmac-5"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1","macos-26":"nuf-ghpubmac-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+    if: ${{ (fromJSON('{"ubuntu-24.04":true,"macos-26":true}')[format('{0}', inputs.runs_on)] || false) }}
+    runs-on: ${{ fromJSON('{"ubuntu-24.04":"ubuntu-24.04","macos-26":"macos-26"}')[format('{0}', inputs.runs_on)] || 'ubuntu-24.04' }}
     timeout-minutes: ${{ fromJSON('{"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"11":11,"12":12,"13":13,"14":14,"15":15,"16":16,"17":17,"18":18,"19":19,"20":20,"21":21,"22":22,"23":23,"24":24,"25":25,"26":26,"27":27,"28":28,"29":29,"30":30}')[format('{0}', inputs.limit_min)] || 30 }}
     concurrency:
-      group: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
+      group: ${{ fromJSON('{"ubuntu-24.04/1":"nuf-ghpub2-1","ubuntu-24.04/2":"nuf-ghpub2-2","ubuntu-24.04/3":"nuf-ghpub2-3","ubuntu-24.04/4":"nuf-ghpub2-4","ubuntu-24.04/5":"nuf-ghpub2-5","ubuntu-24.04/6":"nuf-ghpub2-6","ubuntu-24.04/7":"nuf-ghpub2-7","ubuntu-24.04/8":"nuf-ghpub2-8","ubuntu-24.04/9":"nuf-ghpub2-9","ubuntu-24.04/10":"nuf-ghpub2-10","ubuntu-24.04/11":"nuf-ghpub2-11","ubuntu-24.04/12":"nuf-ghpub2-12","ubuntu-24.04/13":"nuf-ghpub2-13","ubuntu-24.04/14":"nuf-ghpub2-14","ubuntu-24.04/15":"nuf-ghpub2-15","ubuntu-24.04/16":"nuf-ghpub2-16","ubuntu-24.04/17":"nuf-ghpub2-17","ubuntu-24.04/18":"nuf-ghpub2-18","macos-26/1":"nuf-ghpubmac-1","macos-26/2":"nuf-ghpubmac-2","macos-26/3":"nuf-ghpubmac-3","macos-26/4":"nuf-ghpubmac-4","macos-26/5":"nuf-ghpubmac-5"}')[format('{0}/{1}', inputs.runs_on, inputs.slot)] || fromJSON('{"ubuntu-24.04":"nuf-ghpub2-1","macos-26":"nuf-ghpubmac-1"}')[format('{0}', inputs.runs_on)] || 'nuf-ghpub2-1' }}
       queue: max
     steps:
       - name: start check
         id: gate
         shell: sh {0}
         env:
-          NUF_POOL: ${{ fromJSON('{"ubuntu-24.04":"ghpub2"}')[format('{0}', inputs.runs_on)] || '' }}
+          NUF_POOL: ${{ fromJSON('{"ubuntu-24.04":"ghpub2","macos-26":"ghpubmac"}')[format('{0}', inputs.runs_on)] || '' }}
           NUF_GATE_NUMBER: ${{ inputs.gate_number }}
         run: |
           set -u
@@ -266,7 +266,7 @@ jobs:
           grep -F -q "\"lines\":\"$nuf_body\"" "$nuf/plan.json" || { nuf_say "the line form is not the plan's"; exit 1; }
 
           # Cross-check plan.json / plan-lines against run job invariants: refuse gh-pkg and private_store fail-closed
-          nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_plan_pkg_auth=none
+          nuf_rt_node= nuf_rt_pnpm= nuf_rt_pw= nuf_rt_browsers= nuf_rt_named=0 nuf_plan_pkg_auth=none
           nuf_cache_mode= nuf_cache_write= nuf_cache_priv= nuf_cache_base_sha= nuf_cache_pinned_sha= nuf_cache_remote_hash= nuf_cache_pw_ver=
           nuf_code_keys=
           nuf_nl='
@@ -276,7 +276,8 @@ jobs:
               'code '*) nuf_code_keys="$nuf_code_keys${nuf_pl#code }$nuf_nl" ;;
               'runtime_node '*) nuf_rt_node=${nuf_pl#runtime_node } ;;
               'runtime_pnpm '*) nuf_rt_pnpm=${nuf_pl#runtime_pnpm } ;;
-              'runtime_playwright_shell true') nuf_rt_pw=true ;;
+              'runtime_playwright_shell true') nuf_rt_pw=true nuf_rt_browsers=chromium-headless-shell ;;
+              'runtime_playwright_browsers '*) nuf_rt_named=1 nuf_rt_browsers=${nuf_pl#runtime_playwright_browsers } ;;
               'pkg_auth '*) nuf_plan_pkg_auth=${nuf_pl#pkg_auth } ;;
               'cache_mode '*) nuf_cache_mode=${nuf_pl#cache_mode } ;;
               'cache_write '*) nuf_cache_write=${nuf_pl#cache_write } ;;
@@ -308,6 +309,20 @@ jobs:
             if [ "$nuf_cache_write" = true ]; then
               [ -n "$nuf_cache_base_sha" ] && [ "$nuf_cache_pinned_sha" = "$nuf_cache_base_sha" ] || { nuf_say "cache_write requires matching base and pinned lock sha"; exit 1; }
             fi
+          fi
+
+          # the browsers: names of the closed list, in its order and each once, at the version of the plan's cache facts. The headless shell
+          # alone runs on what the image holds; any other browser gets its system libraries
+          [ -z "$nuf_cache_pw_ver" ] || [ -n "$nuf_rt_browsers" ] || nuf_rt_browsers=chromium-headless-shell
+          nuf_rt_sysdeps=false
+          if [ -n "$nuf_rt_browsers" ]; then
+            nuf_br_rest=$nuf_rt_browsers+
+            for nuf_br in chromium chromium-headless-shell firefox webkit; do
+              case $nuf_br_rest in "$nuf_br+"*) nuf_br_rest=${nuf_br_rest#"$nuf_br+"} ;; esac
+            done
+            [ -z "$nuf_br_rest" ] || { nuf_say "invalid runtime_playwright_browsers"; exit 1; }
+            [ "$nuf_rt_named" -eq 0 ] || [ -n "$nuf_cache_pw_ver" ] || { nuf_say "runtime_playwright_browsers without cache_playwright_version"; exit 1; }
+            if [ -n "$nuf_cache_pw_ver" ] && [ "$nuf_rt_browsers" != chromium-headless-shell ]; then nuf_rt_sysdeps=true; fi
           fi
 
           nuf_cache_os=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -352,6 +367,8 @@ jobs:
             printf 'rt_node=%s\n' "$nuf_rt_node"
             printf 'rt_pnpm=%s\n' "$nuf_rt_pnpm"
             printf 'rt_pw=%s\n' "$nuf_rt_pw"
+            printf 'rt_browsers=%s\n' "$nuf_rt_browsers"
+            printf 'rt_sysdeps=%s\n' "$nuf_rt_sysdeps"
             printf 'cache_os=%s\n' "$nuf_cache_os"
             printf 'cache_arch=%s\n' "$nuf_cache_arch"
             printf 'cache_mode=%s\n' "$nuf_cache_mode"
@@ -715,7 +732,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/nuf/ms-playwright
-          key: nuf-v1-browser-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pw${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+          key: nuf-v1-browser-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pw${{ steps.fetch.outputs.cache_playwright_version }}-${{ steps.fetch.outputs.rt_browsers }}
 
       - name: browser
         id: browser
@@ -724,6 +741,7 @@ jobs:
         env:
           NUF_RT_BIN: ${{ steps.runtime.outputs.bin }}
           NUF_PW_VERSION: ${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_PW_BROWSERS: ${{ steps.fetch.outputs.rt_browsers }}
           NUF_CACHE_MODE: ${{ steps.fetch.outputs.cache_mode }}
           NUF_CACHE_HIT: ${{ steps.cache_browser_restore.outputs.cache-hit }}
         run: |
@@ -815,7 +833,7 @@ jobs:
               };
               walk(rootReal, "");
               if (files < 1) process.exit(5);
-              const text = "playwright=" + ver + "\ntarget=chromium-headless-shell\nos=" + osName + "\narch=" + archName + "\n---\n" + entries.join("\n") + "\n";
+              const text = "playwright=" + ver + "\ntarget=" + process.argv[6] + "\nos=" + osName + "\narch=" + archName + "\n---\n" + entries.join("\n") + "\n";
               if (mode === "write") {
                 fs.writeFileSync(manifestFile, text, { mode: 0o644 });
               } else if (mode === "verify") {
@@ -826,7 +844,7 @@ jobs:
               } else {
                 process.exit(8);
               }
-            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch"
+            ' "$1" "$nuf_pw" "$NUF_PW_VERSION" "$nuf_os" "$nuf_arch" "$NUF_PW_BROWSERS"
           }
 
           nuf_pw_hit=0
@@ -870,8 +888,8 @@ jobs:
                 "HOME=$nuf_pw_tmp/home" \
                 "TMPDIR=$nuf_pw_tmp/tmp" \
                 "PLAYWRIGHT_BROWSERS_PATH=$nuf_pw" \
-                "$NUF_RT_BIN/node" "$nuf_pw_cli" install chromium-headless-shell
-            ) || { nuf_say "failed to install chromium-headless-shell"; exit 1; }
+                "$NUF_RT_BIN/node" "$nuf_pw_cli" install $(printf '%s' "$NUF_PW_BROWSERS" | tr + ' ')
+            ) || { nuf_say "failed to install $NUF_PW_BROWSERS"; exit 1; }
             rm -rf "$nuf_pw_tmp"
             nuf_pw_manifest write || { nuf_say "failed to write browser manifest"; exit 1; }
           fi
@@ -897,7 +915,189 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/nuf/ms-playwright
-          key: nuf-v1-browser-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pw${{ steps.fetch.outputs.cache_playwright_version }}-chromium-headless-shell
+          key: nuf-v1-browser-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-pw${{ steps.fetch.outputs.cache_playwright_version }}-${{ steps.fetch.outputs.rt_browsers }}
+
+      # The four steps of the system libraries run only where the package tools they call are (`runner.os`). On the other pool's system
+      # they are skipped, and the browsers run on what its image holds.
+      - name: sysdeps-key
+        id: sysdeps_key
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_sysdeps == 'true' && runner.os == 'Linux'
+        shell: sh {0}
+        run: |
+          set -u
+          nuf_say() { printf 'nuf launcher: %s\n' "$1" >&2; }
+          # the archives missing from a machine depend on what its image holds: its image's name and version, and the two base libraries
+          # every other one is built against. A new image gives a new key, and its first run resolves the archives again
+          command -v dpkg-query >/dev/null 2>&1 || { nuf_say "the browsers' system libraries need a machine with dpkg"; exit 70; }
+          nuf_libs=$(dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' libc6 libstdc++6) || { nuf_say "the machine's base libraries cannot be read"; exit 70; }
+          nuf_id=$(printf '%s\n' "${ImageOS-}" "${ImageVersion-}" "$nuf_libs" | sha256sum) || { nuf_say "no sha256 tool"; exit 70; }
+          nuf_id=${nuf_id%% *}
+          case $nuf_id in '' | *[!0-9a-f]*) nuf_say "the machine's image has no id"; exit 70 ;; esac
+          printf 'image_id=%s\n' "$nuf_id" >>"$GITHUB_OUTPUT"
+
+      - name: cache-sysdeps-restore
+        id: cache_sysdeps_restore
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.rt_sysdeps == 'true' && runner.os == 'Linux'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuf/apt-debs
+          key: nuf-v1-sysdeps-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-${{ steps.sysdeps_key.outputs.image_id }}-pw${{ steps.fetch.outputs.cache_playwright_version }}-${{ steps.fetch.outputs.rt_browsers }}
+
+      - name: sysdeps
+        id: sysdeps
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.rt_sysdeps == 'true' && runner.os == 'Linux'
+        shell: sh {0}
+        env:
+          NUF_RT_BIN: ${{ steps.runtime.outputs.bin }}
+          NUF_PW_VERSION: ${{ steps.fetch.outputs.cache_playwright_version }}
+          NUF_PW_BROWSERS: ${{ steps.fetch.outputs.rt_browsers }}
+          NUF_IMAGE_ID: ${{ steps.sysdeps_key.outputs.image_id }}
+          NUF_CACHE_MODE: ${{ steps.fetch.outputs.cache_mode }}
+          NUF_CACHE_HIT: ${{ steps.cache_sysdeps_restore.outputs.cache-hit }}
+        run: |
+          set -u
+          umask 022
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy \
+            NODE_OPTIONS NODE_EXTRA_CA_CERTS NODE_PATH LD_PRELOAD DYLD_INSERT_LIBRARIES APT_CONFIG 2>/dev/null || true
+          nuf_say() {
+            printf 'nuf launcher: %s\n' "$1" >&2
+            if [ -n "${RUNNER_TEMP-}" ] && [ -d "$RUNNER_TEMP/nuf/job/log" ] && [ ! -L "$RUNNER_TEMP/nuf/job/log" ]; then
+              nuf_ll=$RUNNER_TEMP/nuf/job/log/0-launcher
+              if [ ! -L "$nuf_ll" ] && { [ ! -e "$nuf_ll" ] || [ -f "$nuf_ll" ]; }; then
+                ( umask 022 && printf 'nuf launcher: %s\n' "$1" >>"$nuf_ll" ) 2>/dev/null || true
+              fi
+            fi
+          }
+          [ -n "${NUF_RT_BIN-}" ] && [ -x "$NUF_RT_BIN/node" ] && [ -x "$NUF_RT_BIN/pnpm" ] || { nuf_say "provisioned runtime binaries missing for the system libraries"; exit 70; }
+          for nuf_x in sudo apt-get dpkg-query sha256sum; do
+            command -v "$nuf_x" >/dev/null 2>&1 || { nuf_say "the browsers' system libraries cannot be installed: there is no $nuf_x"; exit 70; }
+          done
+          sudo -n true 2>/dev/null || { nuf_say "the browsers' system libraries cannot be installed: sudo asks for a password"; exit 70; }
+
+          nuf=${RUNNER_TEMP:?}/nuf
+          nuf_debs=$nuf/apt-debs
+          nuf_sd_tmp=$nuf/sysdeps-tmp
+          nuf_sd_cleanup() { rm -rf "$nuf_sd_tmp" 2>/dev/null || true; }
+          trap nuf_sd_cleanup EXIT HUP INT TERM
+
+          # every call of the package tool: no question asked, and an index or a package that is not signed is refused
+          nuf_apt() {
+            sudo -n env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -y -q -o DPkg::Lock::Timeout=120 -o APT::Sandbox::User=root \
+              -o APT::Get::AllowUnauthenticated=false -o Acquire::AllowInsecureRepositories=false "$@" </dev/null
+          }
+          # the folder as text: what it was resolved for, then every file of it by its sha256. A link, a second name, any folder but debs/
+          # (find's `*` matches a `/` too, so an archive in a folder below it would pass as one of debs/), or any file but the list of
+          # packages and the archives gives none
+          nuf_sd_manifest() {
+            [ -d "$nuf_debs/debs" ] && [ ! -L "$nuf_debs/debs" ] && [ -f "$nuf_debs/packages" ] || return 1
+            nuf_sd_odd=$(find "$nuf_debs" -mindepth 1 \( -type l -o \( -type d ! -path "$nuf_debs/debs" \) -o \( ! -type d ! -type f \) -o \( -type f -links +1 \) \) -print) || return 1
+            nuf_sd_more=$(find "$nuf_debs" -type f ! -path "$nuf_debs/packages" ! -path "$nuf_debs/.nuf-sysdeps-manifest" ! -path "$nuf_debs/debs/*.deb" -print) || return 1
+            [ -z "$nuf_sd_odd$nuf_sd_more" ] || return 1
+            printf 'playwright=%s\nbrowsers=%s\nimage=%s\n---\n' "$NUF_PW_VERSION" "$NUF_PW_BROWSERS" "$NUF_IMAGE_ID"
+            ( cd "$nuf_debs" && find packages debs -type f -print | LC_ALL=C sort | while IFS= read -r nuf_f; do sha256sum -- "$nuf_f" || exit 1; done )
+          }
+          # installs the archives of the folder, with no download: the same call after a restore and after a first resolve, so what a
+          # first run proves is what every later run does. Then every package asked for must be there
+          nuf_sd_install() {
+            set --
+            for nuf_f in "$nuf_debs"/debs/*.deb; do
+              [ ! -f "$nuf_f" ] || set -- "$@" "$nuf_f"
+            done
+            if [ $# -gt 0 ]; then nuf_apt install --no-download --no-install-recommends "$@" || return 1; fi
+            while IFS= read -r nuf_p; do
+              [ "$(dpkg-query -W -f '${db:Status-Status}' "$nuf_p" 2>/dev/null)" = installed ] || { nuf_say "the package $nuf_p is not installed"; return 1; }
+            done <"$nuf_debs/packages"
+          }
+
+          nuf_sd_hit=0
+          if [ "${NUF_CACHE_MODE-}" = use ] && [ "${NUF_CACHE_HIT-}" = true ] && [ -d "$nuf_debs" ] && [ ! -L "$nuf_debs" ] && [ -f "$nuf_debs/.nuf-sysdeps-manifest" ]; then
+            if nuf_sd_now=$(nuf_sd_manifest) && [ "$nuf_sd_now" = "$(cat "$nuf_debs/.nuf-sysdeps-manifest")" ] && nuf_sd_install; then
+              nuf_sd_hit=1
+            else
+              nuf_say "the kept system libraries do not fit this machine; resolving them again"
+            fi
+          fi
+
+          if [ "$nuf_sd_hit" -ne 1 ]; then
+            # a kept layer comes back with the modes it was kept with: a folder that is read-only gives up nothing in it
+            [ -L "$nuf_debs" ] || chmod -R u+w "$nuf_debs" 2>/dev/null || true
+            rm -rf "$nuf_debs" "$nuf_sd_tmp"
+            mkdir -p "$nuf_debs/debs/partial" && mkdir -m 0700 "$nuf_sd_tmp" "$nuf_sd_tmp/home" "$nuf_sd_tmp/tmp" "$nuf_sd_tmp/store" || { nuf_say "the system libraries' folder cannot be made"; exit 70; }
+            printf '{"private":true}\n' >"$nuf_sd_tmp/package.json" || exit 70
+            nuf_sys_path=$(getconf PATH 2>/dev/null || true)
+            if [ -n "$nuf_sys_path" ]; then nuf_clean_path="$NUF_RT_BIN:$nuf_sys_path"; else nuf_clean_path="$NUF_RT_BIN"; fi
+            (
+              cd "$nuf_sd_tmp" || exit 70
+              env -i \
+                "PATH=$nuf_clean_path" \
+                "HOME=$nuf_sd_tmp/home" \
+                "TMPDIR=$nuf_sd_tmp/tmp" \
+                "NPM_CONFIG_USERCONFIG=/dev/null" \
+                "npm_config_userconfig=/dev/null" \
+                "NPM_CONFIG_GLOBALCONFIG=/dev/null" \
+                "npm_config_globalconfig=/dev/null" \
+                "npm_config_registry=https://registry.npmjs.org/" \
+                "npm_config_strict_ssl=true" \
+                "pnpm_config_manage_package_manager_versions=false" \
+                "$NUF_RT_BIN/pnpm" add --ignore-scripts --store-dir "$nuf_sd_tmp/store" "playwright-core@$NUF_PW_VERSION"
+            ) || { nuf_say "failed to install playwright-core@$NUF_PW_VERSION"; exit 1; }
+            nuf_pw_cli="$nuf_sd_tmp/node_modules/playwright-core/cli.js"
+            [ -f "$nuf_pw_cli" ] && [ ! -L "$nuf_pw_cli" ] || { nuf_say "playwright-core cli missing after install"; exit 1; }
+            # the signed index first: from 1.64 on playwright-core simulates the install to answer, which reads the index
+            nuf_apt -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update || { nuf_say "the package index cannot be fetched"; exit 1; }
+            # only asked which packages it would install, never let install them. Up to 1.63 it answers with a command and exit 0: the words
+            # after --no-install-recommends are the packages. From 1.64 on it counts and lists the missing ones, one a line, with exit 1, or
+            # says with exit 0 that none is missing, and the list is empty. Any other answer is a failure of its own; one that does not read
+            # to its end, or names what is no plain package name, is refused whole
+            nuf_sd_rc=0
+            nuf_sd_asked=$(cd "$nuf_sd_tmp" && env -i "PATH=$nuf_clean_path" "HOME=$nuf_sd_tmp/home" "TMPDIR=$nuf_sd_tmp/tmp" \
+              "$NUF_RT_BIN/node" "$nuf_pw_cli" install-deps --dry-run $(printf '%s' "$NUF_PW_BROWSERS" | tr + ' ')) || nuf_sd_rc=$?
+            case "$nuf_sd_rc:$nuf_sd_asked" in
+              "0:All system dependencies are installed.") : >"$nuf_sd_tmp/named" ;;
+              "1:Missing system dependencies ("*)
+                printf '%s\n' "$nuf_sd_asked" | LC_ALL=C awk '
+                  NR == 1 { if ($0 !~ /^Missing system dependencies \([1-9][0-9]*\):$/) { bad = 1; exit }; n = $0; gsub(/[^0-9]/, "", n); next }
+                  { if (substr($0, 1, 2) != "  ") { bad = 1; exit }; print substr($0, 3) }
+                  END { exit (bad || NR != n + 1) ? 1 : 0 }' >"$nuf_sd_tmp/named" ;;
+              0:*"--no-install-recommends "*)
+                printf '%s\n' "$nuf_sd_asked" | LC_ALL=C awk '
+                  !c && (i = index($0, "--no-install-recommends ")) { s = substr($0, i + 24); sub(/"$/, "", s); c = split(s, w, " "); for (k = 1; k <= c; k++) print w[k] }
+                  END { exit c ? 0 : 1 }' >"$nuf_sd_tmp/named" ;;
+              *) nuf_say "playwright-core names no system packages for this machine"; exit 1 ;;
+            esac && LC_ALL=C sort -u "$nuf_sd_tmp/named" >"$nuf_debs/packages" && { LC_ALL=C grep -Evq '^[a-z0-9][a-z0-9.+-]+$' "$nuf_debs/packages"; [ $? -eq 1 ]; } ||
+              { nuf_say "playwright-core's list of system packages does not read"; exit 1; }
+
+            # the archives alone, checked against the signed index; what is installed already is not upgraded, so no compiler comes along
+            if [ -s "$nuf_debs/packages" ]; then
+              nuf_apt -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o "Dir::Cache::archives=$nuf_debs/debs" \
+                install --download-only --no-upgrade --no-install-recommends $(cat "$nuf_debs/packages") || { nuf_say "the system libraries cannot be downloaded"; exit 1; }
+            fi
+            sudo -n rm -rf -- "$nuf_debs/debs/partial" "$nuf_debs/debs/lock" && sudo -n chown -R -h "$(id -u):$(id -g)" -- "$nuf_debs/debs" || exit 70
+            nuf_sd_install || { nuf_say "the browsers' system libraries cannot be installed"; exit 1; }
+            nuf_sd_now=$(nuf_sd_manifest) && printf '%s\n' "$nuf_sd_now" >"$nuf_debs/.nuf-sysdeps-manifest" || { nuf_say "the system libraries' manifest cannot be written"; exit 1; }
+          fi
+
+          chmod -R go-w,a+rX "$nuf_debs" || exit 70
+          nuf_sd_status= nuf_sd_save=false
+          if [ "${NUF_CACHE_MODE-}" = bypass ]; then
+            nuf_sd_status=bypass
+          elif [ "${NUF_CACHE_MODE-}" = use ]; then
+            if [ "$nuf_sd_hit" -eq 1 ]; then nuf_sd_status=hit
+            else nuf_sd_status=miss; nuf_sd_save=true
+            fi
+          fi
+          {
+            printf 'status=%s\n' "$nuf_sd_status"
+            printf 'save=%s\n' "$nuf_sd_save"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: cache-sysdeps-save
+        id: cache_sysdeps_save
+        if: steps.fetch.outputs.go == 'steps' && steps.fetch.outputs.cache_mode == 'use' && steps.fetch.outputs.pw_cache_on == 'true' && steps.fetch.outputs.cache_base_write == 'true' && steps.sysdeps.outputs.save == 'true' && runner.os == 'Linux'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/nuf/apt-debs
+          key: nuf-v1-sysdeps-${{ steps.fetch.outputs.cache_os }}-${{ steps.fetch.outputs.cache_arch }}-${{ steps.sysdeps_key.outputs.image_id }}-pw${{ steps.fetch.outputs.cache_playwright_version }}-${{ steps.fetch.outputs.rt_browsers }}
 
       - name: cache-pnpm-restore
         id: cache_pnpm_restore
@@ -1260,6 +1460,7 @@ jobs:
           NUF_CACHE_MODE: ${{ steps.fetch.outputs.cache_mode }}
           NUF_RT_STATUS: ${{ steps.runtime.outputs.status }}
           NUF_PW_STATUS: ${{ steps.browser.outputs.status }}
+          NUF_SD_STATUS: ${{ steps.sysdeps.outputs.status }}
           NUF_PNPM_STATUS: ${{ steps.pnpm_prep.outputs.status }}
         run: |
           set -u
@@ -1290,6 +1491,11 @@ jobs:
           if [ -d "$nuf/ms-playwright" ] && [ ! -L "$nuf/ms-playwright" ]; then
             chmod -R a-w,a+rX "$nuf/ms-playwright" || exit 70
           fi
+          if [ -d "$nuf/apt-debs" ] && [ ! -L "$nuf/apt-debs" ]; then
+            chmod -R a-w,a+rX "$nuf/apt-debs" || exit 70
+          fi
+          # the browsers and their system libraries are one layer to a reader: a hit only when both were kept
+          if [ "${NUF_PW_STATUS-}" = hit ] && [ "${NUF_SD_STATUS-}" = miss ]; then NUF_PW_STATUS=miss; fi
           nuf_cs_file= nuf_cs_digest=
           if [ -n "${NUF_CACHE_MODE-}" ]; then
             nuf_cs_path=$nuf/cache-status
@@ -1317,6 +1523,7 @@ jobs:
           NUF_LINES_DIGEST: ${{ steps.fetch.outputs.lines }}
           NUF_RUNTIME_BIN: ${{ steps.runtime.outputs.bin }}
           NUF_PLAYWRIGHT_BROWSERS_PATH: ${{ steps.browser.outputs.path }}
+          NUF_PLAYWRIGHT_BROWSERS: ${{ steps.fetch.outputs.rt_browsers }}
           NUF_PNPM_STORE: ${{ steps.pnpm_prep.outputs.store }}
           NUF_CACHE_STATUS_FILE: ${{ steps.cache_finalize.outputs.status_file }}
           NUF_CACHE_STATUS_DIGEST: ${{ steps.cache_finalize.outputs.status_digest }}
